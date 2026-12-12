@@ -215,6 +215,19 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         except queue.Empty:
             return None
 
+    def on_baglan() -> None:
+        """Uyandırma duyuldu: komut Live'a gidecekse oturumu yazıya dökmeyle paralel açmaya başla."""
+        if canli is not None and yon.live_denenecek():
+            canli.on_baglan(yazili_al)
+
+    def on_iptal() -> None:
+        """Komut Live'a gitmeyecek (uyandırma yanlış, sadece "Lotus", kapanış...): oturum sessizce kapansın."""
+        if canli is not None:
+            canli.on_iptal()
+
+    if canli is not None:
+        kulak.uyandirma_duyuldu = on_baglan  # canlı altyazı "Lotus"u konuşma sürerken yakalarsa
+
     def isle(komut) -> str:
         """Komutu yönlendiriciden geçirir (Live → Gemini klasik → Groq). Live dışındaki cevaplar Edge sesiyle
         söylenir. Kullanılan yolu döndürür: "live", "klasik", "groq", "hata" ya da "yok"."""
@@ -295,17 +308,24 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                 zaman.isaret("konusma_bitti", bitis)
                 zaman.isaret("sessizlik", getattr(kulak, "sessizlik_zamani", None))
                 serbest = time.time() < takip_bitis
-                if not serbest and not kulak.uyandirma_var_mi(veri):  # hızlı ön kontrol (küçük model)
+                if serbest:
+                    pass
+                elif getattr(kulak, "altyazi_lotus", False):
+                    zaman.bilgi(on_kontrol="altyazi")  # canlı altyazı "Lotus"u zaten duydu: ön kontrol gereksiz
+                elif not kulak.uyandirma_var_mi(veri):  # hızlı ön kontrol (küçük model)
                     zaman.iptal()  # uyandırma yok: tur sayılmaz
+                    on_iptal()
                     arayuz.altyazi("", "")
                     continue
-                if not serbest:
+                else:
                     zaman.isaret("on_kontrol")
+                on_baglan()  # Live oturumu yazıya dökmeyle paralel açılsın (yanlış çıkarsa sessizce kapanır)
                 arayuz.durum("anliyor")
                 metin = kulak.yaziya_dok(veri)
                 zaman.isaret("yazi")
                 if not metin:
                     zaman.iptal()
+                    on_iptal()
                     arayuz.altyazi("", "")
                     continue
                 komut = uyandirma_ayikla(metin)
@@ -313,6 +333,7 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                 if komut is None:
                     if not serbest:
                         zaman.iptal()
+                        on_iptal()  # asıl model "Lotus"u bulamadı: Gemini'ye hiçbir şey gönderilmez
                         print(f"  (duyuldu, uyandırma yok: {metin})")
                         continue
                     komut = metin
@@ -322,12 +343,14 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                     arayuz.mesaj("Sen", komut)
 
             if isinstance(komut, str) and kapanis_mi(komut):
+                on_iptal()
                 agiz.soyle("Görüşmek üzere.")
                 kapat()
                 return
 
             if komut == "":
                 zaman.iptal()
+                on_iptal()
                 # Sadece "Lotus" dendi (ya da "Lotus" ile komut arasında duraksandı). "Efendim?" demek
                 # kullanıcının devam eden cümlesinin üstüne biner ve o cümle kaybolur; bip çalıp dinle.
                 takip_bitis = time.time() + config.ISTISNA_SURESI
@@ -336,6 +359,7 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                 continue
 
             yol = isle(komut)
+            on_iptal()  # komut Live'a gitmediyse (klasik/Groq/bekleme) açık kalan oturum kapansın
             zaman.bitir(yol=yol)  # Live turunu canli.py zaten bitirdi; diğerlerinde cevap burada bitti
             if yol == "yok":
                 continue

@@ -116,6 +116,9 @@ def _ondalik(ad: str, varsayilan: float) -> float:
         return varsayilan
 
 
+# Bu kadar sessizlik olunca cümle bitti sayılır (sn). Cümlelerin bölünüyorsa artır.
+SESSIZLIK_SN = min(3.0, max(0.3, _ondalik("SESSIZLIK_SN", 0.7)))
+
 # Gemini kotası dolunca bu kadar dakika Gemini hiç denenmez, doğrudan yedek beyin (Groq) kullanılır
 YEDEK_BEKLEME_DK = max(0.5, _ondalik("YEDEK_BEKLEME_DK", 10))
 

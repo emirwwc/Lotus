@@ -76,6 +76,20 @@ class Hoparlor:
         return dolu or time.time() - self.son_ses < 0.35
 
 
+ON_BAGLANTI_SURESI = 20.0  # sn: önceden açılan oturuma bu sürede komut gelmezse sessizce kapanır
+
+
+class _OnBaglanti:
+    """Uyandırma kelimesi duyulunca, yazıya dökmeyle paralel açılan Live oturumu. Komut metni gelene kadar
+    oturuma hiçbir kullanıcı içeriği (metin/ses) gönderilmez; iptal edilirse sessizce kapanır."""
+
+    def __init__(self):
+        self.kuyruk: queue.Queue = queue.Queue()  # komut metni ya da None (iptal)
+        self.bitti = threading.Event()
+        self.hata = None
+        self.gonderildi = False  # komut oturuma gönderildi mi
+
+
 class Canli:
     def __init__(self, arayuz, kulak, araclar: list, hafiza, gecmis: list, sessiz: bool = False, onay=None,
                  yeni_komut=None):
@@ -103,6 +117,8 @@ class Canli:
         self._sus_kayit = None
         self._sus_sessiz = 0
         self._sus_isleniyor = False
+        self._on = None  # _OnBaglanti
+        self._on_kilit = threading.Lock()
 
     def _ayar(self) -> types.LiveConnectConfig:
         return types.LiveConnectConfig(
@@ -116,16 +132,64 @@ class Canli:
         )
 
     # ---- dışarıdan çağrılan
-    def sohbet(self, ilk: str, yazili_al) -> None:
-        """Bir sohbet penceresi açar; sessizlik olunca döner. Bağlantı hiç kurulamazsa hata fırlatır."""
+    def _sifirla(self) -> None:
         self.kapat_istendi = False
         self.cevap_alindi = False
         self.sus_istendi = False
         self._sus_kayit = None
+
+    def on_baglan(self, yazili_al) -> bool:
+        """Uyandırma duyuldu: oturumu şimdiden aç (yazıya dökme sürerken). Zaten açılıyorsa bir şey yapmaz."""
+        with self._on_kilit:
+            if self._on is not None and not self._on.bitti.is_set():
+                return False
+            on = _OnBaglanti()
+            self._on = on
+
+        def calis():
+            try:
+                asyncio.run(self._sohbet(None, yazili_al, on))
+            except BaseException as e:  # noqa: BLE001  bağlantı hatası: sohbet() fırlatır, yönlendirici klasiğe geçer
+                on.hata = e
+            finally:
+                on.bitti.set()
+        threading.Thread(target=calis, daemon=True, name="live-on-baglanti").start()
+        return True
+
+    def on_iptal(self) -> None:
+        """Uyandırma yanlış çıktı (ya da komut Live'a gitmeyecek): önceden açılan oturum sessizce kapansın."""
+        with self._on_kilit:
+            on, self._on = self._on, None
+        if on is not None and not on.gonderildi:
+            on.kuyruk.put(None)
+
+    def sohbet(self, ilk: str, yazili_al) -> None:
+        """Bir sohbet penceresi açar; sessizlik olunca döner. Bağlantı hiç kurulamazsa hata fırlatır.
+        Önceden açılmış bir oturum varsa komut ona gider (bağlantı süresi beklenmez)."""
+        with self._on_kilit:
+            on, self._on = self._on, None
+        if on is not None and not on.bitti.is_set():
+            self._sifirla()
+            on.kuyruk.put(ilk)
+            on.bitti.wait()
+            if on.gonderildi:
+                if on.hata is not None and not self.cevap_alindi:
+                    raise on.hata
+                return
+            if on.hata is not None:
+                raise on.hata  # bağlantı kurulamadı: yönlendirici klasik moda geçer
+            # oturum komut gelmeden kapanmış (süre doldu): aşağıda yeniden bağlan
+        self._sifirla()
         asyncio.run(self._sohbet(ilk, yazili_al))
 
     # ---- iç işleyiş
-    async def _sohbet(self, ilk: str, yazili_al) -> None:
+    def _ilk_bekle(self, on: _OnBaglanti):
+        try:
+            return on.kuyruk.get(timeout=ON_BAGLANTI_SURESI)
+        except queue.Empty:
+            return None
+
+    async def _sohbet(self, ilk: str | None, yazili_al, on: _OnBaglanti | None = None) -> None:
         self._sen, self._lotus = [], []
         self._arac_gorevleri = set()
         self.arac_calisiyor = False
@@ -133,10 +197,22 @@ class Canli:
         self._arac_sonrasi = 0.0  # araç sonucu gönderildi ama model henüz konuşmadıysa gönderim zamanı
         self.baslangic = time.time()
         self.son_etkinlik = time.time()
-        self.kulak._bosalt()
-        zaman.isaret("baglaniyor")
+        baglaniyor = time.time()
         async with self.client.aio.live.connect(model=config.LIVE_MODEL, config=self._ayar()) as s:
-            zaman.isaret("baglandi")
+            baglandi = time.time()
+            if on is not None:  # önceden bağlanıldı: komut metnini bekle (bu sırada hiçbir şey gönderilmez)
+                ilk = await asyncio.to_thread(self._ilk_bekle, on)
+                if ilk is None:
+                    logging.info("Önceden açılan Live oturumu kullanılmadan kapatıldı")
+                    return
+                on.gonderildi = True
+                zaman.bilgi(on_baglanti="evet")
+            # zaman çizelgesi: paralel bağlantıda bu anlar yazıya dökmeden önce olabilir (satırda sıralı görünür)
+            zaman.isaret("baglaniyor", baglaniyor)
+            zaman.isaret("baglandi", baglandi)
+            self.baslangic = time.time()
+            self.son_etkinlik = time.time()
+            self.kulak._bosalt()
             await self._metin_gonder(s, ilk)
             zaman.isaret("gonderildi")
             al = asyncio.create_task(self._al(s))

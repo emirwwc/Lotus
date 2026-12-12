@@ -202,6 +202,7 @@ Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)
 | `DEPREM_YAKIN_ESIK` / `DEPREM_YAKIN_KM` | `3.5` / `100` | Şehrine bu mesafe içindeki bu büyüklük ve üstü depremler de bildirilir |
 | `WHISPER_MODEL` / `UYANDIRMA_MODELI` | `small` / `tiny` | Ses tanıma modelleri |
 | `WHISPER_DEVICE` | `cpu` | NVIDIA ekran kartında `cuda` (CUDA kütüphaneleri gerekir) |
+| `SESSIZLIK_SN` | `0.7` | Bu kadar saniye sessizlik olunca cümle bitti sayılır. Cümlelerin bölünüyorsa artır |
 | `WHISPER_CEKIRDEK` / `UYANDIRMA_CEKIRDEK` | `4` / `2` | Ses tanıma modellerinin kullanabileceği işlemci çekirdeği. Düşürmek oyunlara yer açar, tanımayı biraz yavaşlatır |
 | `KISAYOL` | `ctrl+alt+l` | Sustur / dinle kısayolu |
 | `SADECE_ISIMLE` | `1` | `0` yapılırsa "Lotus"tan sonra `TAKIP_SURESI` saniye boyunca isimsiz konuşulabilir. ⚠️ Canlı modda bu sürede **mikrofon sesi Gemini'ye gider** |

@@ -1,4 +1,5 @@
 """Kulak: mikrofonu dinler, konuşmayı yakalar, Whisper ile yazıya döker."""
+import logging
 import queue
 import re
 import threading
@@ -25,8 +26,6 @@ def _dil_ayari() -> tuple:
     """(dil, ipucu): İngilizce pratik modunda dil otomatik algılanır (kullanıcı Türkçe de araya girebilir)."""
     return (None, IPUCU_EN) if durum.dil == "en" else ("tr", IPUCU)
 
-# Bu kadar sessizlik olunca cümle bitti sayılır (kısa duraksamalarda cümle bölünmesin)
-SESSIZLIK_SN = 1.0
 ARA_ARALIK = 0.9  # canlı altyazı: konuşma sürerken kaç saniyede bir ara metin çıkarılsın
 # Canlı altyazı penceresi: Lotus dinlemiyorken sadece "Lotus" geçiyor mu diye son birkaç saniyeye bakılır (az iş);
 # "Lotus" duyulunca ya da takip süresindeyken (altyazı ekranda) son 8 sn yazıya dökülür.
@@ -115,6 +114,10 @@ class Kulak:
         self._genis_tur = -1  # "Lotus" duyulan konuşma parçası: bu parçada altyazı geniş pencereyle çıkarılır
         # Lotus şu an dinliyor mu (takip süresi)? Dinliyorsa altyazı baştan geniş pencereyle çıkarılır.
         self.altyazi_genis = lambda: False
+        # Canlı altyazı bu konuşma parçasında "Lotus"u duyunca çağrılır (ör. Live'a önceden bağlanmak için).
+        self.uyandirma_duyuldu = None
+        # Son dönen konuşma parçasında canlı altyazı "Lotus"u yakaladı mı (yakaladıysa ön kontrol gereksiz)
+        self.altyazi_lotus = False
 
     @property
     def esik(self) -> float:
@@ -202,10 +205,11 @@ class Kulak:
                         and time.time() - son_ara >= ARA_ARALIK and len(kayit) * BLOK_SN >= 0.8):
                     son_ara = time.time()
                     self._ara_baslat(np.concatenate(kayit), self._ara_tur)
-                if sessiz_say * BLOK_SN >= SESSIZLIK_SN or len(kayit) * BLOK_SN >= azami_sn:
+                if sessiz_say * BLOK_SN >= config.SESSIZLIK_SN or len(kayit) * BLOK_SN >= azami_sn:
                     # zaman çizelgesi (lotus/zaman.py): son sesli blok ve sessizliğin algılandığı an
                     self.sessizlik_zamani = time.time()
                     self.konusma_bitisi = self.sessizlik_zamani - sessiz_say * BLOK_SN
+                    self.altyazi_lotus = self._genis_tur == self._ara_tur  # altyazı bu parçada "Lotus" duydu
                     ses = np.concatenate(kayit)
                     self._ara_tur += 1  # bu parçanın gecikmeli ara sonucu artık gösterilmesin
                     self.arayuz.seviye(0.0)
@@ -227,6 +231,12 @@ class Kulak:
                 metin = self.hizli_metin(ses[-int((ARA_GENIS_SN if genis else ARA_DAR_SN) * ORNEK_HIZI):]).strip()
                 if not genis and uyandirma_ayikla(metin, tolerans=2) is not None and tur == self._ara_tur:
                     self._genis_tur = tur
+                    duyuldu = getattr(self, "uyandirma_duyuldu", None)
+                    if duyuldu is not None:
+                        try:
+                            duyuldu()
+                        except Exception:  # noqa: BLE001
+                            logging.exception("uyandirma_duyuldu")
                     if len(ses) > ARA_DAR_SN * ORNEK_HIZI:  # daha uzun ses varsa geniş pencereyle yeniden çıkar
                         metin = self.hizli_metin(ses[-int(ARA_GENIS_SN * ORNEK_HIZI):]).strip()
                 if metin and tur == self._ara_tur and self.ara_metin and not halusinasyon_mu(metin):

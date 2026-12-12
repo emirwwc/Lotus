@@ -508,6 +508,12 @@ class Yonlendirici:
             self._yedekte = acik
             self._yedek_goster(acik)
 
+    def live_denenecek(self) -> bool:
+        """Bir sonraki komut Live ile denenecek mi? (önceden bağlanma kararı için; calistir ile aynı koşullar)"""
+        yedek_var = self.groq is not None
+        return (self.mod != "groq" and self.live is not None
+                and not (yedek_var and (self.bekleme.beklemede() or self.bekleme.beklemede("live"))))
+
     def calistir(self, metin: str) -> Sonuc:
         if self.komut_kaydi is not None:
             self.komut_kaydi.basla()  # yeni komut: önceki komutun araç kayıtları silinir
