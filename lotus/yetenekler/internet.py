@@ -24,6 +24,7 @@ from google.genai import types
 
 from .. import config, durum, kartlar
 from ..onay import Hata
+from . import tcmb as tcmb_mod
 
 KIMLIK = {"User-Agent": "Lotus/1.0 (kisisel sesli asistan; https://github.com/)", "Accept-Language": "tr-TR,tr;q=0.9"}
 CEVAP_KURALI = ("Türkçe, kısa ve net cevap ver (en fazla 4 cümle; cevap sesli okunacak: markdown, liste, link "
@@ -110,7 +111,68 @@ def _kur_karti(ad: str, kripto_id: str | None, b_kod: str | None, h_kod: str, de
                    seri=seri, kaynak=kaynak)
 
 
-def araclar() -> list:
+def _tl_bicim(x: float) -> str:
+    """Türkçe sayı: 51,1107 / 1.234,5678 / 0,019566."""
+    metin = f"{x:,.4f}" if x >= 1 else f"{x:.6f}"
+    return metin.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _tcmb_karti(tcmb, ad: str, b_kod: str, h_kod: str, tur: str, deger: float, tarih) -> None:
+    """TCMB kur kartı: son 7 iş gününün grafiği TCMB arşivinden (tatiller atlanır). Arka planda çalışır."""
+    yabanci = h_kod if b_kod == "TRY" else b_kod
+    seri = []
+    try:
+        for b in tcmb.son_gunler(7):
+            d = b.deger(yabanci, tur)
+            if d:
+                seri.append(1 / d if b_kod == "TRY" else d)
+    except tcmb_mod.TcmbHatasi as e:
+        logging.warning("TCMB kur grafiği alınamadı: %s", e)
+    degisim = (seri[-1] / seri[0] - 1) * 100 if len(seri) >= 2 else None
+    kaynak = f"TCMB · {tarih:%d.%m.%Y} · {tcmb_mod.TURLER[tur][1]}" + (f" · {len(seri)} iş günü" if len(seri) >= 2 else "")
+    kartlar.goster("kur", ad=ad, birim=b_kod, hedef=h_kod, deger=deger, degisim=degisim, seri=seri, kaynak=kaynak)
+
+
+def _tcmb_cevabi(tcmb, birim: str, b_kod: str, h_kod: str, tur: str):
+    """TCMB'den TL karşılığı: (cevap metni, None) ya da (None, ECB'ye düşme nedeni)."""
+    yabanci = h_kod if b_kod == "TRY" else b_kod
+    try:
+        bulten = tcmb.son_bulten()
+    except tcmb_mod.TcmbHatasi as e:
+        logging.warning("TCMB: %s", e)
+        return None, "Merkez Bankası'na (TCMB) şu an ulaşılamadı"
+    notlar = []
+    deger = bulten.deger(yabanci, tur)
+    if deger is None and tur.startswith("efektif_"):
+        doviz = "doviz_" + tur.split("_", 1)[1]
+        if bulten.deger(yabanci, doviz) is not None:
+            notlar.append(f"TCMB {yabanci} için efektif (banknot) kur yayımlamıyor, {tcmb_mod.TURLER[doviz][1]} "
+                          "kuru verildi; bunu söyle.")
+            tur, deger = doviz, bulten.deger(yabanci, doviz)
+    if deger is None:
+        if yabanci in bulten.kurlar:
+            return None, f"Merkez Bankası (TCMB) {yabanci} için {tcmb_mod.TURLER[tur][1]} kuru yayımlamıyor"
+        return None, f"{yabanci} Merkez Bankası (TCMB) listesinde yok"
+    oran = 1 / deger if b_kod == "TRY" else deger
+    tur_adi = tcmb_mod.TURLER[tur][1]
+    satir = f"1 {b_kod} = {_tl_bicim(oran)} {h_kod}"
+    birim_sayisi = bulten.kurlar[yabanci]["birim"]
+    if birim_sayisi > 1 and b_kod != "TRY":
+        satir += f" ({birim_sayisi} {b_kod} = {_tl_bicim(deger * birim_sayisi)} {h_kod})"
+    ifade = tcmb_mod.tarih_ifadesi(bulten.tarih, tcmb.bugun())
+    if ifade:
+        notlar.insert(0, "Bugün için yayımlanmış kur yok (TCMB sadece iş günlerinde, günde bir kez yayımlar; hafta "
+                         f"sonu, tatil ya da henüz yayımlanmadı). Cevapta mutlaka söyle: '{ifade} Merkez Bankası "
+                         "kuruna göre'.")
+    notlar.append("Bu, Merkez Bankası'nın günde bir kez yayımladığı gösterge kurdur, anlık piyasa kuru değildir; "
+                  "kullanıcı 'şu an', 'anlık' dediyse ya da sorarsa bunu kısaca söyle.")
+    kartlar.arkada(_tcmb_karti, tcmb, birim, b_kod, h_kod, tur, oran, bulten.tarih)
+    return f"{satir} (TCMB {tur_adi} kuru, {bulten.tarih:%d.%m.%Y}). " + " ".join(notlar), None
+
+
+def araclar(tcmb=None) -> list:
+    """tcmb: tcmb.Tcmb yerine (testlerde sahte veriyle)."""
+    tcmb = tcmb or tcmb_mod.Tcmb()
     istemci = genai.Client(api_key=config.GEMINI_API_KEY)
     google_acik = [True]
 
@@ -206,10 +268,12 @@ def araclar() -> list:
         adlar = list(dict.fromkeys(a.split(":")[0] for a, _ in kaynaklar))
         return metin + (f"\n(Kaynaklar: {', '.join(adlar[:4])})" if adlar else "")
 
-    def kur_bilgisi(birim: str, hedef: str) -> str:
-        """Güncel döviz kuru ya da kripto para fiyatı. birim: 'dolar', 'euro', 'sterlin', 'bitcoin', 'ethereum'...
-        hedef: genellikle 'TL' (ya da 'dolar'). Döviz kurları Avrupa Merkez Bankası'nın günlük kurudur
-        (piyasadaki anlık kurdan biraz farklı olabilir; bunu kısaca belirt)."""
+    def kur_bilgisi(birim: str, hedef: str, tur: str = "satış") -> str:
+        """Döviz kuru ya da kripto para fiyatı. birim: 'dolar', 'euro', 'sterlin', 'yen', 'bitcoin'...
+        hedef: genellikle 'TL' (ya da 'dolar'). tur: kullanıcı 'alış', 'efektif' ya da 'banknot' dediyse onu yaz
+        ('alış', 'satış', 'efektif satış', 'efektif alış'); demediyse 'satış'.
+        TL karşılıkları Merkez Bankası'nın (TCMB) iş günlerinde günde bir kez yayımladığı kurdur, anlık piyasa
+        kuru değildir. TCMB'de olmayan para birimleri ve TL'siz çiftler Avrupa Merkez Bankası'ndan gelir."""
         b, h = birim.strip().lower(), (hedef.strip().lower() or "tl")
         h_kod = DOVIZ_ADLARI.get(h, h.upper())
         try:
@@ -224,6 +288,13 @@ def araclar() -> list:
                         + (f", son 24 saatte yüzde {degisim:+.1f}" if degisim is not None else "")
                         + f" (CoinGecko, {datetime.now():%H:%M})")
             b_kod = DOVIZ_ADLARI.get(b, b.upper())
+            if b_kod == h_kod:
+                return Hata("Aynı para birimi.")
+            neden = ""
+            if "TRY" in (b_kod, h_kod):
+                cevap, neden = _tcmb_cevabi(tcmb, birim, b_kod, h_kod, tcmb_mod.tur_sec(tur))
+                if cevap:
+                    return cevap
             veri = httpx.get("https://api.frankfurter.dev/v1/latest", params={"base": b_kod, "symbols": h_kod},
                              timeout=8, follow_redirects=True).json()
             if "rates" not in veri or h_kod not in veri["rates"]:
@@ -232,7 +303,9 @@ def araclar() -> list:
             kartlar.arkada(_kur_karti, birim, None, b_kod, h_kod, oran, None,
                            f"Avrupa Merkez Bankası · {veri.get('date', '')}")
             return (f"1 {b_kod} = {oran:.4f} {h_kod}".replace(".", ",")
-                    + f" (Avrupa Merkez Bankası, {veri.get('date', '')} günü kuru)")
+                    + f" (Avrupa Merkez Bankası, {veri.get('date', '')} günü kuru)"
+                    + (f". {neden}; bu yüzden Avrupa Merkez Bankası kuru verildi, bunu kullanıcıya söyle."
+                       if neden else ""))
         except (httpx.HTTPError, KeyError, ValueError) as e:
             return Hata(f"Kur bilgisi alınamadı: {e}")
 

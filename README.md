@@ -68,7 +68,9 @@ Lotus, bilgisayarında arka planda bekleyen ve **"Lotus"** diye seslendiğinde u
 <details>
 <summary><b>Ayrıntılar</b></summary>
 
-- **İnternet araması:** Haberler, Vikipedi ve (anahtarı girilmişse) Tavily kullanılır. Döviz kurları Avrupa Merkez Bankası'ndan, kripto fiyatları CoinGecko'dan gelir. Lotus güncel bilgiyi uydurmaz, bulamazsa söyler.
+- **İnternet araması:** Haberler, Vikipedi ve (anahtarı girilmişse) Tavily kullanılır. Lotus güncel bilgiyi uydurmaz, bulamazsa söyler.
+- **Döviz kurları:** TL karşılıkları Türkiye Cumhuriyet Merkez Bankası'ndan (TCMB) gelir; varsayılan döviz satış kurudur, "alış", "efektif" ya da "banknot" dersen o verilir. TCMB'de olmayan para birimleri, TL'siz çiftler (ör. EUR/USD) ve TCMB'ye ulaşılamayan durumlar için Avrupa Merkez Bankası kullanılır. Kripto fiyatları CoinGecko'dan gelir.
+  - TCMB kurları iş günlerinde günde bir kez yayımlanır, **anlık piyasa kuru değildir**. Hafta sonu, tatil ya da kurun yayımlanmadığı saatlerde son yayımlanan kur kullanılır ve Lotus bunu söyler ("cuma günkü Merkez Bankası kuruna göre…"). Kur kartında kaynak ve tarih yazar ("TCMB · 11.12.2026"), grafik son 7 iş gününü gösterir.
 - **Hafıza:** Konuşmalar gün gün kaydedilir. Sohbet durulunca günün özeti çıkarılır ve öğrendiği kalıcı bilgiler hafızaya eklenir. Şifre/PIN, kimlik, kart ve IBAN numaraları kodla süzülür. Ayrıntılar için [Gizlilik ve güvenlik](#gizlilik-ve-güvenlik) bölümüne bak.
 - **Takılma:** Uzun oyunda su içmeni hatırlatır, gece geç saatte uykuya gönderir, saatlerce mola vermezsen mola önerir, sabah ilk geldiğinde günaydın der. Sen meşgulken ya da bilgisayar başında değilken konuşmaz. Sıklığı 0 ile 3 arasında ayarlanabilir.
 - **HUD ifadeleri:** Nilüfer, kişiliğe ve ruh haline göre renk ve hareket değiştirir: neşeli, alaycı, dramatik, uykulu, düşünceli, ciddi, sakin. Şaka yapınca pembeleşip hoplar.
