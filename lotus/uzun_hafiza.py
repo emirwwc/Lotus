@@ -96,10 +96,14 @@ class UzunHafiza:
         OZETLER.write_text(json.dumps(self.ozetler, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # ---- bağlam
-    def talimat(self) -> str:
-        son = sorted(self.ozetler.items())[-7:]
+    def talimat(self, kisa: bool = False) -> str:
+        """kisa: yedek beyin (Groq) için sadece son 2 günün kısaltılmış özeti."""
+        son = sorted(self.ozetler.items())[-(2 if kisa else 7):]
         if not son:
             return ""
+        if kisa:
+            return "ÖNCEKİ GÜNLER: " + " ".join(
+                f"{datetime.strptime(g, '%Y-%m-%d'):%d.%m}: {o['ozet'][:150]}" for g, o in son)
         satirlar = [f"- {datetime.strptime(g, '%Y-%m-%d'):%d.%m} ({_gun_adi(g)}): {o['ozet']}" for g, o in son]
         return ("UZUN SÜRELİ HAFIZA (önceki günlerde konuştuklarınızın özeti; uygun düştüğünde doğal şekilde "
                 "hatırla, ama her cevapta bunlardan bahsetme). Daha eski ya da ayrıntılı bir şey sorulursa "

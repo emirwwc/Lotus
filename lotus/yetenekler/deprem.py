@@ -211,7 +211,10 @@ def bildirim_metni(d: Deprem, uzaklik: float | None, sehir: str) -> str:
     return ", ".join(parca) + "."
 
 
-def talimat() -> str:
+def talimat(kisa: bool = False) -> str:
+    if kisa:
+        return ("DEPREM: Deprem bilgisinde kişilik ne olursa olsun şaka yapma; sakin ve kısa konuş, panik yaratma, "
+                "tahmin yapma. Bu bir erken uyarı değildir.")
     return ("DEPREM BİLGİSİ: Deprem bildirimi yaparken ya da son_depremler sonucunu anlatırken kişilik modun ve "
             "ruh halin ne olursa olsun şaka, espri ya da abartı yapma. Sakin, kısa ve net konuş, panik yaratma; "
             "hasar, artçı ya da yeni deprem tahmini yapma. Bilgiler AFAD/Kandilli'den gelir ve deprem olduktan "

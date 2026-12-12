@@ -37,12 +37,20 @@ from . import config, durum
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 AZAMI_ARAC_TURU = 5  # Gemini'deki maximum_remote_calls ile aynı
 
-# İstek boyutu: 73 aracın şeması ~25 bin karakter (~7-8 bin jeton) ediyor; Groq'un dakikalık jeton sınırı bu
-# büyüklükte (8K TPM) olabildiği için her istekte bütün araçlar değil, her zaman gereken çekirdek araçlar +
-# komuta en uygun EK_ARAC tanesi (yerelde kelime eşleşmesiyle seçilir) gönderilir. Şemalar yine hepsi için üretilir.
-CEKIRDEK = ("saat_ve_tarih", "hava_durumu", "internette_ara", "uygulama_ac", "medya_kontrol", "ses_seviyesi_ayarla",
-            "hatirlatici_kur", "hafizaya_kaydet", "hesapla", "gunun_ozeti")
-EK_ARAC = 10
+# İstek boyutu: Groq'un dakikalık jeton sınırı küçük (gpt-oss-120b'de 8000 TPM; gerçek kullanımda görüldü). 73 aracın
+# şeması tek başına ~7-8 bin jeton ettiği için her istekte sadece çekirdek araçlar + komuta en uygun EK_ARAC tanesi
+# (yerelde kelime eşleşmesiyle) kısa açıklamalarla gönderilir; sistem talimatı kısadır (beyin.sistem_metni_kisa),
+# araç sonuçları kısaltılır. Hedef (tahmini): araçsız istek ~1500, araçlı istek en fazla ~2500 jeton.
+CEKIRDEK = ("internette_ara", "saat_ve_tarih")
+EK_ARAC = 6
+ACIKLAMA_SINIRI = 160     # Groq'a giden araç açıklaması (karakter)
+SONUC_SINIRI = 1200       # Groq'a giden araç sonucu (karakter)
+ARACSIZ_SINIR = 1500      # tahmini jeton
+ARACLI_SINIR = 2500
+CIKTI_SINIRI = 512        # max_completion_tokens (kısa sesli cevap + az düşünme)
+BEKLEME_SINIRI_SN = 15    # 429'da "X sn sonra dene" bundan kısaysa bekleyip bir kez daha denenir
+groq_log = logging.getLogger("lotus.groq")
+groq_log.setLevel(logging.INFO)  # tahmini jeton sayıları lotus.log'a yazılsın
 _ONEMSIZ = {"lotus", "bana", "beni", "benim", "icin", "sunu", "bunu", "simdi", "lutfen", "acaba", "nasil", "neler",
             "olan", "gibi", "daha", "kadar", "biraz", "hemen", "sistem", "kullanici", "kisaca", "soyle", "durum"}
 
@@ -55,6 +63,8 @@ GEMINI_GEREKEN = {
 KOTA_MESAJI = "İki beynimin de kotası doldu, biraz sonra tekrar dene."
 AG_MESAJI = "İnternete bağlanamıyorum. Bağlantını kontrol edip tekrar dene."
 GENEL_MESAJ = "Şu an iki beynime de ulaşamadım, biraz sonra tekrar dene."
+YEDEK_KOTA_MESAJI = "Yedek beynimin kotası doldu, biraz sonra tekrar dene."  # BEYIN=groq iken
+YEDEK_ANA_MESAJI = "Yedek beynimin kotası doldu, ana beynime de ulaşamadım. Biraz sonra tekrar dene."
 
 
 class YedekHatasi(Exception):
@@ -224,9 +234,43 @@ class KomutKaydi:
 
 # ---------------------------------------------------------------- Groq beyni
 
-YEDEK_NOTU = ("\nŞu an YEDEK BEYİN olarak (Groq) çalışıyorsun: ana beyin Gemini'nin kotası dolu ya da ona "
-              "ulaşılamıyor. Sadece sana verilen araçları kullanabilirsin; istenen iş için uygun araç yoksa bunu "
-              "kısaca söyle, uydurma. Cevaplarını yine kısa ve sesli okunacak biçimde ver.\n")
+def tahmini_jeton(veri) -> int:
+    """Kaba ve temkinli jeton tahmini: Türkçe metin + JSON'da ~3 karakter/jeton (gerçeği genelde daha az)."""
+    metin = veri if isinstance(veri, str) else json.dumps(veri, ensure_ascii=False, separators=(",", ":"))
+    return -(-len(metin) // 3)
+
+
+def kisa_aciklama(metin: str, sinir: int = ACIKLAMA_SINIRI) -> str:
+    """Docstring'in ilk cümleleri (sınır içinde); Groq'a giden kısa açıklama."""
+    metin = " ".join(metin.split())
+    if len(metin) <= sinir:
+        return metin
+    kesit = metin[:sinir]
+    nokta = max(kesit.rfind(". "), kesit.rfind("? "), kesit.rfind("! "))
+    return kesit[:nokta + 1] if nokta >= sinir * 0.4 else kesit.rsplit(" ", 1)[0] + "…"
+
+
+def _kirp(metin: str, sinir: int) -> str:
+    return metin if len(metin) <= sinir else metin[:sinir - 1].rstrip() + "…"
+
+
+_TEKRAR_SURESI = re.compile(r"try again in (?:(\d+)m)?(\d+(?:\.\d+)?)(ms|s)\b", re.I)
+
+
+def bekleme_suresi(hata: str, basliklar) -> float | None:
+    """429 cevabından kaç saniye sonra tekrar denenebileceği; günlük sınırsa ya da bilinmiyorsa None."""
+    h = hata.lower()
+    if "per day" in h or "(tpd)" in h or "(rpd)" in h:
+        return None  # günlük sınır: beklemenin anlamı yok
+    m = _TEKRAR_SURESI.search(hata)
+    if m:
+        dakika, sayi, birim = int(m[1] or 0), float(m[2]), m[3].lower()
+        return dakika * 60 + (sayi / 1000 if birim == "ms" else sayi)
+    try:
+        deger = (basliklar or {}).get("retry-after")
+        return float(deger) if deger is not None else None
+    except (TypeError, ValueError):
+        return None
 
 
 def _kokler(metin: str) -> list:
@@ -246,17 +290,23 @@ def _metin(sonuc) -> str:
 
 class GroqBeyin:
     def __init__(self, araclar: list, hafiza, gecmis: list, anahtar: str | None = None, model: str | None = None,
-                 post=None):
-        """post: httpx.post yerine (testlerde sahte cevap için)."""
+                 post=None, uyku=None):
+        """post: httpx.post yerine (testlerde sahte cevap için). uyku: time.sleep yerine (testlerde sahte)."""
         self.anahtar = anahtar if anahtar is not None else config.GROQ_API_KEY
         self.model = model or config.GROQ_MODEL
         self.hafiza = hafiza
         self.gecmis = gecmis
         self.araclar = {f.__name__: f for f in araclar}
-        self.semalar = {f.__name__: arac_semasi(f) for f in araclar}
+        self.semalar = {}
+        for f in araclar:
+            sema = arac_semasi(f)
+            sema["function"]["description"] = kisa_aciklama(sema["function"]["description"])
+            self.semalar[f.__name__] = sema
         self._kelimeler = {ad: (set(_kokler(ad.replace("_", " "))), set(_kokler(s["function"]["description"])))
                            for ad, s in self.semalar.items()}
         self._post = post or httpx.post
+        self._uyku = uyku or time.sleep
+        self.son_tahminler = []  # her isteğin tahmini jetonu (testler ve log için)
 
     def sec(self, metin: str) -> list:
         """Bu komut için gönderilecek araç şemaları: çekirdek + en uygun EK_ARAC tanesi."""
@@ -272,28 +322,60 @@ class GroqBeyin:
         secilen = [ad for ad in CEKIRDEK if ad in self.semalar] + [ad for _, ad in sorted(puanlar)[:EK_ARAC]]
         return [self.semalar[ad] for ad in secilen]
 
+    def _sigdir(self, mesajlar: list, semalar: list) -> list:
+        """İstek tahmini jeton sınırını aşıyorsa küçültür: önce eski araç sonuçları, sonra çekirdek dışı araçlar."""
+        sinir = ARACLI_SINIR if semalar else ARACSIZ_SINIR
+        ek = 100  # gövdenin geri kalanı (model adı, parametreler, araç seçimi) için pay
+        boyut = lambda: tahmini_jeton(mesajlar) + tahmini_jeton(semalar) + ek  # noqa: E731
+        for m in mesajlar:
+            if boyut() <= sinir:
+                break
+            if m.get("role") == "tool" and len(m.get("content", "")) > 300:
+                m["content"] = _kirp(m["content"], 300)
+        semalar = list(semalar)
+        while boyut() > sinir and len(semalar) > len(CEKIRDEK):
+            semalar.pop()
+        return semalar
+
+    def _gonder(self, govde: dict):
+        try:
+            return self._post(GROQ_URL, content=json.dumps(govde, ensure_ascii=False, separators=(",", ":")).encode(),
+                              timeout=30,
+                              headers={"Authorization": f"Bearer {self.anahtar}", "Content-Type": "application/json"})
+        except httpx.TransportError as e:
+            raise YedekHatasi("ag", type(e).__name__) from e
+
     def _istek(self, mesajlar: list, semalar: list | None = None) -> dict:
-        govde = {"model": self.model, "messages": mesajlar, "temperature": 0.7, "max_completion_tokens": 1024}
+        semalar = self._sigdir(mesajlar, semalar or [])
+        govde = {"model": self.model, "messages": mesajlar, "temperature": 0.7, "max_completion_tokens": CIKTI_SINIRI}
         if self.model.startswith("openai/gpt-oss"):
             govde.update(reasoning_effort="low", include_reasoning=False)  # sesli asistan: hızlı ve az jeton
         if semalar:
             govde.update(tools=semalar, tool_choice="auto")
-        try:
-            r = self._post(GROQ_URL, content=json.dumps(govde, ensure_ascii=False, separators=(",", ":")).encode(),
-                           timeout=30,
-                           headers={"Authorization": f"Bearer {self.anahtar}", "Content-Type": "application/json"})
-        except httpx.TransportError as e:
-            raise YedekHatasi("ag", type(e).__name__) from e
+        tahmin = tahmini_jeton(govde)
+        self.son_tahminler.append(tahmin)
+        r = self._gonder(govde)
         kod = r.status_code
+        if kod == 429:
+            hata = self._hata_metni(r)
+            sure = bekleme_suresi(hata, getattr(r, "headers", None))
+            if sure is not None and sure <= BEKLEME_SINIRI_SN:
+                groq_log.info("Groq dakikalık sınırda, %.1f sn bekleyip bir kez daha deneniyor", sure)
+                self._uyku(sure + 0.25)  # HUD "düşünüyor" durumunda kalır
+                r = self._gonder(govde)
+                kod = r.status_code
         if kod == 200:
             try:
-                return r.json()["choices"][0]["message"]
+                veri = r.json()
+                mesaj = veri["choices"][0]["message"]
             except (ValueError, KeyError, IndexError, TypeError) as e:
                 raise YedekHatasi("diger", "beklenmeyen cevap biçimi") from e
-        try:
-            hata = (r.json().get("error") or {}).get("message", "")
-        except Exception:
-            hata = ""
+            gercek = (veri.get("usage") or {}).get("prompt_tokens")
+            groq_log.info("Groq isteği: tahmini %d jeton (araç: %d, çıktı sınırı: %d), gerçek girdi: %s",
+                          tahmin, len(semalar), CIKTI_SINIRI, gercek if gercek is not None else "?")
+            return mesaj
+        hata = self._hata_metni(r)
+        groq_log.info("Groq isteği başarısız (%d), tahmini %d jeton: %s", kod, tahmin, hata[:200])
         if kod in (429, 498):  # hız/kota sınırı, kapasite dolu
             raise YedekHatasi("kota", f"{kod} {hata}")
         if kod in (401, 403):
@@ -305,6 +387,13 @@ class GroqBeyin:
             logging.warning("Groq geçersiz araç çağrısı üretti, araçsız tekrar deneniyor: %s", hata[:200])
             return self._istek(mesajlar)
         raise YedekHatasi("diger", f"{kod} {hata}")
+
+    @staticmethod
+    def _hata_metni(r) -> str:
+        try:
+            return str((r.json().get("error") or {}).get("message", ""))
+        except Exception:
+            return ""
 
     def _arac_calistir(self, cagri: dict) -> str:
         fonk = cagri.get("function") or {}
@@ -321,7 +410,7 @@ class GroqBeyin:
         except ValueError as e:
             return f"Hata: argümanlar geçerli JSON değil ({e}). Aracı doğru argümanlarla yeniden çağır."
         try:
-            return _metin(f(**argumanlar))
+            return _kirp(_metin(f(**argumanlar)), SONUC_SINIRI)
         except TypeError as e:
             return f"Hata: argümanlar uymadı ({e})."
         except Exception as e:
@@ -331,10 +420,10 @@ class GroqBeyin:
     def sor(self, metin: str, onceki: str = "") -> str:
         """Cevap metni; olmazsa YedekHatasi. Araç çağrıları aynı (onaylı) fonksiyonlarla yerelde çalışır.
         onceki: bu komutta Gemini'nin zaten çalıştırdığı araçlar (KomutKaydi.ozet)."""
-        from .beyin import sistem_metni
-        mesajlar = [{"role": "system", "content": sistem_metni(self.hafiza, self.gecmis) + YEDEK_NOTU}]
+        from .beyin import sistem_metni_kisa
+        mesajlar = [{"role": "system", "content": sistem_metni_kisa(self.hafiza, self.gecmis)}]
         if onceki:
-            mesajlar.append({"role": "system", "content": onceki})
+            mesajlar.append({"role": "system", "content": _kirp(onceki, 800)})
         mesajlar.append({"role": "user", "content": metin})
         semalar = self.sec(metin)
         for _ in range(AZAMI_ARAC_TURU + 1):
@@ -457,13 +546,23 @@ class Yonlendirici:
             return Sonuc("hata", self._mesaj(gemini_hatalari, e))
 
     def _mesaj(self, gemini_hatalari: list, groq_hatasi: BaseException) -> str:
+        if self.mod == "groq":  # Gemini hiç denenmedi: "ana beynime de ulaşamadım" deme
+            if ag_hatasi_mi(groq_hatasi):
+                return AG_MESAJI
+            if kota_hatasi_mi(groq_hatasi):
+                return YEDEK_KOTA_MESAJI
+            if isinstance(groq_hatasi, YedekHatasi) and groq_hatasi.tur == "anahtar":
+                return "Yedek beyin (Groq) anahtarım geçersiz görünüyor. Ayarlardan kontrol et."
+            if isinstance(groq_hatasi, YedekHatasi) and groq_hatasi.tur == "boyut":
+                return "Bu istek yedek beynin dakikalık sınırına sığmadı. Biraz bekleyip daha kısa bir şey sor."
+            return "Yedek beynime şu an ulaşamadım, biraz sonra tekrar dene."
         gemini_kotada = self.bekleme.beklemede() or any(kota_hatasi_mi(h) for h in gemini_hatalari)
         if kota_hatasi_mi(groq_hatasi) and gemini_kotada:
             return KOTA_MESAJI
         if ag_hatasi_mi(groq_hatasi) and (not gemini_hatalari or all(ag_hatasi_mi(h) for h in gemini_hatalari)):
             return AG_MESAJI
         if kota_hatasi_mi(groq_hatasi):
-            return "Yedek beynimin kotası doldu, ana beynime de ulaşamadım. Biraz sonra tekrar dene."
+            return YEDEK_ANA_MESAJI
         if isinstance(groq_hatasi, YedekHatasi) and groq_hatasi.tur == "boyut":
             return "Bu istek yedek beynin dakikalık sınırına sığmadı. Biraz bekleyip daha kısa bir şey sor."
         if isinstance(groq_hatasi, YedekHatasi) and groq_hatasi.tur == "anahtar":

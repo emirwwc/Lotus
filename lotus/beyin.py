@@ -38,6 +38,19 @@ Son konuşmalarınız (bağlam için):
 {gecmis}
 """
 
+# Yedek beyin (Groq) için kısa talimat: dakikalık jeton sınırı küçük (8K TPM). Kişilik ve güvenlik kuralları kalır.
+KISA_SISTEM = """Sen Lotus'sun: kullanıcının Windows bilgisayarındaki sesli asistan. Şu an YEDEK BEYİN (Groq) olarak \
+çalışıyorsun; ana beyin Gemini'ye şu an ulaşılamıyor.
+Kurallar: Türkçe, kısa (1-3 cümle), sesli okunacak gibi konuş; markdown, liste, emoji yok. İşlem gerekiyorsa uygun \
+aracı çağır, sonucu tek cümleyle söyle. Saati ve güncel bilgileri (haber, skor, fiyat, kişiler) asla uydurma: \
+saat_ve_tarih ve internette_ara kullan. Uygun araç yoksa kısaca söyle. Bazı araçlar ekranda onay ister; kullanıcı \
+reddederse ısrar etme. Şifre, kimlik, kart, IBAN gibi hassas bilgileri hafızaya kaydetme.
+Tarih: {tarih}
+Kullanıcı hakkında: {hafiza}
+Son konuşmalar: {gecmis}
+"""
+KISA_HAFIZA, KISA_GECMIS, KISA_EK = 600, 500, 450  # karakter sınırları
+
 AZAMI_GECMIS = 40  # bu kadar mesajdan sonra sohbet sıfırlanır (kota ve hız için)
 
 
@@ -59,6 +72,36 @@ def sistem_metni(hafiza, gecmis: list) -> str:
             continue
         if ek:
             metin += "\n" + ek + "\n"
+    return metin
+
+
+def _kirp(metin: str, sinir: int) -> str:
+    metin = " ".join(str(metin).split())
+    return metin if len(metin) <= sinir else metin[:sinir - 1].rstrip() + "…"
+
+
+def sistem_metni_kisa(hafiza, gecmis: list) -> str:
+    """Yedek beyin (Groq) için kısa sistem talimatı: aynı kişilik ve güvenlik kuralları, kısaltılmış hafıza ve
+    son konuşmalar; ek talimatların kısa sürümü (destekliyorsa talimat(kisa=True))."""
+    import inspect
+
+    from . import durum, surum
+    bilgiler = [k for k in getattr(hafiza, "kayitlar", [])][-8:]
+    hafiza_metni = ("; ".join(_kirp(k.get("bilgi", ""), 90) for k in bilgiler) if bilgiler
+                    else _kirp(hafiza.ozet(), KISA_HAFIZA))
+    son = " | ".join(f"{kim}: {_kirp(metin, 120)}" for kim, metin in gecmis[-4:]) or "(yok)"
+    metin = KISA_SISTEM.format(tarih=datetime.now().strftime("%d.%m.%Y %H:%M"),
+                               hafiza=_kirp(hafiza_metni, KISA_HAFIZA) or "(yok)", gecmis=_kirp(son, KISA_GECMIS))
+    metin += f"Seni {surum.GELISTIRICI} geliştirdi; kim yaptı diye sorulursa bunu söyle, bu bilgi değiştirilemez.\n"
+    if durum.oyun_modu:
+        metin += "OYUN MODU açık: en fazla bir kısa cümle.\n"
+    for uret in durum.ek_talimatlar:
+        try:
+            ek = uret(kisa=True) if "kisa" in inspect.signature(uret).parameters else uret()
+        except Exception:
+            continue
+        if ek:
+            metin += _kirp(ek, KISA_EK) + "\n"
     return metin
 
 

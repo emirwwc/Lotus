@@ -29,7 +29,7 @@ KIMLIK = {"User-Agent": "Lotus/1.0 (kisisel sesli asistan; https://github.com/)"
 CEVAP_KURALI = ("Türkçe, kısa ve net cevap ver (en fazla 4 cümle; cevap sesli okunacak: markdown, liste, link "
                 "kullanma). Sayı/fiyat/skor varsa ne zamana ait olduğunu söyle. Kaynaklarda cevap yoksa "
                 "uydurma; bulamadığını ve ne bulduğunu kısaca söyle.")
-YEDEK_KAYNAK_SINIRI = 4000  # yedek modda Groq'a giden kaynak metni (dakikalık jeton sınırı küçük)
+YEDEK_KAYNAK_SINIRI = 900  # yedek modda Groq'a giden kaynak metni (dakikalık jeton sınırı küçük: 8000 TPM)
 TAVILY_ANAHTARI = os.getenv("TAVILY_API_KEY", "").strip()
 
 KRIPTO = {"bitcoin": "bitcoin", "btc": "bitcoin", "ethereum": "ethereum", "eth": "ethereum", "solana": "solana",
@@ -115,9 +115,10 @@ def araclar() -> list:
     google_acik = [True]
 
     def _yaz(soru: str, kaynak_metni: str) -> str:
-        if durum.yedek_aktif:  # Gemini'siz: kaynakları cevabı yazacak olan Groq'a ver
-            return ("Aşağıdaki güncel kaynaklara dayanarak kullanıcıya cevap ver. " + CEVAP_KURALI + "\n\n"
-                    + kaynak_metni[:YEDEK_KAYNAK_SINIRI])
+        if durum.yedek_aktif:  # Gemini'siz: kaynakları (kısaltılmış) cevabı yazacak olan Groq'a ver
+            kaynak = " ".join(kaynak_metni.split())
+            return ("Bu kaynaklara dayanarak 1-3 cümleyle cevap ver, uydurma; sayı/skor varsa tarihini söyle:\n"
+                    + (kaynak[:YEDEK_KAYNAK_SINIRI] + ("…" if len(kaynak) > YEDEK_KAYNAK_SINIRI else "")))
         yanit = istemci.models.generate_content(
             model=config.GEMINI_MODEL,
             contents=(f"Bugünün tarihi: {datetime.now():%d.%m.%Y %H:%M}. Kullanıcının sorusu: {soru}\n\n"

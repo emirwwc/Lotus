@@ -29,9 +29,13 @@ class Ingilizce:
         bugun = date.today().isoformat()
         return [k for k in self.veri["kelimeler"] if k["sonraki"] <= bugun]
 
-    def talimat(self) -> str:
+    def talimat(self, kisa: bool = False) -> str:
         if durum.dil != "en":
             return ""
+        if kisa:
+            return (f"İNGİLİZCE PRATİK MODU AÇIK (seviye {self.veri['seviye']}): kısa ve doğal İngilizce konuş, hataları "
+                    "nazikçe düzelt, ara sıra yeni bir kelime öğretip kelime_ekle ile kaydet. Kullanıcı bitirmek "
+                    "isterse ingilizce_pratik(acik=false) çağır.")
         bilinen = ", ".join(k["kelime"] for k in self.veri["kelimeler"][-40:]) or "(henüz yok)"
         return (
             "\nİNGİLİZCE PRATİK MODU AÇIK:\n"

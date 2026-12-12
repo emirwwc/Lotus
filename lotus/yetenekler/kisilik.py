@@ -84,9 +84,14 @@ class Kisilik:
             self._ruh_degistir()
         return self.veri["ruh_hali"]
 
-    def talimat(self) -> str:
+    def talimat(self, kisa: bool = False) -> str:
+        """kisa: yedek beyin (Groq) için; kişilik ve espri seviyesi kalır, uzun örnekler ve şaka listesi çıkar."""
         mod = self.veri["mod"]
         espri = int(self.veri["espri"])
+        if kisa:
+            return ("KİŞİLİĞİN: " + MODLAR.get(mod, MODLAR["esprili"])
+                    + f" Espri seviyen 10 üzerinden {espri}" + (" (hiç espri yapma)." if espri == 0 else ".")
+                    + " Aynı espriyi ya da kalıbı tekrarlama." + (" Oyun modunda tek cümle." if durum.oyun_modu else ""))
         satirlar = [
             "KİŞİLİĞİN:",
             MODLAR.get(mod, MODLAR["esprili"]),

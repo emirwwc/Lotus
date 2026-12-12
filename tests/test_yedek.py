@@ -805,3 +805,203 @@ def test_beyin_ayari_okunur(monkeypatch, deger, beklenen):
     monkeypatch.setattr(config, "BEYIN", deger)
     y = Yonlendirici(groq=Kayit("groq", "g"), bekleme=Bekleme(10, Saat()))
     assert y.mod == beklenen
+
+
+# ---------------------------------------------------------------- 429: kısa bekleme ve tekrar deneme
+
+from lotus.yedek import (BEKLEME_SINIRI_SN, YEDEK_ANA_MESAJI, YEDEK_KOTA_MESAJI, bekleme_suresi,  # noqa: E402
+                         tahmini_jeton)
+
+
+class Cevap429(Cevap):
+    def __init__(self, mesaj_, basliklar=None):
+        super().__init__(429, {"error": {"message": mesaj_, "type": "tokens"}})
+        self.headers = basliklar or {}
+
+
+TPM_429 = ("Rate limit reached for model `openai/gpt-oss-120b` in organization `org_x` service tier `on_demand` "
+           "on tokens per minute (TPM): Limit 8000, Used 5270, Requested 3385. Please try again in 4.9125s.")
+TPD_429 = ("Rate limit reached for model `openai/gpt-oss-120b` in organization `org_x` on tokens per day (TPD): "
+           "Limit 200000, Used 199000, Requested 3000. Please try again in 7m12.5s.")
+RPD_429 = "Rate limit reached ... on requests per day (RPD): Limit 1000, Used 1000. Please try again in 2.1s."
+
+
+def _bekleyen_beyin(*cevaplar):
+    uyunan = []
+    post = SahteGroq(*cevaplar)
+    b = GroqBeyin([_saat_araci([])], types.SimpleNamespace(ozet=lambda: ""), [], anahtar="gsk_test", post=post,
+                  uyku=uyunan.append)
+    return b, post, uyunan
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    (TPM_429, 4.9125), ("Please try again in 450ms.", 0.45), ("Please try again in 1m2.5s.", 62.5),
+    (TPD_429, None), (RPD_429, None), ("bilinmeyen", None)])
+def test_bekleme_suresi_okunur(metin, beklenen):
+    assert bekleme_suresi(metin, {}) == (pytest.approx(beklenen) if beklenen is not None else None)
+
+
+def test_bekleme_suresi_retry_after_basligindan():
+    assert bekleme_suresi("Rate limit reached", {"retry-after": "3"}) == 3.0
+    assert bekleme_suresi("Rate limit reached", {"retry-after": "abc"}) is None
+
+
+def test_429_kisa_beklemeden_sonra_tekrar_deneyip_basarir():
+    b, post, uyunan = _bekleyen_beyin(Cevap429(TPM_429), mesaj("Saat on."))
+    assert b.sor("saat kaç") == "Saat on."
+    assert len(uyunan) == 1 and 4.9 < uyunan[0] < 6  # yazılan süre kadar (biraz pay) beklendi
+    assert len(post.istekler) == 2 and post.istekler[0] == post.istekler[1]  # aynı istek tekrarlandı
+
+
+def test_429_retry_after_basligiyla_bekler():
+    b, post, uyunan = _bekleyen_beyin(Cevap429("Rate limit reached", {"retry-after": "2"}), mesaj("Tamam."))
+    assert b.sor("x") == "Tamam." and len(uyunan) == 1 and uyunan[0] >= 2
+
+
+def test_429_ikinci_deneme_de_doluysa_mesaja_duser():
+    b, post, uyunan = _bekleyen_beyin(Cevap429(TPM_429), Cevap429(TPM_429))
+    with pytest.raises(YedekHatasi) as h:
+        b.sor("x")
+    assert h.value.tur == "kota" and len(uyunan) == 1 and len(post.istekler) == 2  # sadece bir kez beklenir
+
+
+def test_429_uzun_beklemede_beklemeden_mesaja_duser():
+    uzun = f"... tokens per minute (TPM): Limit 8000. Please try again in {BEKLEME_SINIRI_SN + 5}.2s."
+    b, post, uyunan = _bekleyen_beyin(Cevap429(uzun))
+    with pytest.raises(YedekHatasi) as h:
+        b.sor("x")
+    assert h.value.tur == "kota" and uyunan == [] and len(post.istekler) == 1
+
+
+@pytest.mark.parametrize("gunluk", [TPD_429, RPD_429])
+def test_gunluk_sinirda_bekleme_yapilmaz(gunluk):
+    b, post, uyunan = _bekleyen_beyin(Cevap429(gunluk))
+    with pytest.raises(YedekHatasi):
+        b.sor("x")
+    assert uyunan == [] and len(post.istekler) == 1
+
+
+def test_beklerken_hud_dusunuyor_durumunda_kalir():
+    """Bekleme Groq beyninin içinde olur; yönlendirici HUD durumunu değiştirmez (main 'düşünüyor' yapmıştır)."""
+    durumlar = []
+    hud = types.SimpleNamespace(durum=durumlar.append)
+    hud.durum("dusunuyor")
+    b, _, uyunan = _bekleyen_beyin(Cevap429(TPM_429), mesaj("Tamam."))
+    y = Yonlendirici(groq=b.sor, bekleme=Bekleme(10, Saat()), mod="groq")
+    assert y.calistir("x") == Sonuc("groq", "Tamam.")
+    assert durumlar == ["dusunuyor"] and len(uyunan) == 1
+
+
+# ---------------------------------------------------------------- mesajlar BEYIN moduna göre
+
+
+def test_beyin_groq_modunda_kota_mesaji_ana_beyinden_bahsetmez():
+    y = Yonlendirici(groq=Kayit("groq", YedekHatasi("kota", "429")), bekleme=Bekleme(10, Saat()), mod="groq")
+    s = y.calistir("x")
+    assert s.cevap == YEDEK_KOTA_MESAJI and "ana beyn" not in s.cevap
+
+
+def test_otomatik_modda_gemini_ag_hatasi_groq_kota_bugunku_mesaj():
+    y = Yonlendirici(klasik=Kayit("klasik", errors.ServerError(503, {"error": {"message": "x"}})),
+                     groq=Kayit("groq", YedekHatasi("kota", "429")), bekleme=Bekleme(10, Saat()), mod="otomatik")
+    assert y.calistir("x").cevap == YEDEK_ANA_MESAJI
+
+
+def test_otomatik_modda_iki_kota_iki_beyin_mesaji():
+    y = Yonlendirici(klasik=Kayit("klasik", gemini_429()), groq=Kayit("groq", YedekHatasi("kota", "429")),
+                     bekleme=Bekleme(10, Saat()), mod="otomatik")
+    assert y.calistir("x").cevap == KOTA_MESAJI
+
+
+@pytest.mark.parametrize("hata, parca", [(YedekHatasi("ag", "x"), "İnternete"), (YedekHatasi("anahtar", "x"), "anahtar"),
+                                         (YedekHatasi("diger", "x"), "Yedek beynime")])
+def test_beyin_groq_modunda_diger_mesajlar(hata, parca):
+    y = Yonlendirici(groq=Kayit("groq", hata), bekleme=Bekleme(10, Saat()), mod="groq")
+    m = y.calistir("x").cevap
+    assert parca in m and "iki beyn" not in m.lower()
+
+
+# ---------------------------------------------------------------- istek boyutu sınırları
+
+
+@pytest.fixture
+def dolu_baglam(monkeypatch):
+    """Gerçekçi ve dolu bağlam: uzun hafıza, uzun konuşma geçmişi, şakalı kişilik, 7 günlük özet, deprem talimatı."""
+    from lotus.yetenekler import deprem
+    from lotus.yetenekler.kisilik import Kisilik
+    from lotus import uzun_hafiza
+    hafiza = types.SimpleNamespace(
+        kayitlar=[{"bilgi": f"Kullanıcı {i}. olarak uzun uzun anlatılan bir ilgi alanına sahip: " + "çok " * 30,
+                   "tarih": "2026-12-01"} for i in range(40)],
+        ozet=lambda: "uzun hafıza " * 400)
+    gecmis = [("Sen" if i % 2 else "Lotus", "Bu çok uzun bir konuşma satırı " * 15) for i in range(40)]
+    k = object.__new__(Kisilik)
+    k.veri = {"mod": "esprili", "espri": 7, "sakalar": [f"şaka {i} " * 10 for i in range(15)]}
+    u = object.__new__(uzun_hafiza.UzunHafiza)
+    u.ozetler = {f"2026-12-0{i}": {"ozet": "Kullanıcı çok uzun bir gün geçirdi ve bunu anlattı. " * 8, "satir": 9}
+                 for i in range(1, 8)}
+    monkeypatch.setattr(durum, "ek_talimatlar", [k.talimat, u.talimat, deprem.talimat])
+    return hafiza, gecmis
+
+
+def _olcen_beyin(hafiza, gecmis, *cevaplar):
+    post = SahteGroq(*cevaplar)
+    return GroqBeyin(ARACLAR, hafiza, gecmis, anahtar="gsk_test", post=post, uyku=lambda s: None), post
+
+
+def test_aracsiz_basit_istek_1500_jetonun_altinda(dolu_baglam):
+    b, post = _olcen_beyin(*dolu_baglam, mesaj("Merhaba!"))
+    b.sor("merhaba")
+    govde = post.istekler[0]
+    assert tahmini_jeton(govde) <= 1500, tahmini_jeton(govde)
+    sistem = govde["messages"][0]["content"]
+    assert "KİŞİLİĞİN" in sistem and "DEPREM" in sistem and "hassas" in sistem  # kişilik ve güvenlik kuralları
+    assert "şaka 3" not in sistem  # uzun şaka listesi yok
+    assert len(sistem) < 3000, len(sistem)
+
+
+@pytest.mark.parametrize("komut", ["Fenerbahçe'nin son maçı kaç kaç bitti", "bilgisayarıma bakım yap",
+                                   "Instagram sekmesini kapat", "yarın sabah 7'de alarm kur ve not al"])
+def test_aracli_istekler_2500_jetonu_asmaz(dolu_baglam, komut):
+    from lotus import kartlar  # noqa: F401
+    uzun_sonuc = "Kaynak: " + "çok uzun bir haber metni " * 400
+    sahte = lambda **k: uzun_sonuc  # noqa: E731
+    b, post = _olcen_beyin(*dolu_baglam, *[mesaj(cagrilar=[("internette_ara", '{"soru": "x", "anahtar_kelimeler": "x"}')])
+                                           for _ in range(5)], mesaj("Bitti."))
+    b.araclar["internette_ara"] = sahte
+    b.sor(komut)
+    for govde in post.istekler:
+        jeton = tahmini_jeton(govde)
+        assert jeton <= (2500 if "tools" in govde else 1500), (komut, jeton, len(govde.get("tools", [])))
+    araclar = [m["content"] for m in post.istekler[1]["messages"] if m["role"] == "tool"]
+    assert len(araclar[0]) <= 1200  # araç sonucu kısaltıldı
+
+
+def test_her_istegin_tahmini_jetonu_loglanir(dolu_baglam, caplog):
+    import logging
+    b, _ = _olcen_beyin(*dolu_baglam, mesaj("Merhaba!"))
+    with caplog.at_level(logging.INFO, logger="lotus.groq"):
+        b.sor("merhaba")
+    assert any("tahmini" in r.getMessage() and "jeton" in r.getMessage() for r in caplog.records)
+    assert b.son_tahminler and b.son_tahminler[0] <= 1500
+
+
+def test_groqa_giden_arac_aciklamalari_kisa():
+    b = GroqBeyin(ARACLAR, types.SimpleNamespace(ozet=lambda: ""), [], anahtar="gsk_test")
+    assert max(len(s["function"]["description"]) for s in b.semalar.values()) <= 161
+    assert len(b.sec("Instagram sekmesini kapat")) <= 8
+
+
+def test_internet_sonucu_yedek_modda_kisaltilir(monkeypatch):
+    from lotus import kartlar
+    from lotus.yetenekler import internet
+    monkeypatch.setattr(internet.genai, "Client", lambda *a, **k: None)
+    monkeypatch.setattr(internet, "TAVILY_ANAHTARI", "")
+    monkeypatch.setattr(internet, "haber_ara", lambda s: [(f"Uzun haber başlığı {i} " * 5, "Kaynak", "12.12", "https://a")
+                                                         for i in range(8)])
+    monkeypatch.setattr(internet, "vikipedi", lambda s, dil="tr": ("Madde", "Çok uzun Vikipedi özeti. " * 200, "https://v"))
+    monkeypatch.setattr(kartlar, "_goster", lambda tur, veri: None)
+    monkeypatch.setattr(durum, "yedek_aktif", True)
+    ara = {f.__name__: f for f in internet.araclar()}["internette_ara"]
+    sonuc = ara("Fenerbahçe'nin son maçı kaç kaç bitti?", "Fenerbahçe maç")
+    assert len(sonuc) <= 1200 and "kaynaklara dayanarak" in sonuc
