@@ -1,0 +1,8 @@
+# İSTEĞE BAĞLI: Whisper'ı NVIDIA ekran kartında çalıştırmak için (sadece kaynak koddan çalışırken; exe'ye girmez).
+#   .venv\Scripts\pip install -r requirements-gpu.txt      (~2 GB)
+# Kurulu ctranslate2 (4.9.x) CUDA 12 + cuDNN 9 ister (faster-whisper README: "cuBLAS for CUDA 12, cuDNN 9 for CUDA 12").
+# cuDNN sürümü, ctranslate2 tekerleğinin içindeki cudnn64_9.dll ile aynı tutuldu (9.10.2.21).
+# Ekran kartı sürücüsü CUDA 12'yi desteklemeli (nvidia-smi'de "CUDA Version: 12.x" ya da üstü).
+# Kurduktan sonra WHISPER_DEVICE=otomatik (varsayılan) iken Lotus ilk açılışta ekran kartını kendisi dener.
+nvidia-cublas-cu12>=12.4,<13
+nvidia-cudnn-cu12==9.10.2.21

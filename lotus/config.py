@@ -64,7 +64,9 @@ BEYIN = os.getenv("BEYIN", "otomatik").strip().lower() or "otomatik"
 TAVILY_API_KEY = anahtarlar.oku("TAVILY_API_KEY")
 
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small").strip()
-WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu").strip()  # cpu veya cuda
+# otomatik: NVIDIA ekran kartı + kütüphaneler (requirements-gpu.txt) varsa alt süreçte denenir (lotus/gpu.py);
+# cuda: zorla ekran kartı; cpu: her zaman işlemci. .exe her zaman işlemci kullanır.
+WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "otomatik").strip().lower() or "otomatik"
 
 
 def _sayi(ad: str, varsayilan: int) -> int:

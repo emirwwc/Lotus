@@ -201,7 +201,7 @@ Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)
 | `DEPREM_ESIK` | `4.5` | Türkiye'nin herhangi bir yerinde bu büyüklük ve üstü bildirilir |
 | `DEPREM_YAKIN_ESIK` / `DEPREM_YAKIN_KM` | `3.5` / `100` | Şehrine bu mesafe içindeki bu büyüklük ve üstü depremler de bildirilir |
 | `WHISPER_MODEL` / `UYANDIRMA_MODELI` | `small` / `tiny` | Ses tanıma modelleri |
-| `WHISPER_DEVICE` | `cpu` | NVIDIA ekran kartında `cuda` (CUDA kütüphaneleri gerekir) |
+| `WHISPER_DEVICE` | `otomatik` | `otomatik`: NVIDIA ekran kartı ve kütüphaneleri ([aşağıda](#nvidia-ekran-kartı)) varsa denenir, olmazsa işlemci. `cuda`: zorla ekran kartı. `cpu`: her zaman işlemci. Hazır sürüm (exe) her zaman işlemci kullanır |
 | `SESSIZLIK_SN` | `0.7` | Bu kadar saniye sessizlik olunca cümle bitti sayılır. Cümlelerin bölünüyorsa artır |
 | `WHISPER_CEKIRDEK` / `UYANDIRMA_CEKIRDEK` | `4` / `2` | Ses tanıma modellerinin kullanabileceği işlemci çekirdeği. Düşürmek oyunlara yer açar, tanımayı biraz yavaşlatır |
 | `KISAYOL` | `ctrl+alt+l` | Sustur / dinle kısayolu |
@@ -280,6 +280,20 @@ Hassas bilgi süzgeci eklenmeden önce yazılmış kayıtlar (`hafiza.json`, `oz
 - **Gizli içerik görünmez:** Ekrana hassas içerik yazılmaz, sadece dosya ve kayıt/satır numarası gösterilir.
 - **Önce Lotus'u kapat.**
 - **Yedekler:** `.yedek` dosyaları temizlenmemiş veriyi içerir. Sonucu kontrol ettikten sonra sil.
+
+### NVIDIA ekran kartı
+İsteğe bağlı, sadece kaynak koddan çalışırken. Ses tanıma (Whisper) ekran kartında birkaç kat hızlanır. Örnek: GTX 1650'de 6 saniyelik bir cümle işlemcide ~2,2 sn, ekran kartında ~0,6 sn sürüyor.
+
+```
+.venv\Scripts\pip install -r requirements-gpu.txt   # NVIDIA cuBLAS + cuDNN, ~2 GB
+```
+
+- `WHISPER_DEVICE=otomatik` (varsayılan) iken Lotus ekran kartını ilk açılışta **ayrı bir alt süreçte**, en fazla 30 saniyelik bir süre sınırıyla dener. Örnek sesi işlemcidekiyle aynı metne döküyorsa ekran kartını kullanır. Takılırsa ya da hata verirse alt süreci kapatır ve işlemciyle açılır.
+- Sonuç `veri\gpu_denemesi.json` dosyasına yazılır. Kütüphaneler, sürücü ya da modeller değişmedikçe tekrar denenmez; yeniden denetmek için bu dosyayı sil.
+- Ekran kartı ya da kütüphaneler yoksa deneme hiç yapılmaz, açılış gecikmez.
+- Ekran kartında `int8_float16` hesap türü kullanılır. GTX 16xx serisinde `float16` işlemciden bile yavaş.
+- Hangi cihazın seçildiği `lotus.log`'a yazılır ("Whisper cihazı: small=cuda ...").
+- NVIDIA kütüphaneleri exe paketine girmez (`paket/lotus.spec`, `derle.ps1` denetler). Exe her zaman işlemciyle çalışır.
 
 ### `.exe` derleme
 ```powershell

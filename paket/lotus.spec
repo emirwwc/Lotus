@@ -14,7 +14,19 @@ datas = [
 ]
 datas += collect_data_files("faster_whisper")      # Silero VAD modeli (assets)
 datas += collect_data_files("edge_tts")
-binaries = collect_dynamic_libs("ctranslate2")
+# NVIDIA ekran kartı kütüphaneleri (cuDNN/cuBLAS/NVRTC, requirements-gpu.txt) pakete GİRMEZ: exe her zaman işlemciyle
+# çalışır (lotus/gpu.py). ctranslate2 tekerleğinin içindeki cudnn64_9.dll de işlemci için gerekmiyor (denendi).
+# derle.ps1 -> nvidia_kontrolu.ps1 derlemeden sonra bunu ayrıca denetler.
+NVIDIA_DLL_ONEKLERI = ("cudnn", "cublas", "cudart", "nvrtc", "cufft", "curand", "cusparse", "cusolver", "nvjitlink")
+
+
+def nvidia_mi(hedef: str, kaynak: str = "") -> bool:
+    ad = Path(hedef).name.lower()
+    yol = str(kaynak).replace("\\", "/").lower()
+    return ad.startswith(NVIDIA_DLL_ONEKLERI) or "/site-packages/nvidia/" in yol
+
+
+binaries = [(k, h) for k, h in collect_dynamic_libs("ctranslate2") if not nvidia_mi(k, k)]
 
 hiddenimports = (
     collect_submodules("lotus")
@@ -32,9 +44,11 @@ a = Analysis(
         # kullanılmayan büyük paketler (sanal ortamda kurulu olsalar da pakete girmesin)
         "sherpa_onnx", "torch", "tensorflow", "matplotlib", "pandas", "scipy",
         "tkinter", "IPython", "jupyter", "pytest",
+        "nvidia",  # ekran kartı kütüphaneleri (yukarıya bak)
     ],
     noarchive=False,
 )
+a.binaries = [b for b in a.binaries if not nvidia_mi(b[0], b[1])]
 pyz = PYZ(a.pure)
 
 exe = EXE(

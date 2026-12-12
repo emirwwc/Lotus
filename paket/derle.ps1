@@ -15,6 +15,8 @@ if ($LASTEXITCODE -ne 0) { throw "PyInstaller başarısız oldu." }
 # lotus.config içe aktarılmaz (taşıma başlatmasın); sadece lotus.anahtarlar.
 $anahtar = (& $py -c "import sys; sys.path.insert(0, '.'); from pathlib import Path; from lotus import anahtarlar; anahtarlar.AYAR_DOSYASI = Path('.env'); print(anahtarlar.oku('GEMINI_API_KEY'))").Trim()
 & (Join-Path $PSScriptRoot "gizlilik_kontrolu.ps1") -Klasor dist\Lotus -Anahtar $anahtar
+# NVIDIA ekran kartı kütüphaneleri (cuDNN/cuBLAS) pakete girmiş mi? Girdiyse derleme durur (exe işlemciyle çalışır).
+& (Join-Path $PSScriptRoot "nvidia_kontrolu.ps1") -Klasor dist\Lotus
 
 Copy-Item paket\BENI_OKU.txt "dist\Lotus\BENİ OKU.txt"
 Copy-Item LICENSE dist\Lotus\LICENSE.txt

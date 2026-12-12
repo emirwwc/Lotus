@@ -10,7 +10,7 @@ import numpy as np
 import sounddevice as sd
 from faster_whisper import WhisperModel
 
-from . import config, durum
+from . import config, durum, gpu
 from .yardimci import tr_sade
 
 ORNEK_HIZI = 16000
@@ -95,15 +95,22 @@ class Kulak:
         self.arayuz = arayuz
         self.susturuldu = False
         self.diger_konusuyor = lambda: False  # ör. canlı modun hoparlörü çalıyorsa True döner
-        cihaz = config.WHISPER_DEVICE
-        hesap = "int8" if cihaz == "cpu" else "int8_float16"
         arayuz.bilgi(f"Ses tanıma modeli yükleniyor ({config.WHISPER_MODEL})…")
+        # Ekran kartı mı işlemci mi (WHISPER_DEVICE; otomatikte ekran kartı alt süreçte, zaman sınırlı denenir)
+        modeller = [config.WHISPER_MODEL] + ([config.UYANDIRMA_MODELI] if config.UYANDIRMA_MODELI else [])
+        secim = gpu.secim_yap(modeller)
+        self.cihazlar = {m: s.cihaz for m, s in secim.items()}
+        logging.warning("Whisper cihazı: %s", ", ".join(f"{m}={s.cihaz} ({s.neden})" for m, s in secim.items()))
+        s = secim[config.WHISPER_MODEL]
         # cpu_threads: modelin kullanabileceği çekirdek sayısı (oyun/diğer işler için işlemciye yer kalsın)
-        self.model = WhisperModel(config.WHISPER_MODEL, device=cihaz, compute_type=hesap,
+        self.model = WhisperModel(config.WHISPER_MODEL, device=s.cihaz, compute_type=s.hesap,
                                   cpu_threads=config.WHISPER_CEKIRDEK)
         # Her konuşmayı büyük modelle yazıya dökmek pahalı: önce küçük modelle "Lotus" var mı diye bak
-        self.hizli = WhisperModel(config.UYANDIRMA_MODELI, device="cpu", compute_type="int8",
-                                  cpu_threads=config.UYANDIRMA_CEKIRDEK) if config.UYANDIRMA_MODELI else None
+        self.hizli = None
+        if config.UYANDIRMA_MODELI:
+            h = secim[config.UYANDIRMA_MODELI]
+            self.hizli = WhisperModel(config.UYANDIRMA_MODELI, device=h.cihaz, compute_type=h.hesap,
+                                      cpu_threads=config.UYANDIRMA_CEKIRDEK)
         self.kuyruk: queue.Queue = queue.Queue()
         self.gurultu = 0.005
         self.akis = None
