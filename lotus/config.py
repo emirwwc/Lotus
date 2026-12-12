@@ -1,0 +1,90 @@
+"""Ayarlar: .env dosyasından okunur.
+
+Klasörler:
+- KAYNAK: programla birlikte gelen salt okunur dosyalar (ui/). .exe'de PyInstaller'ın açtığı geçici klasör.
+- KULLANICI: o kişiye ait ayarlar (.env, API anahtarı) ve veriler (veri/: hafıza, konuşmalar, notlar...).
+  Geliştirirken proje klasörü; .exe olarak çalışınca %APPDATA%\\Lotus. Böylece .exe'yi alan her kişi
+  kendi boş hafızasıyla ve kendi API anahtarıyla başlar; senin verilerin ve anahtarın pakete girmez.
+"""
+import os
+import sys
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+
+KOK = Path(__file__).resolve().parent.parent           # kaynak kod klasörü
+PAKET = bool(getattr(sys, "frozen", False)) or os.getenv("LOTUS_PAKET_TEST") == "1"  # .exe olarak mı çalışıyor
+KAYNAK = Path(getattr(sys, "_MEIPASS", KOK))
+if PAKET:
+    KULLANICI = Path(os.getenv("LOTUS_KULLANICI_DIZINI") or Path(os.environ.get("APPDATA", Path.home())) / "Lotus")
+else:
+    KULLANICI = KOK
+KULLANICI.mkdir(parents=True, exist_ok=True)
+AYAR_DOSYASI = KULLANICI / ".env"
+
+AYAR_SABLONU = """# Lotus ayarları. Değiştirdikten sonra Lotus'u kapatıp yeniden aç.
+# Ücretsiz Gemini API anahtarı: https://aistudio.google.com/apikey
+GEMINI_API_KEY=
+
+# Klasik moddaki ses (Edge): tr-TR-EmelNeural (kadın) ya da tr-TR-AhmetNeural (erkek)
+LOTUS_SES=tr-TR-EmelNeural
+# Hava durumu için varsayılan şehir
+VARSAYILAN_SEHIR=İstanbul
+# İsteğe bağlı: tam web araması için ücretsiz Tavily anahtarı (https://tavily.com)
+TAVILY_API_KEY=
+"""
+if PAKET and not AYAR_DOSYASI.exists():
+    AYAR_DOSYASI.write_text(AYAR_SABLONU, encoding="utf-8")  # ilk açılış: boş ayar dosyası
+load_dotenv(AYAR_DOSYASI)
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+# İnternet araması (Google Arama bağlantısı) için kullanılan model
+ARAMA_MODEL = os.getenv("ARAMA_MODEL", GEMINI_MODEL).strip()
+
+WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small").strip()
+WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu").strip()  # cpu veya cuda
+
+SES = os.getenv("LOTUS_SES", "tr-TR-EmelNeural").strip()
+SES_HIZI = os.getenv("LOTUS_SES_HIZI", "+5%").strip()
+
+# Mod: "live" (Gemini Live, gerçek zamanlı) veya "klasik" (yazıya dök -> Gemini -> Edge sesi)
+MOD = os.getenv("LOTUS_MOD", "live").strip().lower()
+LIVE_MODEL = os.getenv("LIVE_MODEL", "gemini-3.8-live").strip()
+LIVE_SES = os.getenv("LIVE_SES", "Zephyr").strip()
+# Kulaklık kullanıyorsan 1 yap: Lotus konuşurken de mikrofonu tam dinler (söz kesme daha rahat olur)
+KULAKLIK = os.getenv("KULAKLIK", "0").strip() == "1"
+# Hoparlörle kullanımda Lotus konuşurken sözünü kesmek için gereken ses şiddeti (yüksek = daha zor)
+SOZ_KESME_ESIGI = float(os.getenv("SOZ_KESME_ESIGI", "0.12"))
+
+def _liste(ad: str, varsayilan: str) -> set:
+    return {x.strip() for x in os.getenv(ad, varsayilan).split(",") if x.strip()}
+
+
+# Sonucu Google'a gitmeden önce onay isteyen araçlar (virgülle ayır; boş bırakırsan hiç sormaz)
+ONAY_GEREKEN = _liste("ONAY_GEREKEN", "bilgisayari_tani,dosya_oku,pano_oku")
+# Yapılmadan ÖNCE onay isteyen araçlar (ekran görüntüsü gönderme, yazı yazma, tuşa basma, kapatma...)
+ONAY_ONCE = _liste("ONAY_ONCE", "ekrana_bak,yazi_yaz,tus_bas,pencere_kapat,uygulama_kapat")
+
+# Kısayol tuşu: Lotus konuşuyorsa susturur, değilse "Lotus" demeden dinlemeye başlar
+KISAYOL = os.getenv("KISAYOL", "ctrl+alt+l").strip()
+# Uyandırma kelimesini önce bu küçük modelle ara (hızlı); bulursa asıl modelle yazıya dök
+UYANDIRMA_MODELI = os.getenv("UYANDIRMA_MODELI", "tiny").strip()
+# Tam ekran bir uygulama (oyun) öndeyken oyun modunu kendiliğinden aç
+OTOMATIK_OYUN_MODU = os.getenv("OTOMATIK_OYUN_MODU", "1").strip() == "1"
+
+VARSAYILAN_SEHIR = os.getenv("VARSAYILAN_SEHIR", "İstanbul").strip()
+
+# 1: Lotus sadece adı geçen cümlelere cevap verir (istisnalar: sadece "Lotus" deyince ya da Lotus soru
+#    sorunca bir sonraki cümle; onay kartı açıkken evet/hayır). 0: adından sonra TAKIP_SURESI boyunca sohbet.
+SADECE_ISIMLE = os.getenv("SADECE_ISIMLE", "1").strip() == "1"
+ISTISNA_SURESI = float(os.getenv("ISTISNA_SURESI", "8"))  # istisnada cevabını vermek için süre (sn)
+
+# SADECE_ISIMLE=0 iken: uyandırma kelimesinden sonra bu kadar saniye "Lotus" demeden konuşmaya devam edebilirsin
+TAKIP_SURESI = float(os.getenv("TAKIP_SURESI", "10"))
+
+VERI = KULLANICI / "veri"  # hafıza, konuşmalar, notlar, hatırlatıcılar, kişilik, kelimeler, log
+VERI.mkdir(exist_ok=True)

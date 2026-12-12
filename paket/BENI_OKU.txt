@@ -1,0 +1,29 @@
+LOTUS - Türkçe sesli asistan
+Geliştirici: Emir Çelik
+
+KURULUM
+1. Bu klasörü istediğin bir yere çıkar (ör. Belgeler\Lotus). Klasördeki dosyaları ayırma.
+2. Lotus.exe'yi çalıştır.
+   Windows "Bilgisayarınız korundu" derse: "Ek bilgi" > "Yine de çalıştır".
+3. Açılan ekranda "Anahtar al" düğmesine bas, Google hesabınla ücretsiz bir Gemini API anahtarı oluştur,
+   kutuya yapıştırıp "Kaydet"e bas.
+4. İLK AÇILIŞTA ses tanıma modeli internetten indirilir (yaklaşık 500 MB). Bağlantına göre birkaç dakika
+   sürebilir; bu sırada "Ses tanıma modeli yükleniyor" yazar. Sonraki açılışlar hızlıdır.
+
+KULLANIM
+- "Lotus" diye seslen, sonra ne istediğini söyle. Ya da alttaki kutuya yaz.
+- Kısayol: CTRL+ALT+L
+- Anahtarı veya şehri değiştirmek için üstteki ⚙ (Ayarlar) düğmesi.
+- Lotus'a "Windows açılınca başla" dersen bilgisayar açılışında kendiliğinden başlar.
+
+GİZLİLİK
+- Ayarların, hafızan ve konuşma geçmişin sadece bu bilgisayarda, %APPDATA%\Lotus klasöründe tutulur.
+- Gemini API'yi kullanmak için 18 yaşından büyük olmalısın. Ücretsiz kullanımda Google, konuşma metinlerini
+  modellerini geliştirmek için kullanabilir. Hassas bilgi paylaşma.
+
+GEREKSİNİMLER
+Windows 10/11 (64 bit), mikrofon, internet bağlantısı.
+
+LİSANS
+© 2026 Emir Çelik. Tüm hakları saklıdır. Kişisel ve ticari olmayan amaçlarla ücretsiz kullanılabilir.
+İzinsiz kopyalanması, değiştirilerek dağıtılması, satılması ya da geliştirici bilgilerinin kaldırılması yasaktır.

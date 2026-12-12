@@ -1,0 +1,48 @@
+Copyright (c) 2026 Emir Çelik. Tüm hakları saklıdır. / All rights reserved.
+
+TÜRKÇE
+
+Bu depodaki kaynak kod, arayüz, görseller ve belgeler ("Yazılım") Emir Çelik'e aittir ve
+5846 sayılı Fikir ve Sanat Eserleri Kanunu ile uluslararası telif hakkı mevzuatı kapsamında korunur.
+
+Yazılımın kaynak kodunu bu depoda görüntülemek ve resmi sürümlerini (GitHub Releases) kişisel,
+ticari olmayan amaçlarla kullanmak serbesttir.
+
+Emir Çelik'in önceden verilmiş yazılı izni olmadan aşağıdakiler YASAKTIR:
+  - Yazılımın tamamını ya da bir kısmını kopyalamak, çoğaltmak veya başka bir yerde yayımlamak,
+  - Yazılımı değiştirmek, uyarlamak veya ondan türetilmiş bir eser oluşturup dağıtmak,
+  - Yazılımı satmak, kiralamak, lisanslamak veya herhangi bir ticari amaçla kullanmak,
+  - Yazılımdaki geliştirici, telif ve sürüm bilgilerini kaldırmak veya değiştirmek,
+  - Yazılımı ya da türevlerini kendi eseriymiş gibi sunmak.
+
+GitHub Hizmet Şartları gereği bu deponun GitHub üzerinde "fork" edilmesi bu lisansta tanınmayan
+bir hak doğurmaz.
+
+Yazılım "OLDUĞU GİBİ" sunulur. Açık ya da örtük hiçbir garanti verilmez. Yazılımın kullanımından
+doğabilecek herhangi bir zarardan Emir Çelik sorumlu tutulamaz.
+
+İzin talepleri için bu depoda bir "Issue" açabilirsiniz.
+
+ENGLISH
+
+The source code, interface, images and documentation in this repository (the "Software") are owned
+by Emir Çelik and protected by copyright law.
+
+You may view the source code in this repository and use the official releases (GitHub Releases)
+for personal, non-commercial purposes.
+
+Without prior written permission from Emir Çelik, you may NOT:
+  - copy, reproduce or republish the Software, in whole or in part;
+  - modify, adapt, or distribute derivative works of the Software;
+  - sell, rent, sublicense or otherwise use the Software for commercial purposes;
+  - remove or alter any developer, copyright or version notices in the Software;
+  - present the Software or any derivative as your own work.
+
+Forking this repository on GitHub, as permitted by the GitHub Terms of Service, grants no rights
+beyond those stated in this license.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT
+SHALL EMIR ÇELIK BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE
+SOFTWARE.
+
+To request permission, please open an issue in this repository.

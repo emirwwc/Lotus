@@ -1,0 +1,14 @@
+google-genai
+faster-whisper
+sounddevice
+numpy
+edge-tts
+miniaudio
+python-dotenv
+httpx
+psutil
+pillow
+pywebview
+keyboard
+pyperclip
+nvidia-ml-py

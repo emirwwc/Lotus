@@ -1,0 +1,256 @@
+<div align="center">
+
+# 🪷 Lotus
+
+**Türkçe konuşan, sesli bir Windows asistanı.**
+Adını söyle, konuş, gerisini o halletsin.
+
+![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white)
+![Gemini](https://img.shields.io/badge/beyin-Gemini%20Live-8E75B2?logo=googlegemini&logoColor=white)
+![Dil](https://img.shields.io/badge/dil-T%C3%BCrk%C3%A7e-E30A17)
+![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.0.0-5eead4)
+![Lisans](https://img.shields.io/badge/lisans-t%C3%BCm%20haklar%C4%B1%20sakl%C4%B1-lightgrey)
+
+<img src="docs/hud.png" alt="Lotus HUD" width="340">
+
+*Lotus'un masaüstü penceresi (HUD): canlı sistem göstergeleri, ruh haline göre ifade değiştiren nilüfer ve yazı kutusu.*
+
+</div>
+
+---
+
+## İçindekiler
+- [Lotus nedir?](#lotus-nedir)
+- [Neler yapabilir?](#neler-yapabilir)
+- [Kurulum](#kurulum)
+- [Kullanım](#kullanım)
+- [Nasıl çalışır?](#nasıl-çalışır)
+- [Gizlilik ve güvenlik](#gizlilik-ve-güvenlik)
+- [Ayarlar](#ayarlar)
+- [Geliştiriciler için](#geliştiriciler-için)
+- [Sık sorulan sorular](#sık-sorulan-sorular)
+- [Lisans](#lisans)
+
+## Lotus nedir?
+Lotus, bilgisayarında arka planda bekleyen ve **"Lotus"** diye seslendiğinde uyanan bir sesli asistan. Türkçe konuşur, sohbet eder, şaka yapar, bilgisayarını yönetir, internetten güncel bilgi bulur ve konuştuklarınızı hatırlar.
+
+Öne çıkanlar:
+- 🎙️ **Gerçek zamanlı sesli sohbet:** Google Gemini Live ile doğal, akıcı konuşma. Lafını bölebilir, "sus" diyebilirsin.
+- 🔒 **Mikrofonun bilgisayarında kalır:** "Lotus" kelimesi bilgisayarında, yerel bir modelle yakalanır. Adını söylemediğin sürece hiçbir şey dışarı gitmez.
+- 🧠 **Uzun süreli hafıza:** Günlük konuşma özetleri çıkarır, seni zamanla tanır. "Dün ne konuşmuştuk?" sorusuna cevap verir.
+- 🎭 **Kişilik:** Esprili, alaycı, dramatik ya da ciddi olabilir. Her gün başka bir ruh halinde uyanır, bazen de sana kendiliğinden takılır.
+- 🛡️ **Onay kapısı:** Ekranına bakmak, dosya okumak ya da klavyeni kullanmak gibi riskli her işten önce izin ister.
+- 💸 **Ücretsiz:** Gemini'nin ücretsiz API anahtarıyla çalışır.
+
+## Neler yapabilir?
+| Alan | Örnek komutlar |
+|---|---|
+| 💬 **Sohbet ve bilgi** | "Günaydın" (günün özeti), "Saat kaç?", "Yarın hava nasıl?" |
+| 🌐 **İnternet** | "Galatasaray'ın son maçı kaç kaç bitti?", "Dune'un yazarı kim?", "Dolar kaç?", "Bitcoin ne kadar?" |
+| 🧠 **Hafıza** | "Benim hakkımda ne biliyorsun?", "Geçen hafta önerdiğin kitap neydi?", "Dünkü konuşmaları sil" |
+| 🖥️ **Ekran** | "Ekranda ne var?", "Bu hatayı açıkla" |
+| ⌨️ **Bilgisayar** | Uygulama ve klasör açma/kapatma, pencere yönetimi, pano, yazı yazma, tuşa basma |
+| 🎵 **Medya** | "Tarkan'dan Şımarık'ı aç", ses seviyesi, oynat/duraklat/sonraki, Spotify'da çalan şarkı |
+| ⏰ **Zaman** | "10 dakika sonra hatırlat", "Hafta içi her sabah 07:30'a alarm kur" |
+| 📝 **Notlar** | Not alma, notları okuma, yapılacaklar listesi |
+| 🧮 **Hesap** | "2350'nin yüzde 18'i kaç?", "72 Fahrenheit kaç derece?", "Yılbaşına kaç gün var?" |
+| 🇬🇧 **İngilizce** | "İngilizce pratik yapalım, seviyem B1": hatalarını düzeltir, kelime öğretir, aralıklı tekrarla test eder |
+| 🧹 **Bakım** | "Bilgisayarıma bakım yap": disk, geçici dosyalar, geri dönüşüm kutusu, başlangıç programları, büyük dosyalar |
+| 🎮 **Oyun modu** | Tam ekran bir oyun açılınca kendiliğinden devreye girer. Lotus küçülür ve tek cümleyle cevap verir |
+| 🎭 **Kişilik** | "Şaka yap", "Ciddi ol", "Dramatik ol", "Bana daha az takıl" |
+
+<details>
+<summary><b>Ayrıntılar</b></summary>
+
+- **İnternet araması:** Haberler, Vikipedi ve (anahtarı girilmişse) Tavily kullanılır. Döviz kurları Avrupa Merkez Bankası'ndan, kripto fiyatları CoinGecko'dan gelir. Lotus güncel bilgiyi uydurmaz, bulamazsa söyler.
+- **Hafıza:** Konuşmalar gün gün kaydedilir. Sohbet durulunca günün özeti çıkarılır ve öğrendiği kalıcı bilgiler hafızaya eklenir. Şifre, kimlik numarası, adres ve sağlık gibi hassas bilgiler özete alınmaz.
+- **Takılma:** Uzun oyunda su içmeni hatırlatır, gece geç saatte uykuya gönderir, saatlerce mola vermezsen mola önerir, sabah ilk geldiğinde günaydın der. Sen meşgulken ya da bilgisayar başında değilken konuşmaz. Sıklığı 0 ile 3 arasında ayarlanabilir.
+- **HUD ifadeleri:** Nilüfer, kişiliğe ve ruh haline göre renk ve hareket değiştirir: neşeli, alaycı, dramatik, uykulu, düşünceli, ciddi, sakin. Şaka yapınca pembeleşip hoplar.
+- **Hesaplar:** Tahminle değil, kodla yapılır.
+
+</details>
+
+## Kurulum
+
+### Seçenek 1: Hazır sürüm (önerilen)
+1. [Releases](../../releases) sayfasından son `Lotus-x.y.z.zip` dosyasını indir ve bir klasöre çıkar.
+2. `Lotus.exe`'yi çalıştır.
+   > Windows "Bilgisayarınız korundu" derse: **Ek bilgi › Yine de çalıştır**. Uygulama imzasız olduğu için bu uyarı normal.
+3. Açılan kurulum ekranında **Anahtar al**'a bas, Google hesabınla ücretsiz bir Gemini API anahtarı oluştur, kutuya yapıştır ve **Kaydet**'e bas. Lotus anahtarı dener, çalışıyorsa hemen açılır.
+
+<div align="center">
+<img src="docs/kurulum.png" alt="İlk kurulum ekranı" width="300">&nbsp;&nbsp;
+<img src="docs/ayarlar.png" alt="Ayarlar ekranı" width="300">
+</div>
+
+> **İlk açılış:** Ses tanıma modeli internetten indirilir (yaklaşık 500 MB). Bağlantına göre birkaç dakika sürebilir. Sonraki açılışlar hızlıdır.
+
+### Seçenek 2: Kaynak koddan
+Gereken: Windows 10/11, [Python 3.11](https://www.python.org/downloads/), mikrofon.
+
+```powershell
+git clone https://github.com/emirwwc/Lotus.git
+cd Lotus
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+copy .env.example .env      # sonra .env içine GEMINI_API_KEY'i yaz
+.venv\Scripts\python main.py
+```
+
+Konsolda yazarak denemek için: `.venv\Scripts\python main.py --yazi` (sessiz: `--yazi --sessiz`).
+
+## Kullanım
+| | |
+|---|---|
+| **Konuşmak** | "Lotus, …" diye başla. Lotus sadece adının geçtiği cümlelere cevap verir. |
+| **Sadece "Lotus"** | Bip çalar ve 8 saniye boyunca "Lotus" demeden söyleyeceğin cümleyi dinler. |
+| **Cevap vermek** | Lotus sana soru sorduysa "Lotus" demeden cevaplayabilirsin. |
+| **Kısayol** | `Ctrl+Alt+L`: Lotus konuşuyorsa susturur, konuşmuyorsa dinlemeye başlar. |
+| **Susturmak** | "Lotus, sus", HUD'daki **Sustur** düğmesi ya da kısayol. |
+| **Yazmak** | HUD'un altındaki kutu. |
+| **Ayarlar** | Başlıktaki ⚙ düğmesi: API anahtarı ve şehir. |
+| **Otomatik başlatma** | "Lotus, Windows açılınca başla." |
+| **Kapatmak** | ✕ düğmesi ya da "Lotus, kendini kapat". |
+
+## Nasıl çalışır?
+```mermaid
+flowchart LR
+    M[🎙️ Mikrofon] --> T["Whisper tiny<br/>(yerel)<br/>'Lotus' dendi mi?"]
+    T -- hayır --> X[Yok sayılır]
+    T -- evet --> S["Whisper small<br/>(yerel)<br/>yazıya dökme"]
+    S --> G["Gemini Live<br/>sohbet + araç çağırma"]
+    G <--> A["Yetenekler<br/>internet, hafıza, bilgisayar,<br/>medya, hesap..."]
+    A -. riskli işlem .-> O{"Onay kapısı<br/>HUD / 'evet'"}
+    G --> H[🔊 Ses + HUD]
+```
+
+- **Kulak:** [faster-whisper](https://github.com/SYSTRAN/faster-whisper) bilgisayarında çalışır. Önce küçük `tiny` modelle cümlede "Lotus" var mı diye bakılır (yanlış duyulmalara toleranslı). Varsa cümle daha isabetli `small` modelle yazıya dökülür.
+- **Beyin:** [Gemini Live](https://ai.google.dev/gemini-api/docs/live) (`gemini-3.8-live`, ses: Zephyr). Hangi aracın ne zaman kullanılacağına model karar verir.
+- **Yedek mod:** Live'a bağlanılamazsa klasik moda geçer: `gemini-3.5-flash-lite` + Microsoft Edge sesi (Emel).
+- **HUD:** [pywebview](https://pywebview.flowrl.com/) ile tek bir HTML sayfası (`ui/index.html`).
+
+## Gizlilik ve güvenlik
+- **Mikrofon:** Ses kaydı Google'a gönderilmez. Gemini'ye sadece "Lotus" ile başlayan cümlenin metni gider.
+- **Veriler yereldir:** Hafıza, konuşma geçmişi, notlar ve ayarlar sadece senin bilgisayarında tutulur. Hazır sürümde `%APPDATA%\Lotus`, kaynak koddan çalışırken proje içindeki `veri\` klasörü kullanılır.
+- **Onay kapısı:** Aşağıdaki işler kullanıcı izni olmadan yapılmaz. HUD'daki düğmelerle ya da sesle ("evet" / "hayır") onaylanır, 90 saniye içinde cevap gelmezse reddedilmiş sayılır.
+  - **Sonucu Gemini'ye gitmeden önce:** `bilgisayari_tani`, `dosya_oku`, `pano_oku`. Gönderilecek içerik HUD'da aynen gösterilir.
+  - **Yapılmadan önce:** `ekrana_bak` (görüntü önizlemesiyle), `yazi_yaz`, `tus_bas`, `pencere_kapat`, `uygulama_kapat`, geçici dosya temizliği, geri dönüşüm kutusunu boşaltma, konuşma geçmişini silme.
+- **Hiç okunmayanlar:** Dosya araçları salt okunurdur. `.env`, şifre/anahtar/sertifika dosyaları, cüzdanlar ve AppData (tarayıcı verileri) hiçbir koşulda okunmaz.
+- **Gemini ücretsiz katmanı:** Google, ücretsiz kullanımda gönderilen metinleri modellerini geliştirmek için kullanabilir. Hassas bilgi paylaşma. Gemini API'yi kullanmak için 18 yaşından büyük olmak gerekir.
+
+## Ayarlar
+Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)). Hazır sürümde bu dosya `%APPDATA%\Lotus\.env` konumundadır. API anahtarı ve şehir ⚙ düğmesinden de değiştirilebilir.
+
+| Ayar | Varsayılan | Açıklama |
+|---|---|---|
+| `GEMINI_API_KEY` | (yok) | **Zorunlu.** [Google AI Studio](https://aistudio.google.com/apikey)'dan ücretsiz alınır |
+| `LOTUS_MOD` | `live` | `klasik` yapılırsa Live kullanılmaz |
+| `LIVE_SES` | `Zephyr` | Live sesi (Kore, Aoede, Leda, Despina, Sulafat…) |
+| `LOTUS_SES` | `tr-TR-EmelNeural` | Klasik moddaki Edge sesi |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Klasik mod, özetler ve arama için model |
+| `VARSAYILAN_SEHIR` | `İstanbul` | Hava durumu |
+| `WHISPER_MODEL` / `UYANDIRMA_MODELI` | `small` / `tiny` | Ses tanıma modelleri |
+| `WHISPER_DEVICE` | `cpu` | NVIDIA ekran kartında `cuda` (CUDA kütüphaneleri gerekir) |
+| `KISAYOL` | `ctrl+alt+l` | Sustur / dinle kısayolu |
+| `SADECE_ISIMLE` | `1` | `0` yapılırsa "Lotus"tan sonra `TAKIP_SURESI` saniye boyunca isimsiz konuşulabilir |
+| `KULAKLIK` / `SOZ_KESME_ESIGI` | `0` / `0.12` | Sesle susturma hassasiyeti (eşik düştükçe daha kolay) |
+| `ONAY_GEREKEN` / `ONAY_ONCE` | yukarıdaki listeler | Onay isteyen araçlar (virgülle ayrılmış) |
+| `OTOMATIK_OYUN_MODU` | `1` | Tam ekran oyunda oyun modu |
+| `TAVILY_API_KEY` | (boş) | İsteğe bağlı, daha iyi internet araması için |
+
+## Geliştiriciler için
+
+### Proje yapısı
+```
+Lotus/
+├── main.py                 # giriş noktası: HUD, uyandırma döngüsü, araçların toplanması
+├── lotus/
+│   ├── config.py           # ayarlar, dosya yolları (geliştirme / .exe)
+│   ├── kulak.py            # mikrofon + Whisper + "Lotus" algılama
+│   ├── canli.py            # Gemini Live oturumu
+│   ├── beyin.py            # klasik mod + sistem talimatı
+│   ├── agiz.py             # Edge TTS ile konuşma
+│   ├── arayuz.py           # Python <-> HUD köprüsü
+│   ├── onay.py             # onay kapısı
+│   ├── hafiza.py           # kalıcı bilgiler
+│   ├── uzun_hafiza.py      # konuşma kaydı, günlük özetler
+│   ├── kurulum.py          # ilk kurulum / API anahtarı doğrulama
+│   ├── surum.py            # ürün ve geliştirici bilgisi
+│   └── yetenekler/         # internet, hesap, kişilik, takılma, ingilizce, bakım, medya…
+├── ui/index.html           # HUD
+├── paket/                  # .exe derleme (PyInstaller tarifi, sürüm bilgisi, derleme betiği)
+└── docs/                   # README görselleri
+```
+
+### Yeni yetenek ekleme
+Her yetenek, docstring'li fonksiyonlardan oluşan bir liste döndürür. Gemini, fonksiyonun adına, parametre türlerine ve docstring'ine bakarak onu ne zaman çağıracağına kendisi karar verir.
+
+```python
+# lotus/yetenekler/zar.py
+import random
+
+def araclar() -> list:
+    def zar_at(adet: int = 1) -> str:
+        """Kullanıcı zar atmak istediğinde kullan. adet: kaç zar atılacağı."""
+        return ", ".join(str(random.randint(1, 6)) for _ in range(max(1, min(adet, 10))))
+    return [zar_at]
+```
+
+Sonra `main.py` içindeki `tum_araclar` fonksiyonuna `zar.araclar()` ekle. Araç riskli bir iş yapıyorsa adını `ONAY_ONCE` listesine yaz.
+
+### `.exe` derleme
+```powershell
+.venv\Scripts\pip install pyinstaller
+powershell -ExecutionPolicy Bypass -File paket\derle.ps1
+```
+Çıktılar `dist\Lotus\Lotus.exe` ve dağıtıma hazır `dist\Lotus-<sürüm>.zip`.
+
+- **Gizlilik kontrolü:** Betik derlemeden sonra pakette `.env`, `veri\` ya da senin API anahtarın var mı diye tarar, bulursa zip'i oluşturmadan durur.
+- **Kullanıcı verisi:** Paketlenmiş uygulamada her kullanıcının verisi kendi `%APPDATA%\Lotus` klasöründe tutulur. Herkes boş hafızayla ve kendi anahtarıyla başlar.
+- **Sürüm:** Yeni sürümde numarayı `lotus/surum.py` ve `paket/surum_bilgisi.txt` içinde birlikte artır.
+- **Yayınlama:** Zip dosyasını depoya ekleme. GitHub, 100 MB'tan büyük dosyaları kabul etmez. Zip'i GitHub **Releases** sayfasına yükle.
+
+## Sık sorulan sorular
+<details>
+<summary><b>"Lotus" diyorum ama duymuyor.</b></summary>
+
+Windows ses ayarlarında doğru mikrofonun varsayılan olduğundan emin ol. "Lotus" deyip kısa bir es ver; bip sesinden sonra komutunu söyle. HUD'daki mikrofon düğmesinin kapalı (kırmızı) olmadığını kontrol et.
+</details>
+
+<details>
+<summary><b>Açılışta uzun süre "Ses tanıma modeli yükleniyor" yazıyor.</b></summary>
+
+İlk açılışta yaklaşık 500 MB'lık model indiriliyor. İndirme bir kez yapılır, sonraki açılışlar hızlıdır.
+</details>
+
+<details>
+<summary><b>"Kota doldu" ya da bağlantı hatası alıyorum.</b></summary>
+
+Gemini'nin ücretsiz katmanının dakikalık ve günlük sınırları var. Biraz bekleyip tekrar dene. Live bağlantısı kurulamazsa Lotus kendiliğinden klasik moda geçer.
+</details>
+
+<details>
+<summary><b>API anahtarımı nasıl değiştiririm?</b></summary>
+
+Başlıktaki ⚙ düğmesine bas, yeni anahtarı yapıştır, **Kaydet** ve ardından **Lotus'u yeniden başlat**.
+</details>
+
+<details>
+<summary><b>Hafızasını ya da konuşma geçmişini silmek istiyorum.</b></summary>
+
+"Lotus, tüm konuşma geçmişini sil" diyebilirsin. Her şeyi sıfırlamak için Lotus kapalıyken `%APPDATA%\Lotus\veri` klasörünü sil.
+</details>
+
+## Lisans
+© 2026 Emir Çelik. Tüm hakları saklıdır.
+
+Kaynak kod incelemek için açıktır. Resmi sürümler kişisel ve ticari olmayan amaçlarla serbestçe kullanılabilir. Emir Çelik'in yazılı izni olmadan kodun kopyalanması, değiştirilerek dağıtılması, ticari amaçla kullanılması ya da geliştirici bilgilerinin kaldırılması yasaktır. Ayrıntılar için: [LICENSE](LICENSE). İzin talepleri için bir Issue açabilirsin.
+
+---
+
+<div align="center">
+
+**Lotus**, **Emir Çelik** tarafından geliştirildi.
+
+</div>

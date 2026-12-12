@@ -1,0 +1,15 @@
+# Gizli / kişisel: ASLA depoya girmemeli
+.env
+veri/
+
+# Ortam ve derleme çıktıları
+.venv/
+__pycache__/
+*.pyc
+build/
+dist/
+
+# Yerel deneme dosyaları
+modeller/
+ses_ornekleri/
+*.log

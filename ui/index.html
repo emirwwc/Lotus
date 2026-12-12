@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Lotus</title>
+<style>
+  :root {
+    --bg: #04070b;
+    --panel: rgba(12, 24, 32, .72);
+    --line: rgba(94, 234, 212, .16);
+    --accent: #5eead4;
+    --text: #d7f5ef;
+    --muted: #6b8a86;
+    --err: #f87171;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    display: flex; flex-direction: column;
+    background: radial-gradient(ellipse at 50% 30%, #0b1a22 0%, var(--bg) 62%);
+    color: var(--text);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    border: 1px solid var(--line);
+    user-select: none;
+  }
+  header {
+    display: flex; align-items: center; gap: 4px;
+    height: 40px; padding: 0 6px 0 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { font-weight: 600; font-size: 12px; letter-spacing: .42em; color: var(--accent); }
+  .clock { margin: 0 8px 0 auto; font-size: 12px; letter-spacing: .12em; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ib {
+    width: 32px; height: 28px; display: grid; place-items: center;
+    border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .ib:hover { background: rgba(94, 234, 212, .08); color: var(--text); }
+  .ib.close:hover { background: rgba(248, 113, 113, .16); color: var(--err); }
+  .ib.off { color: var(--err); }
+  .ib svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .rozet {
+    display: none; padding: 2px 7px; border-radius: 999px; font-size: 9.5px; font-weight: 700; letter-spacing: .18em;
+    color: #fbbf24; border: 1px solid rgba(251, 191, 36, .45); background: rgba(251, 191, 36, .08);
+  }
+  .rozet.acik { display: inline-block; }
+
+  #gostergeler { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 8px 16px 0; }
+  .g { min-width: 0; }
+  .g .ust { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+  .g .ad { font-size: 9.5px; letter-spacing: .2em; color: var(--muted); }
+  .g .deger { font-size: 11.5px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .g .cubuk { height: 3px; margin-top: 4px; border-radius: 2px; background: rgba(94, 234, 212, .1); overflow: hidden; }
+  .g .dolu { height: 100%; width: 0; border-radius: 2px; background: var(--accent); transition: width .6s, background .6s; }
+  .g .dolu.yuksek { background: #fbbf24; }
+  .g .dolu.kritik { background: var(--err); }
+
+  /* ---- kurulum / ayarlar ekranı */
+  body { position: relative; }
+  #kurulum {
+    display: none; position: absolute; top: 40px; left: 0; right: 0; bottom: 0; z-index: 20;
+    flex-direction: column; gap: 12px; padding: 22px 22px 18px; overflow-y: auto;
+    background: radial-gradient(ellipse at 50% 0%, #0b1a22 0%, var(--bg) 70%); user-select: text;
+  }
+  #kurulum.acik { display: flex; }
+  #kurulum > * { flex: none; }  /* genel input/düğme stillerindeki flex:1 burada dikey uzatmasın */
+  #kurulum .kdugmeler .kd { flex: 1; }
+  #kurulum h2 { font-size: 17px; font-weight: 600; color: var(--accent); letter-spacing: .02em; }
+  #kurulum p, #kurulum li { font-size: 12.5px; line-height: 1.55; color: var(--text); }
+  #kurulum ol { padding-left: 18px; display: grid; gap: 4px; }
+  #kurulum .kucuk { font-size: 11px; color: var(--muted); line-height: 1.5; word-break: break-all; }
+  #kurulum label { font-size: 10.5px; letter-spacing: .16em; color: var(--muted); margin-bottom: -6px; }
+  #kurulum input {
+    width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--line);
+    background: rgba(4, 7, 11, .7); color: var(--text); font: inherit; font-size: 13px; outline: none;
+  }
+  #kurulum input:focus { border-color: rgba(94, 234, 212, .5); }
+  .kdugmeler { display: flex; gap: 8px; }
+  .kd {
+    flex: 1; padding: 9px 10px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px;
+    border: 1px solid rgba(94, 234, 212, .35); background: rgba(94, 234, 212, .08); color: var(--text);
+  }
+  .kd:hover { background: rgba(94, 234, 212, .16); }
+  .kd.ana { background: var(--accent); color: #04211c; border-color: var(--accent); font-weight: 600; }
+  .kd.ana:hover { filter: brightness(1.08); }
+  .kd:disabled { opacity: .5; cursor: default; }
+  #kMesaj { min-height: 18px; font-size: 12.5px; }
+  #kMesaj.iyi { color: var(--accent); }
+  #kMesaj.kotu { color: var(--err); }
+  .gizlilik {
+    padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(251, 191, 36, .3);
+    background: rgba(251, 191, 36, .06);
+  }
+  .gizlilik p { font-size: 11.5px !important; color: #e9dcb8 !important; }
+
+  #stage { position: relative; height: 270px; flex: none; }
+  #btnSus {
+    position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
+    display: none; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(125, 249, 255, .35); background: rgba(4, 7, 11, .7); color: var(--text); font: inherit; font-size: 12px;
+  }
+  #btnSus.acik { display: inline-flex; }
+  #btnSus:hover { border-color: var(--err); color: var(--err); }
+  #btnSus i { width: 8px; height: 8px; border-radius: 1px; background: currentColor; }
+  #onayResim { display: none; width: 100%; margin-bottom: 6px; border-radius: 6px; border: 1px solid rgba(251, 191, 36, .3); }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #status { height: 18px; text-align: center; font-size: 11px; font-weight: 600; letter-spacing: .34em; text-transform: uppercase; color: var(--accent); transition: color .4s; }
+  #hint { height: 20px; margin-top: 2px; padding: 0 20px; text-align: center; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  #log {
+    flex: 1; overflow-y: auto; padding: 14px 16px 10px;
+    display: flex; flex-direction: column; gap: 8px;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px);
+    user-select: text;
+  }
+  .msg {
+    max-width: 86%; padding: 8px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--panel);
+    font-size: 13.5px; line-height: 1.45; animation: gir .25s ease-out;
+  }
+  .msg.sen { align-self: flex-end; border-color: rgba(167, 139, 250, .25); color: #e6deff; }
+  .msg .kim { display: block; margin-bottom: 2px; font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+  @keyframes gir { from { opacity: 0; transform: translateY(5px); } }
+
+  #onay {
+    display: none; margin: 0 12px 10px; padding: 10px 12px;
+    border: 1px solid rgba(251, 191, 36, .45); border-radius: 10px; background: rgba(40, 30, 8, .55);
+  }
+  #onay.acik { display: block; animation: gir .2s ease-out; }
+  #onayBaslik { font-size: 13px; font-weight: 600; color: #fde68a; white-space: pre-line; margin-bottom: 6px; }
+  #onayMetin {
+    max-height: 150px; overflow: auto; padding: 8px; border-radius: 6px; background: rgba(0, 0, 0, .3);
+    font: 11.5px/1.45 Consolas, "Cascadia Mono", monospace; color: #e7e2cf;
+    white-space: pre-wrap; word-break: break-word; user-select: text;
+  }
+  .dugmeler { display: flex; gap: 8px; margin-top: 8px; }
+  .dugmeler button { flex: 1; padding: 8px; border-radius: 7px; border: 1px solid; font: inherit; font-size: 13px; cursor: pointer; }
+  .evet { background: rgba(94, 234, 212, .12); border-color: rgba(94, 234, 212, .45); color: var(--accent); }
+  .evet:hover { background: rgba(94, 234, 212, .22); }
+  .hayir { background: rgba(248, 113, 113, .1); border-color: rgba(248, 113, 113, .4); color: var(--err); }
+  .hayir:hover { background: rgba(248, 113, 113, .2); }
+  #onay .not { margin-top: 6px; font-size: 11px; color: var(--muted); }
+
+  form { display: flex; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }
+  input {
+    flex: 1; min-width: 0; padding: 9px 12px;
+    background: rgba(255, 255, 255, .03); border: 1px solid var(--line); border-radius: 8px;
+    color: var(--text); font: inherit; font-size: 13.5px; outline: none;
+  }
+  input::placeholder { color: var(--muted); }
+  input:focus { border-color: rgba(94, 234, 212, .5); }
+  form button {
+    padding: 0 14px; border: 1px solid var(--line); border-radius: 8px;
+    background: rgba(94, 234, 212, .1); color: var(--accent); font: inherit; font-size: 13px; cursor: pointer;
+  }
+  form button:hover { background: rgba(94, 234, 212, .18); }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+</style>
+</head>
+<body>
+  <header class="pywebview-drag-region">
+    <span class="brand" id="marka">LOTUS</span>
+    <span class="rozet" id="rozetOyun" title="Oyun modu: kısa cevaplar">OYUN</span>
+    <span class="clock" id="saat"></span>
+    <button class="ib" id="btnMik" title="Mikrofonu kapat / aç">
+      <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+    <button class="ib" id="btnAyar" title="Ayarlar">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+    <button class="ib" id="btnKucult" title="Küçült">
+      <svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg>
+    </button>
+    <button class="ib close" id="btnKapat" title="Kapat">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+
+  <div id="gostergeler">
+    <div class="g"><div class="ust"><span class="ad">CPU</span><span class="deger" id="gCpu">–</span></div><div class="cubuk"><div class="dolu" id="cCpu"></div></div></div>
+    <div class="g"><div class="ust"><span class="ad">RAM</span><span class="deger" id="gRam">–</span></div><div class="cubuk"><div class="dolu" id="cRam"></div></div></div>
+    <div class="g"><div class="ust"><span class="ad">GPU</span><span class="deger" id="gGpu">–</span></div><div class="cubuk"><div class="dolu" id="cGpu"></div></div></div>
+    <div class="g"><div class="ust"><span class="ad">AĞ</span><span class="deger" id="gAg">–</span></div><div class="cubuk"><div class="dolu" id="cAg"></div></div></div>
+  </div>
+
+  <div id="stage">
+    <canvas id="tuval"></canvas>
+    <button id="btnSus" title="Sustur (kısayol tuşuyla da olur)"><i></i>Sustur</button>
+  </div>
+  <div id="status">Başlatılıyor</div>
+  <div id="hint">Hazırlanıyor…</div>
+
+  <div id="log"></div>
+
+  <div id="onay">
+    <div id="onayBaslik"></div>
+    <img id="onayResim" alt="Gönderilecek ekran görüntüsü">
+    <div id="onayMetin"></div>
+    <div class="dugmeler">
+      <button class="evet" id="btnEvet">Gönder</button>
+      <button class="hayir" id="btnHayir">Gönderme</button>
+    </div>
+    <div class="not">Sesle de cevap verebilirsin: “evet” ya da “hayır”. 90 sn içinde cevap gelmezse gönderilmez.</div>
+  </div>
+
+  <section id="kurulum">
+    <h2 id="kBaslik">Lotus'a hoş geldin</h2>
+    <p id="kGiris">Lotus'un konuşabilmesi için ücretsiz bir <b>Gemini API anahtarı</b> gerekiyor. Bir kez yapman yeterli:</p>
+    <ol id="kAdimlar">
+      <li><b>Anahtar al</b> düğmesine bas, Google hesabınla giriş yap.</li>
+      <li><b>Create API key</b> (API anahtarı oluştur) de ve anahtarı kopyala.</li>
+      <li>Aşağıdaki kutuya yapıştırıp <b>Kaydet</b>'e bas.</li>
+    </ol>
+    <label for="kAnahtar">GEMINI API ANAHTARI</label>
+    <input id="kAnahtar" type="password" placeholder="Anahtarı buraya yapıştır" autocomplete="off" spellcheck="false">
+    <label for="kSehir">HAVA DURUMU İÇİN ŞEHİR</label>
+    <input id="kSehir" placeholder="İstanbul" autocomplete="off" spellcheck="false">
+    <div class="kdugmeler">
+      <button class="kd" id="kAnahtarAl" type="button">Anahtar al ↗</button>
+      <button class="kd ana" id="kKaydet" type="button">Kaydet</button>
+    </div>
+    <div id="kMesaj"></div>
+    <button class="kd" id="kYeniden" type="button" style="display:none">Lotus'u yeniden başlat</button>
+    <div class="gizlilik">
+      <p>• Gemini API'yi kullanmak için <b>18 yaşından büyük</b> olmalısın.</p>
+      <p>• Ücretsiz kullanımda Google, konuşma metinlerini modellerini geliştirmek için kullanabilir ve inceleyebilir. Hassas bilgi paylaşma.</p>
+      <p>• Anahtarın sadece bu bilgisayarda saklanır, kimseyle paylaşılmaz.</p>
+    </div>
+    <p class="kucuk" id="kDosya"></p>
+    <button class="kd" id="kKapat" type="button" style="display:none">Kapat</button>
+  </section>
+
+  <form id="form">
+    <input id="girdi" placeholder="Yaz ya da “Lotus” de…" autocomplete="off" spellcheck="false">
+    <button type="submit">Gönder</button>
+  </form>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = { status: $('status'), hint: $('hint'), log: $('log'), saat: $('saat'), girdi: $('girdi'), mik: $('btnMik') };
+
+const DURUMLAR = {
+  baslatiliyor: { t: 'Başlatılıyor', c: [148, 163, 184], a: .25 },
+  bekliyor:     { t: 'Beklemede',    c: [94, 234, 212],  a: .4, h: '“Lotus” diye seslen' },
+  dinliyor:     { t: 'Dinliyor',     c: [94, 234, 212],  a: 1,  h: 'Seni dinliyorum' },
+  anliyor:      { t: 'Anlıyor',      c: [125, 211, 252], a: .8 },
+  dusunuyor:    { t: 'Düşünüyor',    c: [167, 139, 250], a: .9 },
+  konusuyor:    { t: 'Konuşuyor',    c: [125, 249, 255], a: 1 },
+  sessiz:       { t: 'Mikrofon kapalı', c: [100, 116, 139], a: .18, h: 'Yazarak konuşabilirsin' },
+  hata:         { t: 'Hata',         c: [248, 113, 113], a: .5 },
+  onay:         { t: 'Onay bekliyor', c: [251, 191, 36], a: .7, h: 'Aşağıdaki bilgiyi göndermek için onayla' },
+};
+
+let durum = 'baslatiliyor', hedefSeviye = 0, seviye = 0, aktif = .25;
+let renk = [...DURUMLAR.baslatiliyor.c];
+
+// İfadeler: durum renginin üstüne ton (k = karışım oranı), hız, zıplama, titreme, yaprak açıklığı,
+// parlaklık, sallanma (yana eğilme) ve "nefes" hızı. Kişilik moduna / günün ruh haline / anlık olaylara göre.
+const IFADELER = {
+  normal:    { ton: null,           k: 0,   hiz: 1,    zipla: 0,  titre: 0,   acik: 0,    parlak: 1,   salla: 0,   nefes: 1 },
+  neseli:    { ton: [253, 186, 116], k: .35, hiz: 1.35, zipla: 2.5, titre: 0, acik: .06,  parlak: 1.1, salla: 0,   nefes: 1.5 },
+  kahkaha:   { ton: [255, 110, 170], k: .7, hiz: 2.6,  zipla: 9,  titre: .05, acik: .16, parlak: 1.3, salla: .06, nefes: 3 },
+  alayci:    { ton: [190, 242, 100], k: .45, hiz: .9,   zipla: 0,  titre: 0,   acik: 0,    parlak: 1,   salla: .12, nefes: .8 },
+  sicak:     { ton: [251, 146, 60],  k: .45,  hiz: 1,    zipla: 1,  titre: 0,   acik: .05,  parlak: 1.1, salla: 0,   nefes: 1 },
+  dramatik:  { ton: [217, 70, 239],  k: .6, hiz: 1.6,  zipla: 0,  titre: 0,   acik: .1,   parlak: 1.35, salla: 0,  nefes: .6 },
+  ciddi:     { ton: [148, 163, 184], k: .15, hiz: .6,   zipla: 0,  titre: 0,   acik: -.06, parlak: .9,  salla: 0,   nefes: .7 },
+  sakin:     { ton: [147, 197, 253], k: .28, hiz: .55,  zipla: 0,  titre: 0,   acik: 0,    parlak: .9,  salla: 0,   nefes: .5 },
+  uykulu:    { ton: [129, 140, 248], k: .3,  hiz: .3,   zipla: 0,  titre: 0,   acik: -.14, parlak: .65, salla: .05, nefes: .35 },
+  dusunceli: { ton: [196, 181, 253], k: .3,  hiz: .7,   zipla: 0,  titre: 0,   acik: -.03, parlak: .95, salla: 0,   nefes: .6 },
+};
+const IFADE_ALANLARI = ['k', 'hiz', 'zipla', 'titre', 'acik', 'parlak', 'salla', 'nefes'];
+let kaliciIfade = 'normal', anlikIfade = null, anlikBitis = 0;
+const ifade = { ...IFADELER.normal, ton: [0, 0, 0] };
+let zipFaz = 0, sallaFaz = 0, nefesFaz = 0;
+
+window.lotus = {
+  durum(d) {
+    if (!DURUMLAR[d]) return;
+    durum = d;
+    const x = DURUMLAR[d];
+    el.status.textContent = x.t;
+    el.status.style.color = `rgb(${x.c})`;
+    if (x.h) el.hint.textContent = x.h;
+    else if (d !== 'hata') el.hint.textContent = '';
+    $('btnSus').classList.toggle('acik', d === 'konusuyor');
+  },
+  sistem(o) {
+    const ayarla = (id, cubuk, metin, oran) => {
+      $(id).textContent = metin;
+      const c = $(cubuk);
+      c.style.width = Math.max(0, Math.min(100, oran)) + '%';
+      c.classList.toggle('yuksek', oran >= 75 && oran < 90);
+      c.classList.toggle('kritik', oran >= 90);
+    };
+    ayarla('gCpu', 'cCpu', o.cpu + '%', o.cpu);
+    ayarla('gRam', 'cRam', o.ram + '%', o.ram);
+    if (o.gpu === null) ayarla('gGpu', 'cGpu', '–', 0);
+    else ayarla('gGpu', 'cGpu', `${o.gpu}% · ${o.gpu_sicaklik}°`, o.gpu);
+    const kb = o.indir + o.yukle;
+    const hiz = v => v >= 1024 ? (v / 1024).toFixed(1) + ' MB/s' : v + ' KB/s';
+    ayarla('gAg', 'cAg', '↓' + hiz(o.indir), Math.min(100, Math.log10(kb + 1) / 5 * 100));
+  },
+  oyun(acik) { $('rozetOyun').classList.toggle('acik', acik); },
+  hakkinda(metin) { $('marka').title = metin; },
+  kurulum(mod, bilgi) { kurulumAc(mod, bilgi); },
+  kurulumKapat() { $('kurulum').classList.remove('acik'); },
+  ifade(ad, sure) {
+    if (!IFADELER[ad]) return;
+    if (sure > 0) { anlikIfade = ad; anlikBitis = performance.now() + sure * 1000; }
+    else kaliciIfade = ad;
+  },
+  seviye(x) { hedefSeviye = x; },
+  mesaj(kim, metin) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + (kim === 'Sen' ? 'sen' : 'lotus');
+    const k = document.createElement('span');
+    k.className = 'kim'; k.textContent = kim;
+    d.append(k, document.createTextNode(metin));
+    el.log.append(d);
+    while (el.log.children.length > 60) el.log.firstChild.remove();
+    el.log.scrollTop = el.log.scrollHeight;
+  },
+  bilgi(m) { el.hint.textContent = m; },
+  onay(kimlik, baslik, metin, resim) {
+    onayKimlik = kimlik;
+    const img = $('onayResim');
+    img.style.display = resim ? 'block' : 'none';
+    if (resim) img.src = resim; else img.removeAttribute('src');
+    $('onayBaslik').textContent = baslik;
+    $('onayMetin').textContent = metin;
+    $('onayMetin').scrollTop = 0;
+    $('onay').classList.add('acik');
+  },
+  onayGizle() { $('onay').classList.remove('acik'); },
+};
+let onayKimlik = 0;
+
+// ---- Nilüfer animasyonu
+const tuval = $('tuval'), cx = tuval.getContext('2d');
+function boyutla() {
+  const r = tuval.getBoundingClientRect(), d = devicePixelRatio || 1;
+  tuval.width = r.width * d; tuval.height = r.height * d;
+  cx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', boyutla); boyutla();
+
+function yaprak(boy, en) {
+  cx.beginPath();
+  cx.moveTo(0, 0);
+  cx.bezierCurveTo(en, -boy * .35, en * .6, -boy * .85, 0, -boy);
+  cx.bezierCurveTo(-en * .6, -boy * .85, -en, -boy * .35, 0, 0);
+  cx.closePath();
+}
+
+let onceki = performance.now(), aci1 = 0, aci2 = 0, aci3 = 0;
+function kare(simdi) {
+  const dt = Math.min(.05, (simdi - onceki) / 1000); onceki = simdi;
+  const t = simdi / 1000;
+  const W = tuval.clientWidth, H = tuval.clientHeight, X = W / 2, Y = H / 2 + 4;
+  const x = DURUMLAR[durum];
+  const dusun = durum === 'dusunuyor' || durum === 'anliyor';
+
+  seviye += (hedefSeviye - seviye) * .25;
+
+  // ifade: hedefe yumuşakça geç (hata/onay/sessiz gibi uyarı durumlarında ifade bastırılır)
+  if (anlikIfade && simdi > anlikBitis) anlikIfade = null;
+  const uyari = durum === 'hata' || durum === 'onay' || durum === 'sessiz' || durum === 'baslatiliyor';
+  const hedefIfade = IFADELER[uyari ? 'normal' : (anlikIfade || kaliciIfade)];
+  const yum = anlikIfade ? .12 : .03;
+  for (const a of IFADE_ALANLARI) ifade[a] += (hedefIfade[a] - ifade[a]) * yum;
+  if (hedefIfade.ton) ifade.ton = ifade.ton.map((v, i) => v + (hedefIfade.ton[i] - v) * yum * 2);
+
+  aktif += (x.a * ifade.parlak - aktif) * .06;
+  renk = renk.map((v, i) => v + (x.c[i] - v) * .07);
+  const karisik = renk.map((v, i) => v * (1 - ifade.k) + ifade.ton[i] * ifade.k);
+  const [R, G, B] = karisik.map(Math.round);
+  const col = a => `rgba(${R},${G},${B},${Math.max(0, a)})`;
+
+  nefesFaz += dt * (dusun ? 4.5 : 1.3 * ifade.nefes);
+  const nefes = .5 + .5 * Math.sin(nefesFaz);
+  const lv = Math.max(0, (dusun ? .18 + .18 * nefes : seviye) + ifade.acik);
+  const hiz = (dusun ? 3.5 : 1) * ifade.hiz;
+  aci1 += dt * .12 * hiz; aci2 -= dt * .35 * hiz; aci3 += dt * .06 * hiz;
+  zipFaz += dt * (anlikIfade === 'kahkaha' ? 11 : 3.2);
+  sallaFaz += dt * 1.1;
+
+  cx.clearRect(0, 0, W, H);
+  const base = Math.min(W, H) * .36;
+  // zıplama (gülerken hoplar), titreme ve yana sallanma
+  const hop = -Math.abs(Math.sin(zipFaz)) * ifade.zipla;
+  const titreX = (Math.random() - .5) * ifade.titre * base * .12;
+  const egim = Math.sin(sallaFaz) * ifade.salla;
+
+  // arka parıltı
+  const g = cx.createRadialGradient(X, Y, 0, X, Y, base * 1.4);
+  g.addColorStop(0, col(.10 + .14 * aktif + .25 * lv));
+  g.addColorStop(1, col(0));
+  cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+
+  cx.save(); cx.translate(X + titreX, Y + hop); cx.rotate(egim);
+
+  // dış halka
+  cx.lineWidth = 1; cx.strokeStyle = col(.12 + .2 * aktif);
+  cx.beginPath(); cx.arc(0, 0, base * 1.05, 0, Math.PI * 2); cx.stroke();
+
+  // dönen işaret çizgileri
+  cx.save(); cx.rotate(aci1);
+  for (let i = 0; i < 72; i++) {
+    const a = i / 72 * Math.PI * 2, uzun = i % 6 === 0, r1 = base * 1.12, r2 = r1 + (uzun ? 8 : 3);
+    cx.strokeStyle = col((uzun ? .55 : .22) * (.35 + .65 * aktif));
+    cx.beginPath(); cx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); cx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); cx.stroke();
+  }
+  cx.restore();
+
+  // ters dönen yaylar
+  cx.save(); cx.rotate(aci2); cx.lineWidth = 2; cx.lineCap = 'round';
+  cx.strokeStyle = col(.2 + .5 * aktif);
+  for (let i = 0; i < 3; i++) { cx.beginPath(); cx.arc(0, 0, base * .96, i * 2.094, i * 2.094 + .8 + lv * .6); cx.stroke(); }
+  cx.restore();
+
+  // nilüfer yaprakları: dış ve iç kat
+  const katlar = [
+    { n: 8, boy: base * .82, en: base * .26, aci: aci3, a: .16 },
+    { n: 8, boy: base * .6, en: base * .21, aci: -aci3 * 1.6 + Math.PI / 8, a: .28 },
+  ];
+  for (const k of katlar) {
+    for (let i = 0; i < k.n; i++) {
+      cx.save();
+      cx.rotate(k.aci + i * Math.PI * 2 / k.n);
+      cx.scale(1, 1 + lv * .38 + Math.sin(t * 2 + i) * .02 * aktif);
+      yaprak(k.boy, k.en);
+      cx.fillStyle = col(k.a * (.35 + .65 * aktif) * (.7 + lv * .7));
+      cx.fill();
+      cx.lineWidth = 1; cx.strokeStyle = col(.55 * (.3 + .7 * aktif));
+      cx.stroke();
+      cx.restore();
+    }
+  }
+
+  // çekirdek
+  const cr = base * (.15 + lv * .09 + nefes * .015);
+  const parlak = Math.max(aktif, .35);
+  const cg = cx.createRadialGradient(0, 0, 0, 0, 0, cr * 2.3);
+  cg.addColorStop(0, `rgba(255,255,255,${(.5 + .45 * lv) * parlak})`);
+  cg.addColorStop(.35, col(.85 * parlak));
+  cg.addColorStop(1, col(0));
+  cx.fillStyle = cg; cx.beginPath(); cx.arc(0, 0, cr * 2.3, 0, Math.PI * 2); cx.fill();
+
+  cx.restore();
+  requestAnimationFrame(kare);
+}
+requestAnimationFrame(kare);
+
+// ---- saat ve kontroller
+const saatGuncelle = () => el.saat.textContent = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+saatGuncelle(); setInterval(saatGuncelle, 1000);
+
+const api = () => window.pywebview && window.pywebview.api;
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const m = el.girdi.value.trim();
+  if (!m || !api()) return;
+  el.girdi.value = '';
+  api().yaz(m);
+});
+$('btnSus').onclick = () => api() && api().sus();
+$('btnEvet').onclick =() => { if (api()) { api().onay(onayKimlik, true); lotus.onayGizle(); } };
+$('btnHayir').onclick = () => { if (api()) { api().onay(onayKimlik, false); lotus.onayGizle(); } };
+// ---- kurulum / ayarlar ekranı
+let kurulumModu = 'ilk';
+function kurulumAc(mod, bilgi) {
+  kurulumModu = mod;
+  const ilk = mod === 'ilk';
+  $('kBaslik').textContent = ilk ? "Lotus'a hoş geldin" : 'Ayarlar';
+  $('kGiris').style.display = ilk ? '' : 'none';
+  $('kAdimlar').style.display = ilk ? '' : 'none';
+  $('kAnahtar').value = '';
+  $('kAnahtar').placeholder = (bilgi && bilgi.anahtar_var && !ilk)
+    ? 'Kayıtlı bir anahtar var. Değiştirmek için yenisini yapıştır.' : 'Anahtarı buraya yapıştır';
+  $('kSehir').value = (bilgi && bilgi.sehir) || '';
+  $('kDosya').textContent = bilgi && bilgi.ayar_dosyasi ? 'Ayar dosyası: ' + bilgi.ayar_dosyasi : '';
+  $('kMesaj').textContent = ''; $('kMesaj').className = '';
+  $('kYeniden').style.display = 'none';
+  $('kKapat').style.display = ilk ? 'none' : '';
+  $('kKaydet').disabled = false;
+  $('kurulum').classList.add('acik');
+  setTimeout(() => $('kAnahtar').focus(), 50);
+}
+$('btnAyar').onclick = async () => {
+  if ($('kurulum').classList.contains('acik')) {
+    if (kurulumModu !== 'ilk') $('kurulum').classList.remove('acik');
+    return;
+  }
+  kurulumAc('ayar', api() ? await api().ayar_bilgisi() : null);
+};
+$('kKapat').onclick = () => $('kurulum').classList.remove('acik');
+$('kAnahtarAl').onclick = () => api() && api().anahtar_sitesi();
+$('kYeniden').onclick = () => api() && api().yeniden_baslat();
+$('kAnahtar').addEventListener('keydown', e => { if (e.key === 'Enter') $('kKaydet').click(); });
+$('kKaydet').onclick = async () => {
+  if (!api()) return;
+  const m = $('kMesaj');
+  $('kKaydet').disabled = true;
+  m.className = ''; m.textContent = $('kAnahtar').value.trim() ? 'Anahtar deneniyor…' : 'Kaydediliyor…';
+  const r = await api().ayar_kaydet($('kAnahtar').value, $('kSehir').value);
+  m.className = r.ok ? 'iyi' : 'kotu';
+  m.textContent = r.ok && r.yeniden ? r.mesaj + ' Değişikliğin geçmesi için Lotus yeniden başlamalı.' : r.mesaj;
+  $('kYeniden').style.display = r.ok && r.yeniden ? '' : 'none';
+  $('kAnahtar').value = '';
+  $('kKaydet').disabled = r.ok && !r.yeniden;  // ilk kurulumda başarıdan sonra tekrar basılmasın
+};
+
+$('btnKapat').onclick =() => api() && api().kapat();
+$('btnKucult').onclick = () => api() && api().kucult();
+el.mik.onclick = async () => {
+  if (!api()) return;
+  const acik = await api().mikrofon();
+  el.mik.classList.toggle('off', !acik);
+  lotus.durum(acik ? 'bekliyor' : 'sessiz');
+};
+</script>
+</body>
+</html>

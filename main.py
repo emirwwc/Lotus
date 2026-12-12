@@ -1,0 +1,341 @@
+"""Lotus - sesli asistan.
+
+Kullanım:
+  pythonw main.py              HUD penceresiyle aç (masaüstü kısayolu bunu yapar)
+  pythonw main.py --arka-plan  küçültülmüş başla (Windows açılışında)
+  python main.py --yazi        konsolda yazarak konuş (test için; cevaplar Edge sesiyle)
+  python main.py --yazi --sessiz   konsolda tamamen yazılı
+"""
+import ctypes
+import json
+import logging
+import os
+import queue
+import subprocess
+import sys
+import time
+from types import SimpleNamespace
+
+from lotus import config
+
+LOG = config.VERI / "lotus.log"
+
+# pythonw ile açılınca konsol yok; çıktıları log dosyasına yaz
+if sys.stdout is None or sys.stderr is None:
+    _log = open(LOG, "a", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stderr = _log
+logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s",
+                    handlers=[logging.StreamHandler(sys.stdout)])
+
+from lotus.agiz import Agiz  # noqa: E402
+from lotus.araclar import araclari_olustur  # noqa: E402
+from lotus.arayuz import Api, Arayuz, HudArayuz  # noqa: E402
+from lotus.beyin import Beyin  # noqa: E402
+from lotus.hafiza import Hafiza  # noqa: E402
+from lotus.onay import KonsolOnay, Onay  # noqa: E402
+from lotus.yardimci import kapanis_mi, sistem_mesaji  # noqa: E402
+from lotus.uzun_hafiza import KayitliGecmis, UzunHafiza  # noqa: E402
+from lotus.yetenekler import bakim, ekran, gunluk, hesap, internet, kontrol, spotify  # noqa: E402
+from lotus.yetenekler.takilma import Takilma  # noqa: E402
+from lotus.yetenekler.ingilizce import Ingilizce  # noqa: E402
+from lotus.yetenekler.kisilik import Kisilik  # noqa: E402
+from lotus.yetenekler.notlar import Notlar  # noqa: E402
+from lotus.yetenekler.sistem import Sistem  # noqa: E402
+from lotus.yetenekler.zamanlayici import Zamanlayici  # noqa: E402
+
+SADECE_AD = "(Kullanıcı sadece adını seslendi. 'Efendim?' gibi çok kısa bir karşılık ver.)"
+
+
+def anahtar_var_mi() -> bool:
+    return bool(config.GEMINI_API_KEY) and not config.GEMINI_API_KEY.startswith("BURAYA")
+
+
+def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musait=None):
+    """Temel araçlar + yetenek modülleri. (araclar, servisler) döndürür; servisler: zamanlayici, takilma, uzun.
+    takil(durum): Lotus'un kendiliğinden konuşma isteği; musait(): Lotus şu an boşta mı."""
+    zamanlayici = Zamanlayici(hatirlat)
+    notlar = Notlar()
+    takilma = Takilma(takil or (lambda d: None), musait or (lambda: True))
+    uzun = UzunHafiza(hafiza)
+    ek = (ekran.araclar(onay) + kontrol.araclar() + sistem.araclar() + zamanlayici.araclar()
+          + notlar.araclar() + spotify.araclar() + Kisilik(arayuz).araclar() + Ingilizce().araclar()
+          + bakim.araclar(onay) + hesap.araclar() + takilma.araclar() + internet.araclar()
+          + uzun.araclar(onay))
+    araclar = araclari_olustur(hafiza, onay, ek)
+    ada_gore = {f.__name__: f for f in araclar}
+    araclar += gunluk.araclar(ada_gore["saat_ve_tarih"], ada_gore["hava_durumu"], zamanlayici, notlar)
+    return araclar, SimpleNamespace(zamanlayici=zamanlayici, takilma=takilma, uzun=uzun)
+
+
+def yazi_modu(sessiz: bool) -> None:
+    arayuz = Arayuz()
+    agiz = Agiz(arayuz, sessiz=sessiz)
+    hafiza = Hafiza()
+    araclar, servis = tum_araclar(arayuz, hafiza, KonsolOnay(),
+                                  lambda m: agiz.soyle(f"Hatırlatma: {m}"), Sistem(arayuz))
+    servis.zamanlayici.basla()
+    beyin = Beyin(araclar, hafiza)
+    print("Yazı modu. Çıkmak için 'çık' yaz.\n")
+    while True:
+        try:
+            metin = input("Sen: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+        if not metin:
+            continue
+        if metin.lower() in ("çık", "cik", "exit", "q") or kapanis_mi(metin):
+            break
+        agiz.soyle(beyin.sor(metin))
+
+
+def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
+    """HUD açıkken arka planda çalışan ana döngü."""
+    from lotus.kulak import Kulak, uyandirma_ayikla
+
+    arayuz.hazir.wait(15)
+    if not anahtar_var_mi():
+        # İlk açılış: HUD'da kurulum ekranı. Anahtar denenip kaydedilene kadar bekle.
+        import threading
+        from lotus import kurulum
+        api._kurulum_bitti = threading.Event()
+        arayuz._js(f"lotus.kurulum('ilk', {json.dumps(kurulum.bilgi())})")
+        api._kurulum_bitti.wait()
+        time.sleep(1.2)  # "Lotus başlatılıyor…" mesajı okunsun
+        arayuz._js("lotus.kurulumKapat()")
+    from lotus import surum
+    arayuz._js(f"lotus.hakkinda({json.dumps(f'{surum.AD} {surum.SURUM} · Geliştirici: {surum.GELISTIRICI}')})")
+    gecmis = KayitliGecmis()  # her satır veri/konusmalar altına da yazılır
+    hatirlat = lambda mesaj: api._kuyruk.put(("hatirlatma", mesaj))
+    canli = None
+    try:
+        arayuz.durum("baslatiliyor")
+        agiz = Agiz(arayuz)
+        hafiza = Hafiza()
+        onay = Onay(arayuz)
+        api._onay = onay
+        sistem = Sistem(arayuz, oyun_degisti=lambda acik: acik and pencere.minimize())
+        musait = lambda: not (agiz.konusuyor.is_set() or onay.bekliyor
+                              or (canli is not None and canli.hoparlor.caliyor))
+        araclar, servis = tum_araclar(
+            arayuz, hafiza, onay, hatirlat, sistem,
+            takil=lambda d: api._kuyruk.put(("takilma", d)), musait=lambda: musait())
+        beyin = Beyin(araclar, hafiza, gecmis)
+        kulak = Kulak(agiz, arayuz)
+        api._kulak = kulak
+        if config.MOD == "live":
+            from lotus.canli import Canli
+            canli = Canli(arayuz, kulak, araclar, hafiza, gecmis, onay=onay)
+        kulak.basla()
+        sistem.basla()
+        servis.zamanlayici.basla()
+        servis.takilma.basla()
+        servis.uzun.basla()
+    except Exception as e:
+        logging.exception("Başlatma hatası")
+        arayuz.durum("hata")
+        arayuz.bilgi(f"Başlatılamadı: {e}")
+        return
+
+    def konusuyor_mu() -> bool:
+        return agiz.konusuyor.is_set() or (canli is not None and canli.hoparlor.caliyor)
+
+    def sus() -> None:
+        agiz.sustur()
+        if canli is not None:
+            canli.sus()
+
+    api._sus = sus
+
+    def kisayol() -> None:
+        if konusuyor_mu():
+            sus()
+        else:
+            api._kuyruk.put(("dinle",))
+
+    try:
+        import keyboard
+        keyboard.add_hotkey(config.KISAYOL, kisayol)
+    except Exception:
+        logging.exception("Kısayol tuşu kaydedilemedi")
+
+    def yazili_al():
+        try:
+            return api._kuyruk.get_nowait()
+        except queue.Empty:
+            return None
+
+    def klasik(komut) -> None:
+        """Eski yol: Gemini'ye yazı olarak sor, Edge sesiyle söyle."""
+        if isinstance(komut, tuple):
+            if komut[0] == "hatirlatma":
+                agiz.soyle(f"Hatırlatma: {komut[1]}")
+            elif sistem_mesaji(komut):
+                arayuz.durum("dusunuyor")
+                cevap = beyin.sor(sistem_mesaji(komut))
+                gecmis.append(("Lotus", cevap))
+                agiz.soyle(cevap)
+            return
+        arayuz.durum("dusunuyor")
+        cevap = beyin.sor(komut)
+        gecmis.append(("Sen", komut))
+        gecmis.append(("Lotus", cevap))
+        agiz.soyle(cevap)
+
+    def kapat() -> None:
+        pencere.destroy()
+
+    # Bu ana kadar "Lotus" demeden konuşulabilir. SADECE_ISIMLE'de tek cümlelik istisna, değilse sohbet süresi.
+    takip_bitis = 0.0
+
+    def cevap_sonrasi_takip(sadece_ad: bool) -> float:
+        if not config.SADECE_ISIMLE:
+            return 0.0 if canli else time.time() + config.TAKIP_SURESI  # canlı mod takibi kendi yapar
+        son_lotus = next((m for k, m in reversed(gecmis) if k == "Lotus"), "")
+        if sadece_ad or son_lotus.rstrip().endswith("?"):
+            return time.time() + config.ISTISNA_SURESI  # "Efendim?" ya da Lotus soru sordu
+        return 0.0
+
+    def bekleme_durumu() -> str:
+        if kulak.susturuldu:
+            return "sessiz"
+        return "dinliyor" if time.time() < takip_bitis else "bekliyor"
+
+    def kontrol_():
+        d = bekleme_durumu()
+        if d != arayuz.mevcut and arayuz.mevcut in ("dinliyor", "bekliyor", "sessiz"):
+            arayuz.durum(d)
+        return yazili_al()
+
+    arayuz.durum("bekliyor")
+    arayuz.bilgi(f"“Lotus” diye seslen ya da {config.KISAYOL.upper()}" + (" · Canlı mod" if canli else ""))
+    if not canli and not arka_plan:
+        agiz.soyle("Lotus çevrimiçi.")
+
+    while True:
+        try:
+            arayuz.durum(bekleme_durumu())
+            tur, veri = kulak.konusma_bekle(kontrol_)
+            komut = None
+            if tur == "yazi":
+                if veri == ("dinle",):  # kısayol tuşu: "Lotus" demeden dinle
+                    takip_bitis = time.time() + config.ISTISNA_SURESI
+                    arayuz.durum("dinliyor")
+                    agiz.bip()
+                    continue
+                komut = veri
+                if isinstance(veri, str):
+                    arayuz.mesaj("Sen", veri)
+            else:
+                serbest = time.time() < takip_bitis
+                if not serbest and not kulak.uyandirma_var_mi(veri):  # hızlı ön kontrol (küçük model)
+                    continue
+                arayuz.durum("anliyor")
+                metin = kulak.yaziya_dok(veri)
+                if not metin:
+                    continue
+                komut = uyandirma_ayikla(metin)
+                if komut is None:
+                    if not serbest:
+                        print(f"  (duyuldu, uyandırma yok: {metin})")
+                        continue
+                    komut = metin
+                    if config.SADECE_ISIMLE:
+                        takip_bitis = 0.0  # istisna tek seferlik
+                if komut:
+                    arayuz.mesaj("Sen", komut)
+
+            if isinstance(komut, str) and kapanis_mi(komut):
+                agiz.soyle("Görüşmek üzere.")
+                kapat()
+                return
+
+            if komut == "":
+                # Sadece "Lotus" dendi (ya da "Lotus" ile komut arasında duraksandı). "Efendim?" demek
+                # kullanıcının devam eden cümlesinin üstüne biner ve o cümle kaybolur; bip çalıp dinle.
+                takip_bitis = time.time() + config.ISTISNA_SURESI
+                arayuz.durum("dinliyor")
+                agiz.bip()
+                continue
+
+            if canli:
+                if isinstance(komut, tuple):
+                    ilk = sistem_mesaji(komut)
+                    if not ilk:
+                        continue
+                else:
+                    ilk = komut or SADECE_AD
+                    if komut:
+                        gecmis.append(("Sen", komut))
+                arayuz.durum("dusunuyor")
+                try:
+                    canli.sohbet(ilk, yazili_al)
+                except Exception as e:
+                    logging.exception("Canlı bağlantı hatası")
+                    arayuz.bilgi(f"Canlı bağlantı kurulamadı, klasik moda geçildi ({type(e).__name__})")
+                    klasik(komut or "Efendim?")
+                agiz.son_bitis = time.time()  # kendi sesinin yankısını uyandırma sanmasın
+                kulak._bosalt()
+                if canli.kapat_istendi:
+                    kapat()
+                    return
+                takip_bitis = 0.0 if canli.sus_istendi else cevap_sonrasi_takip(sadece_ad=not komut)
+                continue
+
+            klasik(komut)
+            takip_bitis = cevap_sonrasi_takip(sadece_ad=False)
+        except Exception as e:
+            logging.exception("Döngü hatası")
+            arayuz.bilgi(f"Hata: {e}")
+            time.sleep(1)
+
+
+def hud_modu(arka_plan: bool) -> None:
+    import webview
+
+    # Anahtar yoksa pencere yine açılır; asistan() önce HUD'da kurulum ekranını gösterir.
+    if arka_plan and not anahtar_var_mi():
+        arka_plan = False  # kurulum ekranı görünsün
+
+    arayuz = HudArayuz()
+    api = Api()
+    pencere = webview.create_window(
+        "Lotus", url=str(config.KAYNAK / "ui" / "index.html"), js_api=api,
+        width=440, height=700, min_size=(360, 560), frameless=True, easy_drag=False,
+        background_color="#04070b", minimized=arka_plan,
+    )
+    arayuz.pencere = pencere
+    api._pencere = pencere
+    pencere.events.loaded += lambda: arayuz.hazir.set()
+    webview.start(asistan, (arayuz, api, pencere, arka_plan))
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Lotus.Asistan")
+    except Exception:
+        pass
+    if "--yazi" in args:
+        if not anahtar_var_mi():
+            print(f"Gemini API anahtarı yok: {config.AYAR_DOSYASI}")
+            return 1
+        yazi_modu(sessiz="--sessiz" in args)
+    else:
+        # aynı anda iki Lotus açılmasın. "--yeniden": ayarlar değişti, eski pencerenin kapanmasını bekle.
+        k32 = ctypes.windll.kernel32
+        bitis = time.time() + (10 if "--yeniden" in args else 0)
+        while True:
+            tutamac = k32.CreateMutexW(None, False, "Lotus.Asistan.Tek")
+            if k32.GetLastError() != 183:  # ERROR_ALREADY_EXISTS değil: tek Lotus biziz
+                break
+            k32.CloseHandle(tutamac)
+            if time.time() > bitis:
+                return 0
+            time.sleep(0.3)
+        hud_modu(arka_plan="--arka-plan" in args)
+    return 0
+
+
+if __name__ == "__main__":
+    code = main()
+    os._exit(code)  # mikrofon/arka plan iş parçacıkları açık kalmasın
