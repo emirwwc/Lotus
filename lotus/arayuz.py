@@ -1,6 +1,7 @@
 """Arayüz köprüsü: asistanın durumunu konsola ya da HUD penceresine iletir."""
 import ctypes
 import json
+import logging
 import os
 import queue
 from ctypes import wintypes
@@ -91,8 +92,9 @@ class HudArayuz(Arayuz):
     def _js(self, kod: str) -> None:
         if self.pencere is None or not self.hazir.is_set():
             return
+        from .anahtarlar import maskele
         try:
-            self.pencere.evaluate_js(kod)
+            self.pencere.evaluate_js(maskele(kod))  # HUD'a giden hiçbir metinde anahtar olmasın
         except Exception:
             pass  # pencere kapanırken vs.
 
@@ -319,13 +321,24 @@ class Api:
             if not config.GEMINI_API_KEY:
                 return {"ok": False, "mesaj": "Önce anahtarı kutuya yapıştır.", "yeniden": False}
             mesaj = "Ayarlar kaydedildi."
-        kurulum.kaydet(anahtar or None, sehir or None, groq_anahtar or None)
+        from .anahtarlar import AnahtarHatasi, maskele
+        try:
+            kurulum.kaydet(anahtar or None, sehir or None, groq_anahtar or None)
+        except AnahtarHatasi as e:
+            logging.warning("Anahtar kaydedilemedi: %s", maskele(e))
+            return {"ok": False, "yeniden": False,
+                    "mesaj": "Anahtar Windows Credential Manager'a kaydedilemedi. Lotus'u yeniden açıp tekrar dene."}
         if groq_mesaji:
             mesaj = f"{mesaj} {groq_mesaji}" if anahtar else groq_mesaji + " Ayarlar kaydedildi."
         ilk = self._kurulum_bitti is not None and not self._kurulum_bitti.is_set()
         if ilk:
             self._kurulum_bitti.set()  # ilk kurulum: Lotus hemen başlasın
         return {"ok": True, "mesaj": mesaj + (" Lotus başlatılıyor…" if ilk else ""), "yeniden": not ilk}
+
+    def anahtar_sil(self, tur):
+        """Ayarlardaki 'Anahtarı sil' düğmesi (tur: "gemini" ya da "groq")."""
+        from . import kurulum
+        return kurulum.anahtar_sil(tur)
 
     def yeniden_baslat(self):
         """Ayarlar değişince Lotus'u kapatıp yeniden açar."""

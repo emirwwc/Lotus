@@ -148,7 +148,7 @@ def hata_mesaji(e: BaseException) -> str:
         if e.code == 404:
             return "Ayarlardaki model adını bulamadım. modelleri_listele dosyasını çalıştırıp .env'deki modeli düzelt."
         if e.code in (400, 401, 403) and "key" in str(e).lower():
-            return "API anahtarım geçersiz görünüyor. .env dosyasını kontrol et."
+            return "API anahtarım geçersiz görünüyor. Ayarlardan (⚙) kontrol et."
         return "Gemini isteğimi reddetti. Ayrıntı veri klasöründeki lotus.log dosyasında."
     if isinstance(e, errors.ServerError):
         print(f"[Gemini sunucu hatası] {e}")

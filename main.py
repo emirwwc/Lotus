@@ -16,7 +16,7 @@ import sys
 import time
 from types import SimpleNamespace
 
-from lotus import config, durum
+from lotus import anahtarlar, config, durum
 
 LOG = config.VERI / "lotus.log"
 
@@ -24,8 +24,12 @@ LOG = config.VERI / "lotus.log"
 if sys.stdout is None or sys.stderr is None:
     _log = open(LOG, "a", encoding="utf-8", buffering=1)
     sys.stdout = sys.stderr = _log
-logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s",
-                    handlers=[logging.StreamHandler(sys.stdout)])
+# Konsola ve loga giden her şeyde (print, log, traceback) API anahtarları gizlenir
+sys.stdout, sys.stderr = anahtarlar.MaskeliAkis(sys.stdout), anahtarlar.MaskeliAkis(sys.stderr)
+_isleyici = logging.StreamHandler(sys.stdout)
+_isleyici.setFormatter(anahtarlar.MaskeliBicim("%(asctime)s %(levelname)s %(message)s"))
+logging.basicConfig(level=logging.WARNING, handlers=[_isleyici])
+anahtarlar.bekleyenleri_yaz()  # config içe aktarılırken (taşıma) oluşan uyarılar
 
 from lotus.agiz import Agiz  # noqa: E402
 from lotus.araclar import araclari_olustur  # noqa: E402
@@ -365,7 +369,7 @@ def main() -> int:
         pass
     if "--yazi" in args:
         if not anahtar_var_mi():
-            print(f"Gemini API anahtarı yok: {config.AYAR_DOSYASI}")
+            print("Gemini API anahtarı yok. HUD açıp ⚙ Ayarlar'dan gir (anahtar Windows Credential Manager'a kaydedilir).")
             return 1
         yazi_modu(sessiz="--sessiz" in args)
     else:

@@ -1,8 +1,8 @@
 """İlk kurulum ve ayarlar: Gemini (ve isteğe bağlı yedek beyin Groq) API anahtarını deneme/kaydetme, şehir,
 Lotus'u yeniden başlatma.
 
-Anahtar sadece kullanıcının kendi ayar dosyasına (config.AYAR_DOSYASI) yazılır; hiçbir yerde gösterilmez
-ve log'a yazılmaz.
+Anahtarlar Windows Credential Manager'a yazılır (lotus/anahtarlar.py), .env'ye hiç yazılmaz; hiçbir yerde
+gösterilmez (ayarlarda sadece son 4 hanesi) ve log'a yazılmaz. .env'ye sadece şehir gibi diğer ayarlar yazılır.
 """
 import os
 import re
@@ -11,7 +11,10 @@ import sys
 
 from dotenv import set_key
 
-from . import config
+from . import anahtarlar, config
+
+# HUD'daki anahtar türü -> (ad, config alanı)
+TURLER = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY", "tavily": "TAVILY_API_KEY"}
 
 ANAHTAR_SAYFASI = "https://aistudio.google.com/apikey"
 GROQ_ANAHTAR_SAYFASI = "https://console.groq.com/keys"
@@ -62,25 +65,48 @@ def groq_anahtar_dene(anahtar: str, get=None) -> tuple:
 
 
 def kaydet(anahtar: str | None = None, sehir: str | None = None, groq_anahtar: str | None = None) -> None:
-    """Ayar dosyasında ilgili satırları günceller (diğer satırlara dokunmaz)."""
+    """Anahtarları Credential Manager'a (doğrulayarak), şehri ayar dosyasına yazar. Anahtar yazılamazsa
+    anahtarlar.AnahtarHatasi (mesajında anahtar yok); o durumda hiçbir şey değişmez."""
+    for ad, deger in (("GEMINI_API_KEY", anahtar), ("GROQ_API_KEY", groq_anahtar)):
+        if deger and deger.strip():
+            anahtarlar.yaz(ad, deger.strip())
+            setattr(config, ad, deger.strip())
     if not config.AYAR_DOSYASI.exists():
         config.AYAR_DOSYASI.write_text(config.AYAR_SABLONU, encoding="utf-8")
-    if anahtar:
-        set_key(config.AYAR_DOSYASI, "GEMINI_API_KEY", anahtar.strip(), quote_mode="never", encoding="utf-8")
-        os.environ["GEMINI_API_KEY"] = anahtar.strip()
-        config.GEMINI_API_KEY = anahtar.strip()
-    if groq_anahtar:
-        set_key(config.AYAR_DOSYASI, "GROQ_API_KEY", groq_anahtar.strip(), quote_mode="never", encoding="utf-8")
-        os.environ["GROQ_API_KEY"] = groq_anahtar.strip()
-        config.GROQ_API_KEY = groq_anahtar.strip()
     if sehir and sehir.strip():
         set_key(config.AYAR_DOSYASI, "VARSAYILAN_SEHIR", sehir.strip(), quote_mode="never", encoding="utf-8")
         os.environ["VARSAYILAN_SEHIR"] = sehir.strip()
         config.VARSAYILAN_SEHIR = sehir.strip()
 
 
+def anahtar_sil(tur: str) -> dict:
+    """Ayarlardaki 'Anahtarı sil': Credential Manager'dan (ve kalmışsa .env'den) siler."""
+    ad = TURLER.get(str(tur))
+    if ad is None:
+        return {"ok": False, "mesaj": "Bilinmeyen anahtar.", "yeniden": False}
+    kaynak = anahtarlar.kaynakli_oku(ad)[1]
+    try:
+        silindi = anahtarlar.sil(ad)
+    except anahtarlar.AnahtarHatasi as e:
+        return {"ok": False, "mesaj": f"Anahtar silinemedi: {anahtarlar.maskele(e)}", "yeniden": False}
+    if kaynak == "ortam":
+        return {"ok": False, "yeniden": False,
+                "mesaj": f"Bu anahtar {ad} ortam değişkeninden geliyor; Windows ortam değişkenlerinden kaldır."}
+    setattr(config, ad, "")
+    if not silindi:
+        return {"ok": True, "mesaj": "Kayıtlı bir anahtar yoktu.", "yeniden": False}
+    return {"ok": True, "mesaj": "Anahtar silindi.", "yeniden": True}
+
+
+def _durum(ad: str) -> dict:
+    deger, kaynak = anahtarlar.kaynakli_oku(ad)
+    return {"var": bool(deger), "son4": deger[-4:] if len(deger) >= 12 else "", "kaynak": kaynak}
+
+
 def bilgi() -> dict:
-    return {"anahtar_var": bool(config.GEMINI_API_KEY), "groq_var": bool(config.GROQ_API_KEY),
+    """HUD ayarları için: anahtarların kendisi DEĞİL, sadece kayıtlı olup olmadıkları ve son 4 haneleri."""
+    gemini, groq = _durum("GEMINI_API_KEY"), _durum("GROQ_API_KEY")
+    return {"anahtar_var": gemini["var"], "groq_var": groq["var"], "gemini": gemini, "groq": groq,
             "sehir": config.VARSAYILAN_SEHIR,
             "ayar_dosyasi": str(config.AYAR_DOSYASI)}
 

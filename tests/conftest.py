@@ -4,6 +4,8 @@ GÜVENLİK: lotus.config içe aktarılınca kullanıcı klasörünü ve veri/ kl
 (proje içindeki veri\\ ya da %APPDATA%\\Lotus) ASLA dokunmasın diye, lotus HİÇ içe aktarılmadan önce
 LOTUS_PAKET_TEST + LOTUS_KULLANICI_DIZINI ile geçici bir klasöre yönlendirilir. Ayrıca:
 - Gemini/Groq/Tavily anahtarları ortamdan silinir, internete bağlanma engellenir.
+- Anahtar deposu bellekte sahte depodur (LOTUS_ANAHTAR_DEPOSU=bellek): gerçek Windows Credential Manager'a
+  hiçbir test dokunmaz (gerçek depo denemesi elle çalıştırılan paket/anahtar_deposu_dene.py'de).
 - Pytest'in geçici klasörü proje içindeki .pytest_tmp olur: varsayılan konum AppData altında olduğu için
   Lotus'un "AppData altı okunmaz" kuralı bütün test dosyalarını engeller ve güvenlik testleri yanlış sebeple geçerdi.
 """
@@ -20,11 +22,12 @@ KOK = Path(__file__).resolve().parent.parent
 _GECICI_KULLANICI = Path(tempfile.mkdtemp(prefix="lotus_test_kullanici_"))
 os.environ["LOTUS_PAKET_TEST"] = "1"
 os.environ["LOTUS_KULLANICI_DIZINI"] = str(_GECICI_KULLANICI)
+os.environ["LOTUS_ANAHTAR_DEPOSU"] = "bellek"
 for _ad in ("GEMINI_API_KEY", "TAVILY_API_KEY", "GROQ_API_KEY"):
     os.environ.pop(_ad, None)
 sys.path.insert(0, str(KOK))
 
-from lotus import config  # noqa: E402  (yukarıdaki yönlendirmeden SONRA içe aktarılmalı)
+from lotus import anahtarlar, config  # noqa: E402  (yukarıdaki yönlendirmeden SONRA içe aktarılmalı)
 
 GERCEK_VERI_KLASORLERI = [KOK / "veri", Path(os.environ.get("APPDATA", Path.home())) / "Lotus"]
 
@@ -54,6 +57,7 @@ def _gercek_veri_korumasi():
         assert not _icinde_mi(config.KULLANICI, gercek)
     assert not config.GEMINI_API_KEY, "Testlerde Gemini anahtarı olmamalı"
     assert not config.GROQ_API_KEY, "Testlerde Groq anahtarı olmamalı"
+    assert isinstance(anahtarlar.depo(), anahtarlar.BellekDeposu), "Testler gerçek Credential Manager'ı kullanıyor"
     yield
 
 

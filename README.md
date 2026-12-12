@@ -99,9 +99,11 @@ git clone https://github.com/emirwwc/Lotus.git
 cd Lotus
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
-copy .env.example .env      # sonra .env içine GEMINI_API_KEY'i yaz
-.venv\Scripts\python main.py
+copy .env.example .env
+.venv\Scripts\python main.py   # ilk açılışta kurulum ekranında Gemini anahtarını gir
 ```
+
+Anahtarı `.env` içine `GEMINI_API_KEY=...` olarak da yazabilirsin; Lotus ilk açılışta onu Windows Credential Manager'a taşır ve `.env`'deki satırı siler (bkz. [Ayarlar](#ayarlar)). Geliştirirken anahtarı ortam değişkeni olarak da verebilirsin; ortam değişkeni her zaman önce gelir.
 
 Konsolda yazarak denemek için: `.venv\Scripts\python main.py --yazi` (sessiz: `--yazi --sessiz`).
 
@@ -164,6 +166,10 @@ flowchart LR
 - **Onay kapısı:** Aşağıdaki işler kullanıcı izni olmadan yapılmaz. HUD'daki düğmelerle ya da sesle onaylanır. Sesli cevapta "hayır", "dur" gibi bir ret kelimesi geçerse ya da cevap karışıksa ret sayılır. Soru gibi söylenen cevapla karar verilmez. 90 saniye içinde cevap gelmezse reddedilmiş sayılır.
   - **Sonucu Gemini'ye gitmeden önce:** `bilgisayari_tani`, `dosya_oku`, `pano_oku`. Gönderilecek içerik HUD'da aynen gösterilir.
   - **Yapılmadan önce:** `ekrana_bak` (görüntü önizlemesiyle), `yazi_yaz`, `tus_bas`, `pencere_kapat`, `uygulama_kapat`, geçici dosya temizliği, geri dönüşüm kutusunu boşaltma, konuşma geçmişini silme, sekme kapatma (3'ten fazla sekme ya da hepsi kapatılacaksa).
+- **API anahtarları:** `.env`'de düz metin olarak değil, **Windows Kimlik Bilgileri Yöneticisi**'nde (Credential Manager) `Lotus/GEMINI_API_KEY`, `Lotus/GROQ_API_KEY`, `Lotus/TAVILY_API_KEY` adlarıyla saklanır.
+  - **Koruma:** Windows bunları kullanıcı hesabına bağlı olarak şifreler. Başka bir Windows hesabından ya da başka bir bilgisayardan (dosyalar kopyalansa bile) okunamaz.
+  - **Sınır:** Aynı Windows hesabında çalışan programlar okuyabilir. Bilgisayarına kötü amaçlı bir program girerse anahtarlarını koruyamaz. Böyle bir şüphede anahtarı Google AI Studio'dan / Groq konsolundan iptal edip yenisini al.
+  - Anahtarlar hiçbir zaman loga, konsola, HUD'a ya da hata mesajlarına yazılmaz: bütün bu çıktılar yazılmadan önce maskelenir. Ayarlar ekranı sadece "Kayıtlı (son 4 hanesi …abcd)" gösterir.
 - **Hiç okunmayanlar:** Dosya araçları salt okunurdur. `.env`, şifre/anahtar/sertifika dosyaları ve cüzdanlar okunmaz. Bağlantı (junction/kısayol klasör) üzerinden gidilse de gerçek konuma bakılır. AppData'nın (tarayıcı verileri) içeriği de okunmaz. Tek istisna: `bilgisayari_tani` onayla, Windows'un "Son açılanlar" listesindeki kısayolların **sadece adlarını** okur.
 - **Gemini ücretsiz katmanı:** Google, ücretsiz kullanımda gönderilen metinleri modellerini geliştirmek için kullanabilir. Hassas bilgi paylaşma. Gemini API'yi kullanmak için 18 yaşından büyük olmak gerekir.
 - **Yedek beyin (Groq):** `GROQ_API_KEY` girdiysen, yedek modda komut metinlerin, sistem talimatı (hafızadaki bilgiler ve son konuşmalar dahil) ve onayladığın araç sonuçları **Groq'a** gider. Onay kartlarında bu durumda "Groq'a gönderilsin mi?" yazar. Ses kaydı gönderilmez.
@@ -172,11 +178,18 @@ flowchart LR
   - Groq konsolunun Data Controls ayarından sıfır veri saklamayı (Zero Data Retention) açabilirsin.
 
 ## Ayarlar
-Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)). Hazır sürümde bu dosya `%APPDATA%\Lotus\.env` konumundadır. API anahtarı, yedek beyin (Groq) anahtarı ve şehir ⚙ düğmesinden de değiştirilebilir.
+Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)). Hazır sürümde bu dosya `%APPDATA%\Lotus\.env` konumundadır. Şehir ⚙ düğmesinden de değiştirilebilir.
+
+**API anahtarları** (`GEMINI_API_KEY`, `GROQ_API_KEY`, `TAVILY_API_KEY`) `.env`'de değil, Windows Credential Manager'da durur ([Gizlilik](#gizlilik-ve-güvenlik)):
+- **Girmek / değiştirmek:** ⚙ → anahtarı yapıştır → **Kaydet** → **Lotus'u yeniden başlat**. Anahtar denenir, doğrudan Credential Manager'a yazılır; `.env`'ye hiç yazılmaz.
+- **Silmek:** ⚙ → anahtarın altındaki **Anahtarı sil** (iki kez bas) → **Lotus'u yeniden başlat**.
+- **Tavily:** ayarlar ekranında alanı yok; `.env`'ye `TAVILY_API_KEY=...` yaz, Lotus'u aç. Lotus onu da taşır.
+- **Taşıma:** `.env`'de anahtar bulunursa Lotus açılırken onu Credential Manager'a yazar, geri okuyup aynı olduğunu doğrular ve ancak ondan sonra `.env`'deki satırı `# Anahtar Windows Credential Manager'da saklanıyor (Lotus/GEMINI_API_KEY)` yorumuyla değiştirir. Diğer satırlar aynen kalır. Yazma ya da doğrulama olmazsa `.env`'ye dokunulmaz, Lotus anahtarı eskisi gibi `.env`'den kullanır ve `lotus.log`'a (anahtarı yazmadan) uyarı bırakır.
+- **Okuma sırası:** ortam değişkeni (geliştirme ve testler için) → Credential Manager → `.env`.
 
 | Ayar | Varsayılan | Açıklama |
 |---|---|---|
-| `GEMINI_API_KEY` | (yok) | **Zorunlu.** [Google AI Studio](https://aistudio.google.com/apikey)'dan ücretsiz alınır |
+| `GEMINI_API_KEY` | (yok) | **Zorunlu.** [Google AI Studio](https://aistudio.google.com/apikey)'dan ücretsiz alınır. ⚙'den girilir, Credential Manager'da saklanır |
 | `LOTUS_MOD` | `live` | `klasik` yapılırsa Live kullanılmaz |
 | `LIVE_SES` | `Zephyr` | Live sesi (Kore, Aoede, Leda, Despina, Sulafat…) |
 | `LOTUS_SES` | `tr-TR-EmelNeural` | Klasik moddaki Edge sesi |
@@ -193,8 +206,8 @@ Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)
 | `KULAKLIK` / `SOZ_KESME_ESIGI` | `0` / `0.12` | Sesle susturma hassasiyeti (eşik düştükçe daha kolay) |
 | `ONAY_GEREKEN` / `ONAY_ONCE` | yukarıdaki listeler | Onay isteyen araçlar (virgülle ayrılmış) |
 | `OTOMATIK_OYUN_MODU` | `1` | Tam ekran oyunda oyun modu |
-| `TAVILY_API_KEY` | (boş) | İsteğe bağlı, daha iyi internet araması için |
-| `GROQ_API_KEY` | (boş) | İsteğe bağlı yedek beyin. [console.groq.com](https://console.groq.com/keys)'dan alınır (`gsk_` ile başlar). Boşsa Groq hiç kullanılmaz |
+| `TAVILY_API_KEY` | (boş) | İsteğe bağlı, daha iyi internet araması için. Credential Manager'da saklanır |
+| `GROQ_API_KEY` | (boş) | İsteğe bağlı yedek beyin. [console.groq.com](https://console.groq.com/keys)'dan alınır (`gsk_` ile başlar). ⚙'den girilir, Credential Manager'da saklanır. Yoksa Groq hiç kullanılmaz |
 | `GROQ_MODEL` | `openai/gpt-oss-120b` | Yedek beyin modeli. Araç çağırmayı desteklemeli ([liste](https://console.groq.com/docs/tool-use)) |
 | `YEDEK_BEKLEME_DK` | `10` | Gemini kotası dolunca kaç dakika Gemini denenmeden doğrudan Groq kullanılsın |
 | `BEYIN` | `otomatik` | Deneme ve sorun giderme için. `groq`: Gemini hiç denenmeden doğrudan Groq kullanılır (HUD'da "Yedek beyin: Groq" yazar, `GROQ_API_KEY` gerekir). `gemini`: Groq hiç kullanılmaz |
@@ -217,6 +230,7 @@ Lotus/
 │   ├── hafiza.py           # kalıcı bilgiler
 │   ├── uzun_hafiza.py      # konuşma kaydı, günlük özetler
 │   ├── kurulum.py          # ilk kurulum / API anahtarı doğrulama
+│   ├── anahtarlar.py       # API anahtarları: Windows Credential Manager, .env'den taşıma, maskeleme
 │   ├── surum.py            # ürün ve geliştirici bilgisi
 │   └── yetenekler/         # internet, hesap, kişilik, takılma, ingilizce, bakım, medya…
 ├── ui/index.html           # HUD
@@ -271,6 +285,7 @@ powershell -ExecutionPolicy Bypass -File paket\derle.ps1
 ```
 Çıktılar `dist\Lotus\Lotus.exe` ve dağıtıma hazır `dist\Lotus-<sürüm>.zip`.
 
+- **Gerçek Credential Manager denemesi** (elle; testler gerçek depoya dokunmaz): `.venv\Scripts\python paket\anahtar_deposu_dene.py`. Geçici bir `Lotus/TEST_…` kaydı yazar, okur ve siler.
 - **Gizlilik kontrolü:** Betik derlemeden sonra (`paket/gizlilik_kontrolu.ps1` ile) pakette `.env`, `veri\`, senin Gemini anahtarın ya da herhangi bir Groq anahtarı (`gsk_…`) var mı diye tarar, bulursa zip'i oluşturmadan durur.
 - **Kullanıcı verisi:** Paketlenmiş uygulamada her kullanıcının verisi kendi `%APPDATA%\Lotus` klasöründe tutulur. Herkes boş hafızayla ve kendi anahtarıyla başlar.
 - **Sürüm:** Yeni sürümde numarayı `lotus/surum.py` ve `paket/surum_bilgisi.txt` içinde birlikte artır.
@@ -300,7 +315,24 @@ Susmasını istemiyorsan ⚙ ayarlarından ücretsiz bir **yedek beyin (Groq) an
 <details>
 <summary><b>API anahtarımı nasıl değiştiririm?</b></summary>
 
-Başlıktaki ⚙ düğmesine bas, yeni anahtarı yapıştır, **Kaydet** ve ardından **Lotus'u yeniden başlat**.
+Başlıktaki ⚙ düğmesine bas, yeni anahtarı yapıştır, **Kaydet** ve ardından **Lotus'u yeniden başlat**. Anahtar Windows Credential Manager'a kaydedilir. Silmek için aynı ekranda **Anahtarı sil**.
+</details>
+
+<details>
+<summary><b>Lotus'u tamamen kaldırmak istiyorum. Anahtarlarımı nasıl silerim?</b></summary>
+
+Lotus'u kapat, sonra anahtarları Windows Credential Manager'dan sil. İki yol var:
+
+- **Arayüzle:** Başlat'a **Kimlik Bilgileri Yöneticisi** (Credential Manager) yaz → **Windows Kimlik Bilgileri** → **Genel Kimlik Bilgileri** altında `Lotus/GEMINI_API_KEY`, `Lotus/GROQ_API_KEY`, `Lotus/TAVILY_API_KEY` → her birini aç → **Kaldır**.
+- **Komutla** (Komut İstemi ya da PowerShell):
+  ```
+  cmdkey /delete:Lotus/GEMINI_API_KEY
+  cmdkey /delete:Lotus/GROQ_API_KEY
+  cmdkey /delete:Lotus/TAVILY_API_KEY
+  ```
+  Kayıtlı olmayan bir anahtar için "Öğe bulunamadı" demesi normaldir. Kalanları görmek için: `cmdkey /list:Lotus/*`
+
+Ardından Lotus klasörünü ve `%APPDATA%\Lotus` klasörünü (ayarlar, hafıza, konuşmalar) sil. İstersen anahtarları Google AI Studio'dan / Groq konsolundan da iptal et.
 </details>
 
 <details>

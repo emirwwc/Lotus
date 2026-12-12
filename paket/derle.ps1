@@ -11,7 +11,9 @@ Write-Host "Lotus $surum derleniyor..."
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller başarısız oldu." }
 
 # Gizlilik kontrolü: kişisel dosya ya da API anahtarı pakete girmiş mi? (ayrı betik: testlerle de denenir)
-$anahtar = (& $py -c "from dotenv import dotenv_values; print(dotenv_values('.env').get('GEMINI_API_KEY') or '')").Trim()
+# Anahtar artık Windows Credential Manager'da (ya da henüz taşınmadıysa .env'de): Lotus'la aynı sırayla okunur.
+# lotus.config içe aktarılmaz (taşıma başlatmasın); sadece lotus.anahtarlar.
+$anahtar = (& $py -c "import sys; sys.path.insert(0, '.'); from pathlib import Path; from lotus import anahtarlar; anahtarlar.AYAR_DOSYASI = Path('.env'); print(anahtarlar.oku('GEMINI_API_KEY'))").Trim()
 & (Join-Path $PSScriptRoot "gizlilik_kontrolu.ps1") -Klasor dist\Lotus -Anahtar $anahtar
 
 Copy-Item paket\BENI_OKU.txt "dist\Lotus\BENİ OKU.txt"

@@ -1,4 +1,5 @@
-"""Ayarlar: .env dosyasından okunur.
+"""Ayarlar: .env dosyasından okunur. API anahtarları ise Windows Credential Manager'dadır (lotus/anahtarlar.py);
+.env'de anahtar bulunursa ilk açılışta oraya taşınır.
 
 Klasörler:
 - KAYNAK: programla birlikte gelen salt okunur dosyalar (ui/). .exe'de PyInstaller'ın açtığı geçici klasör.
@@ -11,6 +12,8 @@ import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
+
+from . import anahtarlar
 
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
@@ -26,32 +29,39 @@ KULLANICI.mkdir(parents=True, exist_ok=True)
 AYAR_DOSYASI = KULLANICI / ".env"
 
 AYAR_SABLONU = """# Lotus ayarları. Değiştirdikten sonra Lotus'u kapatıp yeniden aç.
-# Ücretsiz Gemini API anahtarı: https://aistudio.google.com/apikey
-GEMINI_API_KEY=
+# API anahtarları (Gemini, isteğe bağlı Groq) bu dosyada DEĞİL, Windows Credential Manager'da saklanır.
+# Lotus'taki ⚙ Ayarlar ekranından gir, değiştir ya da sil. Ücretsiz Gemini anahtarı: https://aistudio.google.com/apikey
+# (Buraya GEMINI_API_KEY=... satırı yazarsan Lotus ilk açılışta onu Credential Manager'a taşır ve satırı siler.)
 
 # Klasik moddaki ses (Edge): tr-TR-EmelNeural (kadın) ya da tr-TR-AhmetNeural (erkek)
 LOTUS_SES=tr-TR-EmelNeural
 # Hava durumu için varsayılan şehir
 VARSAYILAN_SEHIR=İstanbul
-# İsteğe bağlı: tam web araması için ücretsiz Tavily anahtarı (https://tavily.com)
-TAVILY_API_KEY=
-# İsteğe bağlı: Gemini kotası dolunca kullanılacak yedek beyin (Groq) anahtarı (https://console.groq.com/keys)
-GROQ_API_KEY=
+# İsteğe bağlı: tam web araması için ücretsiz Tavily anahtarı (https://tavily.com). Buraya TAVILY_API_KEY=...
+# yazarsan Lotus ilk açılışta onu da Credential Manager'a taşır.
 """
 if PAKET and not AYAR_DOSYASI.exists():
     AYAR_DOSYASI.write_text(AYAR_SABLONU, encoding="utf-8")  # ilk açılış: boş ayar dosyası
+_ORTAMDAKI_ANAHTARLAR = {ad for ad in anahtarlar.ADLAR if os.environ.get(ad, "").strip()}
 load_dotenv(AYAR_DOSYASI)
+for _ad in anahtarlar.ADLAR:  # .env'den gelen anahtarlar ortam değişkeninde durmasın (alt süreçlere de geçmesin)
+    if _ad not in _ORTAMDAKI_ANAHTARLAR:
+        os.environ.pop(_ad, None)
+ANAHTAR_TASIMA = anahtarlar.baslat(AYAR_DOSYASI)  # {ad: "tasindi" | "basarisiz"}
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_API_KEY = anahtarlar.oku("GEMINI_API_KEY")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 # İnternet araması (Google Arama bağlantısı) için kullanılan model
 ARAMA_MODEL = os.getenv("ARAMA_MODEL", GEMINI_MODEL).strip()
 
 # Yedek beyin (Groq): Gemini kotası dolunca kullanılır. Anahtar yoksa hiç devreye girmez.
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_API_KEY = anahtarlar.oku("GROQ_API_KEY")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()  # araç çağırmayı destekleyen üretim modeli
 # Deneme ve sorun giderme: otomatik (Gemini, olmazsa Groq), groq (Gemini hiç denenmez), gemini (Groq kullanılmaz)
 BEYIN = os.getenv("BEYIN", "otomatik").strip().lower() or "otomatik"
+
+# İsteğe bağlı: tam web araması (Tavily)
+TAVILY_API_KEY = anahtarlar.oku("TAVILY_API_KEY")
 
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small").strip()
 WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu").strip()  # cpu veya cuda

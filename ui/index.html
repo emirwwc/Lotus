@@ -85,6 +85,13 @@
   .kd.ana { background: var(--accent); color: #04211c; border-color: var(--accent); font-weight: 600; }
   .kd.ana:hover { filter: brightness(1.08); }
   .kd:disabled { opacity: .5; cursor: default; }
+  .kdurum { display: none; align-items: center; justify-content: space-between; gap: 8px; margin-top: -4px;
+    font-size: 11px; color: var(--muted); }
+  .kdurum.acik { display: flex; }
+  .ksil { padding: 3px 9px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 11px;
+    border: 1px solid rgba(248, 113, 113, .4); background: transparent; color: var(--muted); }
+  .ksil:hover { background: rgba(248, 113, 113, .12); color: var(--text); }
+  .ksil.emin { background: rgba(248, 113, 113, .2); color: var(--text); }
   #kMesaj { min-height: 18px; font-size: 12.5px; }
   #kMesaj.iyi { color: var(--accent); }
   #kMesaj.kotu { color: var(--err); }
@@ -313,8 +320,10 @@
     </ol>
     <label for="kAnahtar">GEMINI API ANAHTARI</label>
     <input id="kAnahtar" type="password" placeholder="Anahtarı buraya yapıştır" autocomplete="off" spellcheck="false">
+    <div class="kdurum" id="kGeminiDurum"><span></span><button class="ksil" type="button" data-tur="gemini">Anahtarı sil</button></div>
     <label for="kGroq">YEDEK BEYİN (GROQ) ANAHTARI · İSTEĞE BAĞLI</label>
     <input id="kGroq" type="password" placeholder="Gemini kotası dolunca kullanılır (gsk_…)" autocomplete="off" spellcheck="false">
+    <div class="kdurum" id="kGroqDurum"><span></span><button class="ksil" type="button" data-tur="groq">Anahtarı sil</button></div>
     <label for="kSehir">HAVA DURUMU İÇİN ŞEHİR</label>
     <input id="kSehir" placeholder="İstanbul" autocomplete="off" spellcheck="false">
     <div class="kdugmeler">
@@ -328,7 +337,7 @@
       <p>• Gemini API'yi kullanmak için <b>18 yaşından büyük</b> olmalısın.</p>
       <p>• Ücretsiz kullanımda Google, konuşma metinlerini modellerini geliştirmek için kullanabilir ve inceleyebilir. Hassas bilgi paylaşma.</p>
       <p>• Yedek beyin (Groq) anahtarı girersen, Gemini'nin kotası dolduğunda komut metinlerin Groq'a gider.</p>
-      <p>• Anahtarların sadece bu bilgisayarda saklanır, kimseyle paylaşılmaz.</p>
+      <p>• Anahtarların sadece bu bilgisayarda, Windows Kimlik Bilgileri Yöneticisi'nde (Credential Manager) Windows hesabına bağlı şifreli olarak saklanır; ayar dosyasına yazılmaz, kimseyle paylaşılmaz. Bu hesapta çalışan programlar okuyabilir.</p>
     </div>
     <p class="kucuk" id="kDosya"></p>
     <button class="kd" id="kKapat" type="button" style="display:none">Kapat</button>
@@ -792,10 +801,12 @@ function kurulumAc(mod, bilgi) {
   $('kAdimlar').style.display = ilk ? '' : 'none';
   $('kAnahtar').value = '';
   $('kAnahtar').placeholder = (bilgi && bilgi.anahtar_var && !ilk)
-    ? 'Kayıtlı bir anahtar var. Değiştirmek için yenisini yapıştır.' : 'Anahtarı buraya yapıştır';
+    ? 'Değiştirmek için yenisini yapıştır' : 'Anahtarı buraya yapıştır';
   $('kGroq').value = '';
   $('kGroq').placeholder = (bilgi && bilgi.groq_var)
-    ? 'Kayıtlı bir yedek anahtar var. Değiştirmek için yenisini yapıştır.' : 'Gemini kotası dolunca kullanılır (gsk_…)';
+    ? 'Değiştirmek için yenisini yapıştır' : 'Gemini kotası dolunca kullanılır (gsk_…)';
+  anahtarDurumu('kGeminiDurum', bilgi && bilgi.gemini, !ilk);
+  anahtarDurumu('kGroqDurum', bilgi && bilgi.groq, true);
   $('kSehir').value = (bilgi && bilgi.sehir) || '';
   $('kDosya').textContent = bilgi && bilgi.ayar_dosyasi ? 'Ayar dosyası: ' + bilgi.ayar_dosyasi : '';
   $('kMesaj').textContent = ''; $('kMesaj').className = '';
@@ -805,6 +816,32 @@ function kurulumAc(mod, bilgi) {
   $('kurulum').classList.add('acik');
   setTimeout(() => $('kAnahtar').focus(), 50);
 }
+// Kayıtlı anahtarın kendisi HUD'a hiç gelmez: sadece kayıtlı olduğu ve son 4 hanesi
+function anahtarDurumu(id, d, goster) {
+  const kutu = $(id), sil = kutu.querySelector('.ksil');
+  kutu.classList.toggle('acik', !!(goster && d && d.var));
+  sil.textContent = 'Anahtarı sil'; sil.classList.remove('emin');
+  sil.style.display = d && d.kaynak === 'ortam' ? 'none' : '';
+  if (!d || !d.var) return;
+  kutu.querySelector('span').textContent = d.kaynak === 'ortam' ? 'Ortam değişkeninden geliyor'
+    : 'Kayıtlı' + (d.son4 ? ' (son 4 hanesi …' + d.son4 + ')' : '') + (d.kaynak === 'dosya' ? ' · ayar dosyasında' : '');
+}
+document.querySelectorAll('.ksil').forEach(b => b.onclick = async () => {
+  if (!api()) return;
+  if (!b.classList.contains('emin')) {  // ilk basış: onay iste
+    b.classList.add('emin'); b.textContent = 'Emin misin? Sil';
+    setTimeout(() => { b.classList.remove('emin'); b.textContent = 'Anahtarı sil'; }, 4000);
+    return;
+  }
+  const r = await api().anahtar_sil(b.dataset.tur);
+  const m = $('kMesaj');
+  m.className = r.ok ? 'iyi' : 'kotu';
+  m.textContent = r.ok && r.yeniden ? r.mesaj + ' Değişikliğin geçmesi için Lotus yeniden başlamalı.' : r.mesaj;
+  $('kYeniden').style.display = r.ok && r.yeniden ? '' : 'none';
+  const bilgi = await api().ayar_bilgisi();
+  anahtarDurumu('kGeminiDurum', bilgi.gemini, kurulumModu !== 'ilk');
+  anahtarDurumu('kGroqDurum', bilgi.groq, true);
+});
 $('btnKompakt').onclick = () => api() && api().kompakt(!kompaktMi);
 $('stage').addEventListener('dblclick', () => { if (kompaktMi && api()) api().kompakt(false); });
 $('btnAyar').onclick = async () => {
@@ -829,6 +866,11 @@ $('kKaydet').onclick = async () => {
   m.textContent = r.ok && r.yeniden ? r.mesaj + ' Değişikliğin geçmesi için Lotus yeniden başlamalı.' : r.mesaj;
   $('kYeniden').style.display = r.ok && r.yeniden ? '' : 'none';
   $('kAnahtar').value = ''; $('kGroq').value = '';
+  if (r.ok) {
+    const bilgi = await api().ayar_bilgisi();
+    anahtarDurumu('kGeminiDurum', bilgi.gemini, kurulumModu !== 'ilk');
+    anahtarDurumu('kGroqDurum', bilgi.groq, true);
+  }
   $('kKaydet').disabled = r.ok && !r.yeniden;  // ilk kurulumda başarıdan sonra tekrar basılmasın
 };
 

@@ -616,14 +616,18 @@ def test_groq_anahtar_bicimi_ve_ag_hatasi():
     assert not ok and "internet" in m
 
 
-def test_groq_anahtari_ayar_dosyasina_kaydedilir(monkeypatch, notr_klasor):
-    from lotus import kurulum
+def test_groq_anahtari_credential_managera_kaydedilir_envye_yazilmaz(monkeypatch, notr_klasor):
+    from lotus import anahtarlar, kurulum
     ayar = notr_klasor / ".env"
+    sahte = anahtarlar.BellekDeposu()
+    monkeypatch.setattr(anahtarlar, "_depo", sahte)
+    monkeypatch.setattr(anahtarlar, "AYAR_DOSYASI", ayar)
     monkeypatch.setattr(config, "AYAR_DOSYASI", ayar)
     monkeypatch.setattr(config, "GROQ_API_KEY", "")
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     kurulum.kaydet(groq_anahtar=" gsk_" + "c" * 40 + " ")
-    assert f"GROQ_API_KEY=gsk_{'c' * 40}" in ayar.read_text(encoding="utf-8")
+    assert sahte.veri == {"Lotus/GROQ_API_KEY": "gsk_" + "c" * 40}
+    assert "gsk_" not in ayar.read_text(encoding="utf-8")
     assert config.GROQ_API_KEY == "gsk_" + "c" * 40
     assert kurulum.bilgi()["groq_var"] is True
     monkeypatch.delenv("GROQ_API_KEY", raising=False)

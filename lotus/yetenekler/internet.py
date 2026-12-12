@@ -30,7 +30,7 @@ CEVAP_KURALI = ("Türkçe, kısa ve net cevap ver (en fazla 4 cümle; cevap sesl
                 "kullanma). Sayı/fiyat/skor varsa ne zamana ait olduğunu söyle. Kaynaklarda cevap yoksa "
                 "uydurma; bulamadığını ve ne bulduğunu kısaca söyle.")
 YEDEK_KAYNAK_SINIRI = 900  # yedek modda Groq'a giden kaynak metni (dakikalık jeton sınırı küçük: 8000 TPM)
-TAVILY_ANAHTARI = os.getenv("TAVILY_API_KEY", "").strip()
+TAVILY_ANAHTARI = config.TAVILY_API_KEY
 
 KRIPTO = {"bitcoin": "bitcoin", "btc": "bitcoin", "ethereum": "ethereum", "eth": "ethereum", "solana": "solana",
           "sol": "solana", "dogecoin": "dogecoin", "doge": "dogecoin", "xrp": "ripple", "ripple": "ripple",
