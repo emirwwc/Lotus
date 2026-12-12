@@ -119,7 +119,11 @@ class UzunHafiza:
             time.sleep(300)
 
     def ozetle_gerekenler(self, sessizlik_dk: float = 15) -> list:
-        """Yeni satırı olan ve sohbeti durulmuş günleri özetler. Özetlenen günleri döndürür."""
+        """Yeni satırı olan ve sohbeti durulmuş günleri özetler. Özetlenen günleri döndürür.
+        Özet sadece Gemini ile çıkarılır: Gemini kotası dolu (yedek beyin beklemesi) ise hiç denenmez, kota
+        yenilenince sonraki turda yapılır; yedek beyne (Groq) geçmez."""
+        if durum.gemini_beklemede():
+            return []
         yapilan = []
         for yol in sorted(KLASOR.glob("*.jsonl"))[-14:]:
             gun = date.fromisoformat(yol.stem)

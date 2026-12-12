@@ -1,4 +1,5 @@
-"""İlk kurulum ve ayarlar: Gemini API anahtarını deneme/kaydetme, şehir, Lotus'u yeniden başlatma.
+"""İlk kurulum ve ayarlar: Gemini (ve isteğe bağlı yedek beyin Groq) API anahtarını deneme/kaydetme, şehir,
+Lotus'u yeniden başlatma.
 
 Anahtar sadece kullanıcının kendi ayar dosyasına (config.AYAR_DOSYASI) yazılır; hiçbir yerde gösterilmez
 ve log'a yazılmaz.
@@ -13,6 +14,8 @@ from dotenv import set_key
 from . import config
 
 ANAHTAR_SAYFASI = "https://aistudio.google.com/apikey"
+GROQ_ANAHTAR_SAYFASI = "https://console.groq.com/keys"
+GROQ_MODELLER = "https://api.groq.com/openai/v1/models"
 
 
 def anahtar_dene(anahtar: str) -> tuple:
@@ -38,7 +41,27 @@ def anahtar_dene(anahtar: str) -> tuple:
         return False, f"Anahtar denenemedi, internet bağlantını kontrol et. ({type(e).__name__})"
 
 
-def kaydet(anahtar: str | None = None, sehir: str | None = None) -> None:
+def groq_anahtar_dene(anahtar: str, get=None) -> tuple:
+    """(geçerli_mi, açıklama). Groq'un model listesini isteyerek anahtarı dener (jeton harcamaz).
+    get: httpx.get yerine (testlerde)."""
+    import httpx
+    anahtar = anahtar.strip()
+    if not re.fullmatch(r"gsk_[A-Za-z0-9]{20,}", anahtar):
+        return False, "Bu bir Groq anahtarına benzemiyor (gsk_ ile başlamalı). Kopyalarken eksik kalmış olabilir."
+    try:
+        r = (get or httpx.get)(GROQ_MODELLER, headers={"Authorization": f"Bearer {anahtar}"}, timeout=10)
+    except httpx.HTTPError as e:
+        return False, f"Groq anahtarı denenemedi, internet bağlantını kontrol et. ({type(e).__name__})"
+    if r.status_code == 200:
+        return True, "Yedek beyin anahtarı çalışıyor."
+    if r.status_code == 429:
+        return True, "Yedek beyin anahtarı geçerli (şu an kota dolu, biraz sonra düzelir)."
+    if r.status_code in (401, 403):
+        return False, "Bu Groq anahtarı geçersiz. console.groq.com'dan yeni bir anahtar oluşturup tekrar dene."
+    return False, f"Groq anahtarı denenemedi (sunucu {r.status_code} döndürdü)."
+
+
+def kaydet(anahtar: str | None = None, sehir: str | None = None, groq_anahtar: str | None = None) -> None:
     """Ayar dosyasında ilgili satırları günceller (diğer satırlara dokunmaz)."""
     if not config.AYAR_DOSYASI.exists():
         config.AYAR_DOSYASI.write_text(config.AYAR_SABLONU, encoding="utf-8")
@@ -46,6 +69,10 @@ def kaydet(anahtar: str | None = None, sehir: str | None = None) -> None:
         set_key(config.AYAR_DOSYASI, "GEMINI_API_KEY", anahtar.strip(), quote_mode="never", encoding="utf-8")
         os.environ["GEMINI_API_KEY"] = anahtar.strip()
         config.GEMINI_API_KEY = anahtar.strip()
+    if groq_anahtar:
+        set_key(config.AYAR_DOSYASI, "GROQ_API_KEY", groq_anahtar.strip(), quote_mode="never", encoding="utf-8")
+        os.environ["GROQ_API_KEY"] = groq_anahtar.strip()
+        config.GROQ_API_KEY = groq_anahtar.strip()
     if sehir and sehir.strip():
         set_key(config.AYAR_DOSYASI, "VARSAYILAN_SEHIR", sehir.strip(), quote_mode="never", encoding="utf-8")
         os.environ["VARSAYILAN_SEHIR"] = sehir.strip()
@@ -53,7 +80,8 @@ def kaydet(anahtar: str | None = None, sehir: str | None = None) -> None:
 
 
 def bilgi() -> dict:
-    return {"anahtar_var": bool(config.GEMINI_API_KEY), "sehir": config.VARSAYILAN_SEHIR,
+    return {"anahtar_var": bool(config.GEMINI_API_KEY), "groq_var": bool(config.GROQ_API_KEY),
+            "sehir": config.VARSAYILAN_SEHIR,
             "ayar_dosyasi": str(config.AYAR_DOSYASI)}
 
 

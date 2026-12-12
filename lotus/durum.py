@@ -7,3 +7,13 @@ dil = "tr"                # ses tanıma dili; İngilizce pratik modunda "en"
 # Sistem talimatına eklenecek metinleri üreten fonksiyonlar (kişilik, İngilizce modu...).
 # Her Gemini oturumu başlarken çağrılır, böylece değişiklikler hemen etkili olur.
 ek_talimatlar: list = []
+
+# Yedek beyin (Groq): şu an cevabı Groq mu yazıyor? Araçlar buna göre davranır (ör. onay başlığında "Groq'a",
+# internet aramasında Gemini'siz yol). Gemini kota beklemesindeyse arka plan işleri (günlük özet) Gemini'yi denemez.
+yedek_aktif = False
+gemini_beklemede = lambda: False  # noqa: E731  (yedek.Yonlendirici kurulunca kendi bekleme durumunu bağlar)
+
+
+def gonderilecek_yer() -> str:
+    """Onay kartlarında verinin gideceği yer: "Google'a" ya da yedek modda "Groq'a"."""
+    return "Groq'a" if yedek_aktif else "Google'a"

@@ -1,4 +1,5 @@
 ﻿# Paket gizlilik kontrolü: kişisel dosya ya da API anahtarı pakete girmiş mi? Varsa hata verir (dağıtma!).
+# Gemini anahtarı -Anahtar ile verilip aranır; Groq anahtarı (gsk_ ile başlar) hangisi olursa olsun biçiminden aranır.
 # derle.ps1 tarafından çağrılır; tek başına da çalıştırılabilir (testler böyle kullanır):
 #   powershell -File paket\gizlilik_kontrolu.ps1 -Klasor dist\Lotus -Anahtar <anahtar>
 param(
@@ -17,4 +18,8 @@ if ($Anahtar) {
         Select-String -SimpleMatch -Pattern $Anahtar -List -ErrorAction SilentlyContinue
     if ($bulunan) { throw "API anahtarın pakette bulundu: $($bulunan[0].Path). Dağıtma!" }
 }
-Write-Host "Gizlilik kontrolü temiz: .env, veri ve API anahtarı pakette yok."
+# Groq anahtarı: "gsk_" + en az 20 harf/rakam (kodun içindeki "gsk_" örnek metni buna uymaz)
+$groq = Get-ChildItem $Klasor -Recurse -File | Where-Object { $_.Length -lt 50MB } |
+    Select-String -CaseSensitive -Pattern 'gsk_[A-Za-z0-9]{20,}' -List -ErrorAction SilentlyContinue
+if ($groq) { throw "Groq API anahtarı pakette bulundu: $($groq[0].Path). Dağıtma!" }
+Write-Host "Gizlilik kontrolü temiz: .env, veri ve API anahtarları (Gemini, Groq) pakette yok."

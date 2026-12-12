@@ -126,14 +126,27 @@ flowchart LR
     T -- hayır --> X[Yok sayılır]
     T -- evet --> S["Whisper small<br/>(yerel)<br/>yazıya dökme"]
     S --> G["Gemini Live<br/>sohbet + araç çağırma"]
+    G -- olmazsa --> K["Gemini klasik"]
+    K -- olmazsa / kota --> Q["Groq<br/>(yedek beyin, isteğe bağlı)"]
     G <--> A["Yetenekler<br/>internet, hafıza, bilgisayar,<br/>medya, hesap..."]
+    K <--> A
+    Q <--> A
     A -. riskli işlem .-> O{"Onay kapısı<br/>HUD / 'evet'"}
     G --> H[🔊 Ses + HUD]
+    K --> H
+    Q --> H
 ```
 
 - **Kulak:** [faster-whisper](https://github.com/SYSTRAN/faster-whisper) bilgisayarında çalışır. Önce küçük `tiny` modelle cümlede "Lotus" var mı diye bakılır (yanlış duyulmalara toleranslı). Varsa cümle daha isabetli `small` modelle yazıya dökülür.
 - **Beyin:** [Gemini Live](https://ai.google.dev/gemini-api/docs/live) (`gemini-3.8-live`, ses: Zephyr). Hangi aracın ne zaman kullanılacağına model karar verir.
-- **Yedek mod:** Live'a bağlanılamazsa klasik moda geçer: `gemini-3.5-flash-lite` + Microsoft Edge sesi (Emel).
+- **Yedek mod:** Live'a bağlanılamazsa klasik moda geçer: `gemini-3.5-flash-lite` + Microsoft Edge sesi (Emel). Her komutta önce yine Live denenir.
+- **Yedek beyin (Groq, isteğe bağlı):** `GROQ_API_KEY` girildiyse, Gemini klasik de cevap veremeyince komut [Groq](https://console.groq.com/docs/models)'a (`openai/gpt-oss-120b`) gider ve cevap Edge sesiyle okunur. HUD'da "Yedek beyin: Groq" yazar.
+  - **Kota beklemesi:** Gemini kota/hız sınırı hatası (429) verirse `YEDEK_BEKLEME_DK` (10) dakika boyunca Gemini hiç denenmez, doğrudan Groq kullanılır. Süre dolunca Gemini yeniden denenir. Sadece Live'ın kotası dolduysa o süre boyunca yalnızca Live atlanır.
+  - **Ağ hatası** gibi kota dışı hatalarda bekleme başlamaz. İnternet yoksa ikisi de denenip "bağlantını kontrol et" denir. İkisinin de kotası doluysa Lotus bunu kısaca söyler.
+  - **Araçlar:** Groq aynı araçları ve aynı onay kapısını kullanır, sistem talimatı ve hafıza da aynıdır. İstek küçük kalsın diye her komutta çekirdek araçlar ile komuta en uygun 10 araç gönderilir.
+  - **İki kez çalışma koruması:** Bir komut içinde (Gemini'den Groq'a geçiş dahil) aynı araç aynı argümanlarla ikinci kez çağrılırsa yeniden çalıştırılmaz, ilk sonuç döner. Bu kodla sağlanır. Groq'a geçerken o komutta zaten çalışmış araçlar ve sonuçları da "tekrar yapma" diye bildirilir. Farklı argümanlı çağrılar ve farklı komutlar etkilenmez.
+  - **Groq'ta olmayanlar:** `ekrana_bak` (görüntü) çalışmaz, Lotus "ana beynim kotada" der. İnternet araması Gemini'siz yolla (Tavily ya da Haberler + Vikipedi) yapılır. Günlük konuşma özeti Groq'a geçmez, Gemini'nin kotası açılınca çıkarılır. Kendiliğinden takılmalar yedek modda yapılmaz; hatırlatma ve deprem bildirimi söylenir.
+  - `GROQ_API_KEY` yoksa Groq hiç devreye girmez, Lotus eskisi gibi çalışır.
 - **HUD:** [pywebview](https://pywebview.flowrl.com/) ile tek bir HTML sayfası (`ui/index.html`). Araçlar `lotus/kartlar.py` üzerinden bilgi kartı gönderir; dış kaynaklı metinler kartlarda asla HTML olarak yorumlanmaz.
 - **Canlı altyazı:** Sen konuşurken küçük Whisper modeli yaklaşık her saniye ara metin çıkarır. Odadaki her konuşma ekrana düşmesin diye altyazı sadece "Lotus" duyulduğunda ya da Lotus seni dinlerken görünür.
 
@@ -152,9 +165,13 @@ flowchart LR
   - **Yapılmadan önce:** `ekrana_bak` (görüntü önizlemesiyle), `yazi_yaz`, `tus_bas`, `pencere_kapat`, `uygulama_kapat`, geçici dosya temizliği, geri dönüşüm kutusunu boşaltma, konuşma geçmişini silme, sekme kapatma (3'ten fazla sekme ya da hepsi kapatılacaksa).
 - **Hiç okunmayanlar:** Dosya araçları salt okunurdur. `.env`, şifre/anahtar/sertifika dosyaları ve cüzdanlar okunmaz. Bağlantı (junction/kısayol klasör) üzerinden gidilse de gerçek konuma bakılır. AppData'nın (tarayıcı verileri) içeriği de okunmaz. Tek istisna: `bilgisayari_tani` onayla, Windows'un "Son açılanlar" listesindeki kısayolların **sadece adlarını** okur.
 - **Gemini ücretsiz katmanı:** Google, ücretsiz kullanımda gönderilen metinleri modellerini geliştirmek için kullanabilir. Hassas bilgi paylaşma. Gemini API'yi kullanmak için 18 yaşından büyük olmak gerekir.
+- **Yedek beyin (Groq):** `GROQ_API_KEY` girdiysen, yedek modda komut metinlerin, sistem talimatı (hafızadaki bilgiler ve son konuşmalar dahil) ve onayladığın araç sonuçları **Groq'a** gider. Onay kartlarında bu durumda "Groq'a gönderilsin mi?" yazar. Ses kaydı gönderilmez.
+  - [Groq'un açıklamasına](https://console.groq.com/docs/your-data) göre çıkarım istekleri varsayılan olarak saklanmaz. Sadece hata ayıklama ya da kötüye kullanım incelemesi gerekirse girdiler ve çıktılar en fazla 30 gün tutulabilir. Veriler ABD'de tutulur.
+  - [Hizmet sözleşmesine](https://console.groq.com/docs/legal/services-agreement) göre Groq, müşterinin izni olmadan girdileri ve çıktıları model eğitmek için kullanamaz.
+  - Groq konsolunun Data Controls ayarından sıfır veri saklamayı (Zero Data Retention) açabilirsin.
 
 ## Ayarlar
-Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)). Hazır sürümde bu dosya `%APPDATA%\Lotus\.env` konumundadır. API anahtarı ve şehir ⚙ düğmesinden de değiştirilebilir.
+Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)). Hazır sürümde bu dosya `%APPDATA%\Lotus\.env` konumundadır. API anahtarı, yedek beyin (Groq) anahtarı ve şehir ⚙ düğmesinden de değiştirilebilir.
 
 | Ayar | Varsayılan | Açıklama |
 |---|---|---|
@@ -176,6 +193,10 @@ Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)
 | `ONAY_GEREKEN` / `ONAY_ONCE` | yukarıdaki listeler | Onay isteyen araçlar (virgülle ayrılmış) |
 | `OTOMATIK_OYUN_MODU` | `1` | Tam ekran oyunda oyun modu |
 | `TAVILY_API_KEY` | (boş) | İsteğe bağlı, daha iyi internet araması için |
+| `GROQ_API_KEY` | (boş) | İsteğe bağlı yedek beyin. [console.groq.com](https://console.groq.com/keys)'dan alınır (`gsk_` ile başlar). Boşsa Groq hiç kullanılmaz |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Yedek beyin modeli. Araç çağırmayı desteklemeli ([liste](https://console.groq.com/docs/tool-use)) |
+| `YEDEK_BEKLEME_DK` | `10` | Gemini kotası dolunca kaç dakika Gemini denenmeden doğrudan Groq kullanılsın |
+| `BEYIN` | `otomatik` | Deneme ve sorun giderme için. `groq`: Gemini hiç denenmeden doğrudan Groq kullanılır (HUD'da "Yedek beyin: Groq" yazar, `GROQ_API_KEY` gerekir). `gemini`: Groq hiç kullanılmaz |
 
 ## Geliştiriciler için
 
@@ -188,6 +209,7 @@ Lotus/
 │   ├── kulak.py            # mikrofon + Whisper + "Lotus" algılama
 │   ├── canli.py            # Gemini Live oturumu
 │   ├── beyin.py            # klasik mod + sistem talimatı
+│   ├── yedek.py            # yedek beyin (Groq) ve Live → klasik → Groq yönlendirmesi
 │   ├── agiz.py             # Edge TTS ile konuşma
 │   ├── arayuz.py           # Python <-> HUD köprüsü
 │   ├── onay.py             # onay kapısı
@@ -224,10 +246,10 @@ Sonra `main.py` içindeki `tum_araclar` fonksiyonuna `zar.araclar()` ekle. Araç
 .venv\Scripts\pip install -r requirements-dev.txt
 .venv\Scripts\python -m pytest
 ```
-Bütün takım 10 saniyenin altında biter. Mikrofon, internet, Gemini anahtarı ya da GPU gerekmez. Whisper modeli yüklenmez, ses çalınmaz, pencere açılmaz.
+Bütün takım 10 saniyenin altında biter. Mikrofon, internet, Gemini/Groq anahtarı ya da GPU gerekmez. Whisper modeli yüklenmez, ses çalınmaz, pencere açılmaz.
 
 - **Gerçek veriye dokunmaz:** `tests/conftest.py`, Lotus içe aktarılmadan önce kullanıcı klasörünü geçici bir klasöre yönlendirir. `veri\` ya da `%APPDATA%\Lotus` kullanılıyorsa testler hiç başlamaz. İnternete bağlanma girişimleri de engellenir.
-- **Kapsam:** "Lotus" algılama, hesap makinesi, hassas dosya koruması, onay kapısı, hatırlatıcılar, hafıza ve paket gizlilik kontrolü (`paket/gizlilik_kontrolu.ps1`).
+- **Kapsam:** "Lotus" algılama, hesap makinesi, hassas dosya koruması, onay kapısı, hatırlatıcılar, hafıza, deprem bildirimi, yedek beyin (Groq) ve paket gizlilik kontrolü (`paket/gizlilik_kontrolu.ps1`). Gemini ve Groq sahte cevaplarla taklit edilir.
 - **`xfail` testleri:** Bilinen ve henüz düzeltilmemiş hatalardır. Sebepleri test içinde yazılıdır. Hata düzeltilince test "XPASS" verip takımı kırar; o zaman `xfail` işaretini kaldır.
 
 ### Eski kayıtlardaki hassas bilgileri temizleme
@@ -248,7 +270,7 @@ powershell -ExecutionPolicy Bypass -File paket\derle.ps1
 ```
 Çıktılar `dist\Lotus\Lotus.exe` ve dağıtıma hazır `dist\Lotus-<sürüm>.zip`.
 
-- **Gizlilik kontrolü:** Betik derlemeden sonra (`paket/gizlilik_kontrolu.ps1` ile) pakette `.env`, `veri\` ya da senin API anahtarın var mı diye tarar, bulursa zip'i oluşturmadan durur.
+- **Gizlilik kontrolü:** Betik derlemeden sonra (`paket/gizlilik_kontrolu.ps1` ile) pakette `.env`, `veri\`, senin Gemini anahtarın ya da herhangi bir Groq anahtarı (`gsk_…`) var mı diye tarar, bulursa zip'i oluşturmadan durur.
 - **Kullanıcı verisi:** Paketlenmiş uygulamada her kullanıcının verisi kendi `%APPDATA%\Lotus` klasöründe tutulur. Herkes boş hafızayla ve kendi anahtarıyla başlar.
 - **Sürüm:** Yeni sürümde numarayı `lotus/surum.py` ve `paket/surum_bilgisi.txt` içinde birlikte artır.
 - **Yayınlama:** Zip dosyasını depoya ekleme. GitHub, 100 MB'tan büyük dosyaları kabul etmez. Zip'i GitHub **Releases** sayfasına yükle.
@@ -269,7 +291,9 @@ Windows ses ayarlarında doğru mikrofonun varsayılan olduğundan emin ol. "Lot
 <details>
 <summary><b>"Kota doldu" ya da bağlantı hatası alıyorum.</b></summary>
 
-Gemini'nin ücretsiz katmanının dakikalık ve günlük sınırları var. Biraz bekleyip tekrar dene. Live bağlantısı kurulamazsa Lotus kendiliğinden klasik moda geçer.
+Gemini'nin ücretsiz katmanının dakikalık ve günlük sınırları var. Live bağlantısı kurulamazsa Lotus kendiliğinden klasik moda geçer.
+
+Susmasını istemiyorsan ⚙ ayarlarından ücretsiz bir **yedek beyin (Groq) anahtarı** ekle. Gemini'nin kotası dolunca Lotus 10 dakika boyunca Groq ile cevap verir (HUD'da "Yedek beyin: Groq" yazar), sonra Gemini'yi yeniden dener. Groq'un da ücretsiz katmanında sınırlar var. İkisi birden dolarsa Lotus "İki beynimin de kotası doldu" der; biraz bekleyip tekrar dene.
 </details>
 
 <details>

@@ -82,24 +82,33 @@ class Beyin:
             ),
         )
 
-    def sor(self, metin: str) -> str:
+    def sor_ham(self, metin: str) -> str:
+        """Cevap metni; hata olursa fırlatır (yedek beyne geçiş kararı için: lotus/yedek.py)."""
         if len(self.sohbet.get_history()) > AZAMI_GECMIS:
             self._yeni_sohbet()
+        yanit = self.sohbet.send_message(metin)
+        return (yanit.text or "").strip() or "Tamamdır."
+
+    def sor(self, metin: str) -> str:
         try:
-            yanit = self.sohbet.send_message(metin)
-            return (yanit.text or "").strip() or "Tamamdır."
-        except errors.ClientError as e:
-            print(f"[Gemini hatası] {e}")
-            if e.code == 429:
-                return "Gemini kotam doldu. Biraz bekleyip tekrar dene."
-            if e.code == 404:
-                return "Ayarlardaki model adını bulamadım. modelleri_listele dosyasını çalıştırıp .env'deki modeli düzelt."
-            if e.code in (400, 401, 403) and "key" in str(e).lower():
-                return "API anahtarım geçersiz görünüyor. .env dosyasını kontrol et."
-            return "Gemini isteğimi reddetti. Ayrıntı veri klasöründeki lotus.log dosyasında."
-        except errors.ServerError as e:
-            print(f"[Gemini sunucu hatası] {e}")
-            return "Gemini sunucusu şu an cevap vermiyor, biraz sonra tekrar dene."
-        except Exception as e:  # ağ hatası vb.
-            print(f"[hata] {type(e).__name__}: {e}")
-            return "Bağlantıda bir sorun oldu."
+            return self.sor_ham(metin)
+        except Exception as e:
+            return hata_mesaji(e)
+
+
+def hata_mesaji(e: BaseException) -> str:
+    """Gemini hatası için kullanıcıya söylenecek kısa mesaj (yedek beyin yokken)."""
+    if isinstance(e, errors.ClientError):
+        print(f"[Gemini hatası] {e}")
+        if e.code == 429:
+            return "Gemini kotam doldu. Biraz bekleyip tekrar dene."
+        if e.code == 404:
+            return "Ayarlardaki model adını bulamadım. modelleri_listele dosyasını çalıştırıp .env'deki modeli düzelt."
+        if e.code in (400, 401, 403) and "key" in str(e).lower():
+            return "API anahtarım geçersiz görünüyor. .env dosyasını kontrol et."
+        return "Gemini isteğimi reddetti. Ayrıntı veri klasöründeki lotus.log dosyasında."
+    if isinstance(e, errors.ServerError):
+        print(f"[Gemini sunucu hatası] {e}")
+        return "Gemini sunucusu şu an cevap vermiyor, biraz sonra tekrar dene."
+    print(f"[hata] {type(e).__name__}: {e}")  # ağ hatası vb.
+    return "Bağlantıda bir sorun oldu."

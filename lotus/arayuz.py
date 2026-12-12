@@ -38,6 +38,9 @@ class Arayuz:
     def oyun(self, acik: bool) -> None:
         print(f"  [oyun modu {'açık' if acik else 'kapalı'}]")
 
+    def yedek(self, acik: bool) -> None:
+        print(f"  [{'yedek beyin: Groq' if acik else 'ana beyin: Gemini'}]")
+
     def ifade(self, ad: str, sure: float = 0) -> None:
         """Nilüfer animasyonunun ifadesi. sure > 0 ise o kadar saniye sonra kalıcı ifadeye döner."""
 
@@ -123,6 +126,11 @@ class HudArayuz(Arayuz):
     def oyun(self, acik: bool) -> None:
         print(f"  [oyun modu {'açık' if acik else 'kapalı'}]")
         self._js(f"lotus.oyun({json.dumps(acik)})")
+
+    def yedek(self, acik: bool) -> None:
+        """Groq kullanılırken HUD'da "Yedek beyin: Groq" yazısı; Gemini'ye dönünce kaybolur."""
+        print(f"  [{'yedek beyin: Groq' if acik else 'ana beyin: Gemini'}]")
+        self._js(f"lotus.yedek({json.dumps(bool(acik))})")
 
     def ifade(self, ad: str, sure: float = 0) -> None:
         self._js(f"lotus.ifade({json.dumps(ad)}, {float(sure)})")
@@ -281,14 +289,27 @@ class Api:
         from .kurulum import ANAHTAR_SAYFASI
         webbrowser.open(ANAHTAR_SAYFASI)
 
+    def groq_sitesi(self):
+        """'Groq anahtarı al' düğmesi: Groq konsolunun anahtar sayfası."""
+        import webbrowser
+        from .kurulum import GROQ_ANAHTAR_SAYFASI
+        webbrowser.open(GROQ_ANAHTAR_SAYFASI)
+
     def ayar_bilgisi(self):
         from . import kurulum
         return kurulum.bilgi()
 
-    def ayar_kaydet(self, anahtar, sehir):
-        """Anahtarı (girildiyse) dener, geçerliyse kaydeder. {'ok', 'mesaj', 'yeniden'} döndürür."""
+    def ayar_kaydet(self, anahtar, sehir, groq_anahtar=""):
+        """Anahtarları (girildiyse) dener, geçerliyse kaydeder. {'ok', 'mesaj', 'yeniden'} döndürür.
+        groq_anahtar: isteğe bağlı yedek beyin anahtarı; boşsa kayıtlı olana dokunulmaz."""
         from . import kurulum
         anahtar, sehir = str(anahtar or "").strip(), str(sehir or "").strip()
+        groq_anahtar = str(groq_anahtar or "").strip()
+        groq_mesaji = ""
+        if groq_anahtar:
+            gecerli, groq_mesaji = kurulum.groq_anahtar_dene(groq_anahtar)
+            if not gecerli:
+                return {"ok": False, "mesaj": groq_mesaji, "yeniden": False}
         if anahtar:
             gecerli, mesaj = kurulum.anahtar_dene(anahtar)
             if not gecerli:
@@ -298,7 +319,9 @@ class Api:
             if not config.GEMINI_API_KEY:
                 return {"ok": False, "mesaj": "Önce anahtarı kutuya yapıştır.", "yeniden": False}
             mesaj = "Ayarlar kaydedildi."
-        kurulum.kaydet(anahtar or None, sehir or None)
+        kurulum.kaydet(anahtar or None, sehir or None, groq_anahtar or None)
+        if groq_mesaji:
+            mesaj = f"{mesaj} {groq_mesaji}" if anahtar else groq_mesaji + " Ayarlar kaydedildi."
         ilk = self._kurulum_bitti is not None and not self._kurulum_bitti.is_set()
         if ilk:
             self._kurulum_bitti.set()  # ilk kurulum: Lotus hemen başlasın

@@ -17,7 +17,7 @@ from pathlib import Path
 import httpx
 import psutil
 
-from . import config
+from . import config, durum
 from .onay import Hata, onayli
 from .yardimci import tr_sade
 
@@ -426,11 +426,11 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         return f"{adet} kayıt silindi."
 
     basliklar = {
-        "bilgisayari_tani": lambda: "Bilgisayar özeti Google'a gönderilsin mi?",
-        "dosya_oku": lambda yol: f"Bu dosyanın içeriği Google'a gönderilsin mi?\n{yol}",
+        "bilgisayari_tani": lambda: f"Bilgisayar özeti {durum.gonderilecek_yer()} gönderilsin mi?",
+        "dosya_oku": lambda yol: f"Bu dosyanın içeriği {durum.gonderilecek_yer()} gönderilsin mi?\n{yol}",
         "dosya_ara": lambda ad_parcasi: f"'{ad_parcasi}' arama sonuçları gönderilsin mi?",
         "klasor_listele": lambda yol: f"Bu klasörün içerik listesi gönderilsin mi?\n{yol}",
-        "pano_oku": lambda: "Panodaki metin Google'a gönderilsin mi?",
+        "pano_oku": lambda: f"Panodaki metin {durum.gonderilecek_yer()} gönderilsin mi?",
         "yazi_yaz": lambda metin: "Lotus öndeki pencereye şunu yazsın mı?",
         "tus_bas": lambda kombinasyon: f"Lotus şu tuşlara bassın mı? {kombinasyon}",
         "pencere_kapat": lambda baslik_parcasi: "Lotus bu pencereyi kapatsın mı?",

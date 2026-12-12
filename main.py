@@ -16,7 +16,7 @@ import sys
 import time
 from types import SimpleNamespace
 
-from lotus import config
+from lotus import config, durum
 
 LOG = config.VERI / "lotus.log"
 
@@ -30,10 +30,11 @@ logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(m
 from lotus.agiz import Agiz  # noqa: E402
 from lotus.araclar import araclari_olustur  # noqa: E402
 from lotus.arayuz import Api, Arayuz, HudArayuz  # noqa: E402
-from lotus.beyin import Beyin  # noqa: E402
+from lotus.beyin import Beyin, hata_mesaji  # noqa: E402
 from lotus.hafiza import Hafiza  # noqa: E402
 from lotus.onay import KonsolOnay, Onay  # noqa: E402
 from lotus.yardimci import kapanis_mi, sistem_mesaji  # noqa: E402
+from lotus.yedek import Bekleme, GroqBeyin, KomutKaydi, Yonlendirici  # noqa: E402
 from lotus.uzun_hafiza import KayitliGecmis, UzunHafiza  # noqa: E402
 from lotus.yetenekler import bakim, ekran, gunluk, hesap, internet, kontrol, spotify  # noqa: E402
 from lotus.yetenekler.deprem import DepremTakip  # noqa: E402
@@ -76,6 +77,20 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
     return araclar, SimpleNamespace(zamanlayici=zamanlayici, takilma=takilma, uzun=uzun, deprem=deprem)
 
 
+def yonlendirici_kur(araclar, hafiza, gecmis, beyin, live=None, arayuz=None, komut_kaydi=None) -> Yonlendirici:
+    """Gemini Live → Gemini klasik → (GROQ_API_KEY varsa) Groq. araclar: komut_kaydi ile sarılmış araçlar."""
+    groq = GroqBeyin(araclar, hafiza, gecmis).sor if config.GROQ_API_KEY else None
+    return Yonlendirici(live=live, klasik=beyin.sor_ham, groq=groq, bekleme=Bekleme(),
+                        yedek_goster=getattr(arayuz, "yedek", None), bilgi=getattr(arayuz, "bilgi", None),
+                        gemini_mesaji=hata_mesaji, komut_kaydi=komut_kaydi)
+
+
+def korumali_araclar(araclar):
+    """İki kez çalışma koruması: bütün beyinler (Live, klasik, Groq) aynı sarılmış araçları kullanır."""
+    kayit = KomutKaydi()
+    return [kayit.sar(f) for f in araclar], kayit
+
+
 def yazi_modu(sessiz: bool) -> None:
     arayuz = Arayuz()
     agiz = Agiz(arayuz, sessiz=sessiz)
@@ -83,7 +98,10 @@ def yazi_modu(sessiz: bool) -> None:
     araclar, servis = tum_araclar(arayuz, hafiza, KonsolOnay(),
                                   lambda m: agiz.soyle(f"Hatırlatma: {m}"), Sistem(arayuz))
     servis.zamanlayici.basla()
+    araclar, komut_kaydi = korumali_araclar(araclar)
     beyin = Beyin(araclar, hafiza)
+    gecmis = []
+    yon = yonlendirici_kur(araclar, hafiza, gecmis, beyin, arayuz=arayuz, komut_kaydi=komut_kaydi)
     print("Yazı modu. Çıkmak için 'çık' yaz.\n")
     while True:
         try:
@@ -94,7 +112,9 @@ def yazi_modu(sessiz: bool) -> None:
             continue
         if metin.lower() in ("çık", "cik", "exit", "q") or kapanis_mi(metin):
             break
-        agiz.soyle(beyin.sor(metin))
+        cevap = yon.calistir(metin).cevap
+        gecmis += [("Sen", metin), ("Lotus", cevap)]
+        agiz.soyle(cevap)
 
 
 def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
@@ -132,6 +152,7 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
             arayuz, hafiza, onay, hatirlat, sistem,
             takil=lambda d: api._kuyruk.put(("takilma", d)), musait=lambda: musait(),
             deprem_bildir=lambda m: api._kuyruk.put(("deprem", m)))
+        araclar, komut_kaydi = korumali_araclar(araclar)
         beyin = Beyin(araclar, hafiza, gecmis)
         kulak = Kulak(agiz, arayuz)
         api._kulak = kulak
@@ -142,7 +163,9 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         kulak.altyazi_genis = lambda: time.time() < takip_bitis  # Lotus dinliyorken altyazı tam pencereyle
         if config.MOD == "live":
             from lotus.canli import Canli
-            canli = Canli(arayuz, kulak, araclar, hafiza, gecmis, onay=onay)
+            canli = Canli(arayuz, kulak, araclar, hafiza, gecmis, onay=onay, yeni_komut=komut_kaydi.basla)
+        yon = yonlendirici_kur(araclar, hafiza, gecmis, beyin, arayuz=arayuz, komut_kaydi=komut_kaydi,
+                               live=(lambda ilk: canli.sohbet(ilk, yazili_al)) if canli else None)
         kulak.basla()
         sistem.basla()
         servis.zamanlayici.basla()
@@ -183,22 +206,34 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         except queue.Empty:
             return None
 
-    def klasik(komut) -> None:
-        """Eski yol: Gemini'ye yazı olarak sor, Edge sesiyle söyle."""
+    def isle(komut) -> str:
+        """Komutu yönlendiriciden geçirir (Live → Gemini klasik → Groq). Live dışındaki cevaplar Edge sesiyle
+        söylenir. Kullanılan yolu döndürür: "live", "klasik", "groq", "hata" ya da "yok"."""
         if isinstance(komut, tuple):
-            if komut[0] == "hatirlatma":
+            if komut[0] == "hatirlatma" and not canli:
                 agiz.soyle(f"Hatırlatma: {komut[1]}")
-            elif sistem_mesaji(komut):
-                arayuz.durum("dusunuyor")
-                cevap = beyin.sor(sistem_mesaji(komut))
-                gecmis.append(("Lotus", cevap))
-                agiz.soyle(cevap)
-            return
+                return "yok"
+            metin, kullanici = sistem_mesaji(komut), None
+            if not metin or (komut[0] == "takilma" and durum.gemini_beklemede()):
+                return "yok"  # kendiliğinden takılmalar yedek beynin kotasını harcamasın
+        else:
+            metin, kullanici = komut or SADECE_AD, komut
+            if canli and kullanici:
+                gecmis.append(("Sen", kullanici))  # Live kendi cevabını geçmişe yazar
         arayuz.durum("dusunuyor")
-        cevap = beyin.sor(komut)
-        gecmis.append(("Sen", komut))
+        sonuc = yon.calistir(metin)
+        if sonuc.yol == "live":
+            return "live"
+        cevap = sonuc.cevap
+        if sonuc.yol == "hata" and isinstance(komut, tuple):
+            if komut[0] not in ("hatirlatma", "deprem"):
+                return "yok"  # kullanıcı bir şey sormadı: kendiliğinden hata mesajı söyleme
+            cevap = f"Hatırlatma: {komut[1]}" if komut[0] == "hatirlatma" else komut[1]  # bilgi yine söylensin
+        if kullanici and not canli:
+            gecmis.append(("Sen", kullanici))
         gecmis.append(("Lotus", cevap))
         agiz.soyle(cevap)
+        return sonuc.yol
 
     def kapat() -> None:
         pencere.destroy()
@@ -206,9 +241,9 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
     # Bu ana kadar "Lotus" demeden konuşulabilir. SADECE_ISIMLE'de tek cümlelik istisna, değilse sohbet süresi.
     takip_bitis = 0.0
 
-    def cevap_sonrasi_takip(sadece_ad: bool) -> float:
+    def cevap_sonrasi_takip(sadece_ad: bool, live: bool = False) -> float:
         if not config.SADECE_ISIMLE:
-            return 0.0 if canli else time.time() + config.TAKIP_SURESI  # canlı mod takibi kendi yapar
+            return 0.0 if live else time.time() + config.TAKIP_SURESI  # canlı mod takibi kendi yapar
         son_lotus = next((m for k, m in reversed(gecmis) if k == "Lotus"), "")
         if sadece_ad or son_lotus.rstrip().endswith("?"):
             return time.time() + config.ISTISNA_SURESI  # "Efendim?" ya da Lotus soru sordu
@@ -279,31 +314,19 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                 agiz.bip()
                 continue
 
-            if canli:
-                if isinstance(komut, tuple):
-                    ilk = sistem_mesaji(komut)
-                    if not ilk:
-                        continue
-                else:
-                    ilk = komut or SADECE_AD
-                    if komut:
-                        gecmis.append(("Sen", komut))
-                arayuz.durum("dusunuyor")
-                try:
-                    canli.sohbet(ilk, yazili_al)
-                except Exception as e:
-                    logging.exception("Canlı bağlantı hatası")
-                    arayuz.bilgi(f"Canlı bağlantı kurulamadı, klasik moda geçildi ({type(e).__name__})")
-                    klasik(komut or "Efendim?")
+            yol = isle(komut)
+            if yol == "yok":
+                continue
+            if yol == "live":
                 agiz.son_bitis = time.time()  # kendi sesinin yankısını uyandırma sanmasın
                 kulak._bosalt()
                 if canli.kapat_istendi:
                     kapat()
                     return
-                takip_bitis = 0.0 if canli.sus_istendi else cevap_sonrasi_takip(sadece_ad=not komut)
+                takip_bitis = 0.0 if canli.sus_istendi else cevap_sonrasi_takip(sadece_ad=not komut, live=True)
                 continue
-
-            klasik(komut)
+            if canli:
+                kulak._bosalt()
             takip_bitis = cevap_sonrasi_takip(sadece_ad=False)
         except Exception as e:
             logging.exception("Döngü hatası")

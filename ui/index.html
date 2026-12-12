@@ -44,6 +44,7 @@
     color: #fbbf24; border: 1px solid rgba(251, 191, 36, .45); background: rgba(251, 191, 36, .08);
   }
   .rozet.acik { display: inline-block; }
+  .rozet.yedek { letter-spacing: .04em; font-weight: 600; }
 
   #gostergeler { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 8px 16px 0; }
   .g { min-width: 0; }
@@ -254,6 +255,7 @@
   <header class="pywebview-drag-region">
     <span class="brand" id="marka">LOTUS</span>
     <span class="rozet" id="rozetOyun" title="Oyun modu: kısa cevaplar">OYUN</span>
+    <span class="rozet yedek" id="rozetYedek" title="Gemini'nin kotası dolu ya da ulaşılamıyor; cevapları yedek beyin (Groq) veriyor">Yedek beyin: Groq</span>
     <span class="clock" id="saat"></span>
     <button class="ib" id="btnMik" title="Mikrofonu kapat / aç">
       <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
@@ -311,10 +313,13 @@
     </ol>
     <label for="kAnahtar">GEMINI API ANAHTARI</label>
     <input id="kAnahtar" type="password" placeholder="Anahtarı buraya yapıştır" autocomplete="off" spellcheck="false">
+    <label for="kGroq">YEDEK BEYİN (GROQ) ANAHTARI · İSTEĞE BAĞLI</label>
+    <input id="kGroq" type="password" placeholder="Gemini kotası dolunca kullanılır (gsk_…)" autocomplete="off" spellcheck="false">
     <label for="kSehir">HAVA DURUMU İÇİN ŞEHİR</label>
     <input id="kSehir" placeholder="İstanbul" autocomplete="off" spellcheck="false">
     <div class="kdugmeler">
       <button class="kd" id="kAnahtarAl" type="button">Anahtar al ↗</button>
+      <button class="kd" id="kGroqAl" type="button" title="console.groq.com">Groq anahtarı al ↗</button>
       <button class="kd ana" id="kKaydet" type="button">Kaydet</button>
     </div>
     <div id="kMesaj"></div>
@@ -322,7 +327,8 @@
     <div class="gizlilik">
       <p>• Gemini API'yi kullanmak için <b>18 yaşından büyük</b> olmalısın.</p>
       <p>• Ücretsiz kullanımda Google, konuşma metinlerini modellerini geliştirmek için kullanabilir ve inceleyebilir. Hassas bilgi paylaşma.</p>
-      <p>• Anahtarın sadece bu bilgisayarda saklanır, kimseyle paylaşılmaz.</p>
+      <p>• Yedek beyin (Groq) anahtarı girersen, Gemini'nin kotası dolduğunda komut metinlerin Groq'a gider.</p>
+      <p>• Anahtarların sadece bu bilgisayarda saklanır, kimseyle paylaşılmaz.</p>
     </div>
     <p class="kucuk" id="kDosya"></p>
     <button class="kd" id="kKapat" type="button" style="display:none">Kapat</button>
@@ -434,6 +440,7 @@ window.lotus = {
     ayarla('gAg', 'cAg', '↓' + hiz(o.indir), Math.min(100, Math.log10(kb + 1) / 5 * 100));
   },
   oyun(acik) { $('rozetOyun').classList.toggle('acik', acik); },
+  yedek(acik) { $('rozetYedek').classList.toggle('acik', !!acik); },
   hakkinda(metin) { $('marka').title = metin; },
   kurulum(mod, bilgi) { kurulumAc(mod, bilgi); },
   kurulumKapat() { $('kurulum').classList.remove('acik'); },
@@ -786,6 +793,9 @@ function kurulumAc(mod, bilgi) {
   $('kAnahtar').value = '';
   $('kAnahtar').placeholder = (bilgi && bilgi.anahtar_var && !ilk)
     ? 'Kayıtlı bir anahtar var. Değiştirmek için yenisini yapıştır.' : 'Anahtarı buraya yapıştır';
+  $('kGroq').value = '';
+  $('kGroq').placeholder = (bilgi && bilgi.groq_var)
+    ? 'Kayıtlı bir yedek anahtar var. Değiştirmek için yenisini yapıştır.' : 'Gemini kotası dolunca kullanılır (gsk_…)';
   $('kSehir').value = (bilgi && bilgi.sehir) || '';
   $('kDosya').textContent = bilgi && bilgi.ayar_dosyasi ? 'Ayar dosyası: ' + bilgi.ayar_dosyasi : '';
   $('kMesaj').textContent = ''; $('kMesaj').className = '';
@@ -806,18 +816,19 @@ $('btnAyar').onclick = async () => {
 };
 $('kKapat').onclick = () => $('kurulum').classList.remove('acik');
 $('kAnahtarAl').onclick = () => api() && api().anahtar_sitesi();
+$('kGroqAl').onclick = () => api() && api().groq_sitesi();
 $('kYeniden').onclick = () => api() && api().yeniden_baslat();
 $('kAnahtar').addEventListener('keydown', e => { if (e.key === 'Enter') $('kKaydet').click(); });
 $('kKaydet').onclick = async () => {
   if (!api()) return;
   const m = $('kMesaj');
   $('kKaydet').disabled = true;
-  m.className = ''; m.textContent = $('kAnahtar').value.trim() ? 'Anahtar deneniyor…' : 'Kaydediliyor…';
-  const r = await api().ayar_kaydet($('kAnahtar').value, $('kSehir').value);
+  m.className = ''; m.textContent = ($('kAnahtar').value.trim() || $('kGroq').value.trim()) ? 'Anahtar deneniyor…' : 'Kaydediliyor…';
+  const r = await api().ayar_kaydet($('kAnahtar').value, $('kSehir').value, $('kGroq').value);
   m.className = r.ok ? 'iyi' : 'kotu';
   m.textContent = r.ok && r.yeniden ? r.mesaj + ' Değişikliğin geçmesi için Lotus yeniden başlamalı.' : r.mesaj;
   $('kYeniden').style.display = r.ok && r.yeniden ? '' : 'none';
-  $('kAnahtar').value = '';
+  $('kAnahtar').value = ''; $('kGroq').value = '';
   $('kKaydet').disabled = r.ok && !r.yeniden;  // ilk kurulumda başarıdan sonra tekrar basılmasın
 };
 

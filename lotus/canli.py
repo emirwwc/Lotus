@@ -77,8 +77,12 @@ class Hoparlor:
 
 
 class Canli:
-    def __init__(self, arayuz, kulak, araclar: list, hafiza, gecmis: list, sessiz: bool = False, onay=None):
+    def __init__(self, arayuz, kulak, araclar: list, hafiza, gecmis: list, sessiz: bool = False, onay=None,
+                 yeni_komut=None):
+        """yeni_komut(): oturum içinde kullanıcı yeni bir şey söyleyince/yazınca çağrılır (iki kez çalışma
+        korumasının kaydı her komutta sıfırlansın; aynı oturumdaki farklı komutlarda aynı çağrı engellenmez)."""
         self.onay = onay
+        self._yeni_komut = yeni_komut or (lambda: None)
         self.arayuz = arayuz
         self.kulak = kulak
         self.hafiza = hafiza
@@ -311,6 +315,7 @@ class Canli:
                         await asyncio.sleep(0.1)
                         continue
                 else:
+                    self._yeni_komut()
                     self.arayuz.mesaj("Sen", x)
                     self.gecmis.append(("Sen", x))
                     if kapanis_mi(x):
@@ -360,6 +365,7 @@ class Canli:
         sen = "".join(self._sen).strip()
         self._sen = []
         if sen:
+            self._yeni_komut()  # oturumdaki yeni sesli komut (bu turun araçları bundan sonra çalışır)
             self.arayuz.mesaj("Sen", sen)
             self.gecmis.append(("Sen", sen))
             if kapanis_mi(sen):

@@ -5,6 +5,9 @@
 2) Tavily (yapay zekâ ajanları için arama API'si) — .env'de TAVILY_API_KEY varsa. Ücretsiz katman ayda 1000 arama.
 3) Anahtarsız, otomatik kullanıma açık kaynaklar: Google Haberler RSS + Vikipedi API'si.
 Bulunan kaynaklardan cevabı Gemini yazar. Döviz/kripto için ayrıca kur_bilgisi aracı vardır.
+
+Yedek beyin (Groq) modunda Gemini hiç kullanılmaz: Google araması atlanır, Tavily ya da Haberler + Vikipedi
+kaynakları kısaltılıp araç sonucu olarak döndürülür, cevabı Groq kendisi yazar.
 """
 import html
 import logging
@@ -19,13 +22,14 @@ import httpx
 from google import genai
 from google.genai import types
 
-from .. import config, kartlar
+from .. import config, durum, kartlar
 from ..onay import Hata
 
 KIMLIK = {"User-Agent": "Lotus/1.0 (kisisel sesli asistan; https://github.com/)", "Accept-Language": "tr-TR,tr;q=0.9"}
 CEVAP_KURALI = ("Türkçe, kısa ve net cevap ver (en fazla 4 cümle; cevap sesli okunacak: markdown, liste, link "
                 "kullanma). Sayı/fiyat/skor varsa ne zamana ait olduğunu söyle. Kaynaklarda cevap yoksa "
                 "uydurma; bulamadığını ve ne bulduğunu kısaca söyle.")
+YEDEK_KAYNAK_SINIRI = 4000  # yedek modda Groq'a giden kaynak metni (dakikalık jeton sınırı küçük)
 TAVILY_ANAHTARI = os.getenv("TAVILY_API_KEY", "").strip()
 
 KRIPTO = {"bitcoin": "bitcoin", "btc": "bitcoin", "ethereum": "ethereum", "eth": "ethereum", "solana": "solana",
@@ -111,6 +115,9 @@ def araclar() -> list:
     google_acik = [True]
 
     def _yaz(soru: str, kaynak_metni: str) -> str:
+        if durum.yedek_aktif:  # Gemini'siz: kaynakları cevabı yazacak olan Groq'a ver
+            return ("Aşağıdaki güncel kaynaklara dayanarak kullanıcıya cevap ver. " + CEVAP_KURALI + "\n\n"
+                    + kaynak_metni[:YEDEK_KAYNAK_SINIRI])
         yanit = istemci.models.generate_content(
             model=config.GEMINI_MODEL,
             contents=(f"Bugünün tarihi: {datetime.now():%d.%m.%Y %H:%M}. Kullanıcının sorusu: {soru}\n\n"
@@ -166,7 +173,7 @@ def araclar() -> list:
         anahtar_kelimeler: arama motoruna yazılacak 2-5 kelime (ör. 'Galatasaray maç skoru')."""
         anahtar = anahtar_kelimeler.strip() or soru
         metin, kaynaklar = "", []
-        if google_acik[0]:
+        if google_acik[0] and not durum.yedek_aktif:
             try:
                 metin, kaynaklar = _google(soru)
             except Exception as e:
@@ -190,7 +197,10 @@ def araclar() -> list:
                 return Hata(f"İnternet araması yapılamadı: {e}")
         if not metin:
             return Hata("Aramada bir sonuç bulunamadı.")
-        kartlar.goster("arama", soru=soru, ozet=metin,
+        ozet = metin
+        if durum.yedek_aktif:  # metin kaynakların kendisi; kartta okunur bir özet olsun
+            ozet = "Kaynaklar yedek beyne (Groq) verildi; cevap sesli okunuyor."
+        kartlar.goster("arama", soru=soru, ozet=ozet,
                        kaynaklar=[{"ad": a, "url": u} for a, u in kaynaklar[:4] if u.startswith("http")])
         adlar = list(dict.fromkeys(a.split(":")[0] for a, _ in kaynaklar))
         return metin + (f"\n(Kaynaklar: {', '.join(adlar[:4])})" if adlar else "")

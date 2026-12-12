@@ -35,6 +35,8 @@ LOTUS_SES=tr-TR-EmelNeural
 VARSAYILAN_SEHIR=İstanbul
 # İsteğe bağlı: tam web araması için ücretsiz Tavily anahtarı (https://tavily.com)
 TAVILY_API_KEY=
+# İsteğe bağlı: Gemini kotası dolunca kullanılacak yedek beyin (Groq) anahtarı (https://console.groq.com/keys)
+GROQ_API_KEY=
 """
 if PAKET and not AYAR_DOSYASI.exists():
     AYAR_DOSYASI.write_text(AYAR_SABLONU, encoding="utf-8")  # ilk açılış: boş ayar dosyası
@@ -44,6 +46,12 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 # İnternet araması (Google Arama bağlantısı) için kullanılan model
 ARAMA_MODEL = os.getenv("ARAMA_MODEL", GEMINI_MODEL).strip()
+
+# Yedek beyin (Groq): Gemini kotası dolunca kullanılır. Anahtar yoksa hiç devreye girmez.
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()  # araç çağırmayı destekleyen üretim modeli
+# Deneme ve sorun giderme: otomatik (Gemini, olmazsa Groq), groq (Gemini hiç denenmez), gemini (Groq kullanılmaz)
+BEYIN = os.getenv("BEYIN", "otomatik").strip().lower() or "otomatik"
 
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small").strip()
 WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu").strip()  # cpu veya cuda
@@ -97,6 +105,9 @@ def _ondalik(ad: str, varsayilan: float) -> float:
     except ValueError:
         return varsayilan
 
+
+# Gemini kotası dolunca bu kadar dakika Gemini hiç denenmez, doğrudan yedek beyin (Groq) kullanılır
+YEDEK_BEKLEME_DK = max(0.5, _ondalik("YEDEK_BEKLEME_DK", 10))
 
 # Deprem bildirimi (AFAD, ulaşılamazsa Kandilli). Erken uyarı DEĞİLDİR: bilgi deprem olduktan dakikalar sonra gelir.
 DEPREM_BILDIRIM = os.getenv("DEPREM_BILDIRIM", "1").strip() != "0"

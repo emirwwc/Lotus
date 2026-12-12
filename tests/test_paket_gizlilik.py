@@ -55,3 +55,25 @@ def test_api_anahtari_herhangi_bir_dosyadaysa_durur(paket):
     sonuc = _calistir(paket, SAHTE_ANAHTAR)
     assert sonuc.returncode != 0
     assert "ayarlar.pyc" in sonuc.stderr + sonuc.stdout
+
+
+SAHTE_GROQ = "gsk_" + "TESTsahteGroqAnahtari0000000000000000000000"
+
+
+@pytest.mark.parametrize("dosya, icerik", [
+    (r"_internal\ayarlar.pyc", b"\x00\x01 key=" + SAHTE_GROQ.encode() + b" \x02"),
+    (r"_internal\ui\index.html", ("<script>const k='" + SAHTE_GROQ + "'</script>").encode()),
+])
+def test_groq_anahtari_bicimiyle_yakalanir(paket, dosya, icerik):
+    """Groq anahtarı -Anahtar ile verilmese de (gsk_ ile başlayan biçiminden) bulunur."""
+    (paket / dosya).write_bytes(icerik)
+    sonuc = _calistir(paket)  # Gemini anahtarı verilmeden
+    assert sonuc.returncode != 0
+    assert "Groq" in sonuc.stderr + sonuc.stdout and dosya.split("\\")[-1] in sonuc.stderr + sonuc.stdout
+
+
+def test_koddaki_gsk_ornek_metni_yanlis_alarm_vermez(paket):
+    (paket / "_internal" / "kurulum.pyc").write_bytes(
+        b"re.fullmatch(r'gsk_[A-Za-z0-9]{20,}') placeholder='gsk_\xe2\x80\xa6' gsk_kisa")
+    sonuc = _calistir(paket, SAHTE_ANAHTAR)
+    assert sonuc.returncode == 0, sonuc.stdout + sonuc.stderr
