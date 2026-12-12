@@ -203,6 +203,9 @@ class Kulak:
                     son_ara = time.time()
                     self._ara_baslat(np.concatenate(kayit), self._ara_tur)
                 if sessiz_say * BLOK_SN >= SESSIZLIK_SN or len(kayit) * BLOK_SN >= azami_sn:
+                    # zaman çizelgesi (lotus/zaman.py): son sesli blok ve sessizliğin algılandığı an
+                    self.sessizlik_zamani = time.time()
+                    self.konusma_bitisi = self.sessizlik_zamani - sessiz_say * BLOK_SN
                     ses = np.concatenate(kayit)
                     self._ara_tur += 1  # bu parçanın gecikmeli ara sonucu artık gösterilmesin
                     self.arayuz.seviye(0.0)

@@ -4,7 +4,7 @@ from datetime import datetime
 from google import genai
 from google.genai import errors, types
 
-from . import config
+from . import config, zaman
 
 SISTEM = """Sen Lotus'sun: kullanıcının Windows bilgisayarında çalışan, sesli bir yapay zekâ asistanı.
 Kişiliğinin ayrıntıları aşağıdaki "KİŞİLİĞİN" bölümünde.
@@ -129,7 +129,9 @@ class Beyin:
         """Cevap metni; hata olursa fırlatır (yedek beyne geçiş kararı için: lotus/yedek.py)."""
         if len(self.sohbet.get_history()) > AZAMI_GECMIS:
             self._yeni_sohbet()
-        yanit = self.sohbet.send_message(metin)
+        zaman.isaret("gonderildi")
+        yanit = self.sohbet.send_message(metin)  # araç çağrıları (AFC) da bunun içinde çalışır
+        zaman.isaret("cevap_geldi", ilk=False)
         return (yanit.text or "").strip() or "Tamamdır."
 
     def sor(self, metin: str) -> str:

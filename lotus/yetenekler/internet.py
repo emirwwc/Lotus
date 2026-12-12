@@ -137,11 +137,11 @@ def _tcmb_cevabi(tcmb, birim: str, b_kod: str, h_kod: str, tur: str):
     """TCMB'den TL karşılığı: (cevap metni, None) ya da (None, ECB'ye düşme nedeni)."""
     yabanci = h_kod if b_kod == "TRY" else b_kod
     try:
-        bulten = tcmb.son_bulten()
+        bulten, ulasim_notu = tcmb.sor()
     except tcmb_mod.TcmbHatasi as e:
         logging.warning("TCMB: %s", e)
         return None, "Merkez Bankası'na (TCMB) şu an ulaşılamadı"
-    notlar = []
+    notlar = [ulasim_notu] if ulasim_notu else []
     deger = bulten.deger(yabanci, tur)
     if deger is None and tur.startswith("efektif_"):
         doviz = "doviz_" + tur.split("_", 1)[1]
@@ -160,7 +160,9 @@ def _tcmb_cevabi(tcmb, birim: str, b_kod: str, h_kod: str, tur: str):
     if birim_sayisi > 1 and b_kod != "TRY":
         satir += f" ({birim_sayisi} {b_kod} = {_tl_bicim(deger * birim_sayisi)} {h_kod})"
     ifade = tcmb_mod.tarih_ifadesi(bulten.tarih, tcmb.bugun())
-    if ifade:
+    if ifade and ulasim_notu:
+        notlar.append(f"Cevapta mutlaka söyle: '{ifade} Merkez Bankası kuruna göre'.")
+    if ifade and not ulasim_notu:
         notlar.insert(0, "Bugün için yayımlanmış kur yok (TCMB sadece iş günlerinde, günde bir kez yayımlar; hafta "
                          f"sonu, tatil ya da henüz yayımlanmadı). Cevapta mutlaka söyle: '{ifade} Merkez Bankası "
                          "kuruna göre'.")
@@ -170,9 +172,13 @@ def _tcmb_cevabi(tcmb, birim: str, b_kod: str, h_kod: str, tur: str):
     return f"{satir} (TCMB {tur_adi} kuru, {bulten.tarih:%d.%m.%Y}). " + " ".join(notlar), None
 
 
+TCMB = None  # araclar()'ın kurduğu Tcmb (main.py arka plan indirmesini bununla başlatır)
+
+
 def araclar(tcmb=None) -> list:
     """tcmb: tcmb.Tcmb yerine (testlerde sahte veriyle)."""
-    tcmb = tcmb or tcmb_mod.Tcmb()
+    global TCMB
+    tcmb = TCMB = tcmb or tcmb_mod.Tcmb()
     istemci = genai.Client(api_key=config.GEMINI_API_KEY)
     google_acik = [True]
 

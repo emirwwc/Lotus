@@ -13,6 +13,13 @@ bazı alanlar boş olabilir.
 
 Kurlar iş günlerinde günde bir kez yayımlanır; anlık piyasa kuru DEĞİLDİR.
 
+Gecikme: TCMB sunucusunda TLS el sıkışması ~3 sn sürebiliyor ve zaman zaman bağlantı zaman aşımına uğruyor. Bu
+yüzden: tek bir httpx.Client (bağlantı yeniden kullanılır); bugünün kuru Lotus açılınca ve iş günlerinde yayım
+saatinden sonra ARKA PLANDA indirilir (arka_planda_baslat); kullanıcı sorduğunda önbellekten cevap verilir.
+Önbellekte güncel kur yoksa TCMB en fazla KULLANICI_BEKLEME sn beklenir (indirme arkada sürer ve önbelleğe
+yazar). TCMB başarısız olursa BASARISIZ_BEKLEME boyunca hiç denenmez: önbellekte yakın tarihli (beklenenden en
+fazla ESKI_KUR_SINIRI gün eski) bir TCMB kuru varsa o tarihiyle verilir, yoksa Avrupa Merkez Bankası'na düşülür.
+
 Önbellek: yayımlanmış günlerin bültenleri değişmediği için veri klasöründe (kur_arsivi/) tutulur;
 yayım olmayan geçmiş günler de "yok" olarak işaretlenir. SAKLAMA_GUNU'nden eski dosyalar açılışta ve her yeni
 kayıtta silinir (grafik için en fazla ~3 hafta geriye bakılır). today.xml kısa süre bellekte tutulur; bugünün bülteni
@@ -24,7 +31,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time as saat_bilgisi, timedelta
 from pathlib import Path
 
 import httpx
@@ -32,7 +39,12 @@ import httpx
 BUGUN_ADRESI = "https://www.tcmb.gov.tr/kurlar/today.xml"
 KIMLIK = {"User-Agent": "Lotus/1.0 (kisisel sesli asistan)"}
 SAKLAMA_GUNU = 30  # kur_arsivi'nde bundan eski günlerin dosyaları (tatil işaretleri dahil) silinir
-KISA_SURE = 30 * 60  # henüz bugünün bülteni yoksa today.xml'i bu kadar saniyede bir yeniden dene
+KISA_SURE = 30 * 60  # bugünün bülteni beklenip gelmediyse (tatil vb.) today.xml'i bu kadar saniyede bir yeniden dene
+KULLANICI_BEKLEME = 4.0  # kullanıcı sorduğunda önbellekte yoksa TCMB en fazla bu kadar beklenir (sn)
+BASARISIZ_BEKLEME = 30 * 60  # TCMB başarısız olunca bu kadar süre hiç denenmez
+ESKI_KUR_SINIRI = 4  # TCMB'ye ulaşılamazken önbellekteki kur, beklenenden en fazla bu kadar gün eskiyse kullanılır
+YAYIM_SAATI = saat_bilgisi(15, 45)  # TCMB kurları iş günlerinde ~15:30'da yayımlar (pay bırakıldı)
+ZAMAN_ASIMI = httpx.Timeout(20.0, connect=10.0)  # arka planda; TLS el sıkışması tek başına ~3 sn sürebiliyor
 
 # kur türü -> (XML alanı, sesli ad)
 TURLER = {
@@ -125,24 +137,77 @@ def tarih_ifadesi(bulten_tarihi: date, bugun: date) -> str:
     return f"{bulten_tarihi:%d.%m.%Y} tarihli"
 
 
+def beklenen_bulten_tarihi(simdi: datetime) -> date:
+    """Şu an yayımlanmış olması beklenen en yeni bültenin tarihi (tatiller bilinmez, hafta sonu bilinir)."""
+    g = simdi.date()
+    if g.weekday() < 5 and simdi.time() >= YAYIM_SAATI:
+        return g
+    g -= timedelta(days=1)
+    while g.weekday() >= 5:
+        g -= timedelta(days=1)
+    return g
+
+
+def sonraki_yayim(simdi: datetime) -> datetime:
+    """Bir sonraki yayım anı (iş günü, YAYIM_SAATI)."""
+    g = simdi.date()
+    if g.weekday() >= 5 or simdi.time() >= YAYIM_SAATI:
+        g += timedelta(days=1)
+    while g.weekday() >= 5:
+        g += timedelta(days=1)
+    return datetime.combine(g, YAYIM_SAATI)
+
+
 class Tcmb:
-    def __init__(self, klasor: Path | None = None, get=None, bugun=None, saat=None):
-        """klasor: kalıcı arşiv önbelleği (varsayılan veri/kur_arsivi). get: httpx.get yerine (testler).
-        bugun: date.today yerine; saat: time.monotonic yerine (testlerde sahte)."""
+    def __init__(self, klasor: Path | None = None, get=None, bugun=None, saat=None, simdi=None):
+        """klasor: kalıcı arşiv önbelleği (varsayılan veri/kur_arsivi). get: istemci.get yerine (testler).
+        simdi: datetime.now yerine; bugun: date.today yerine (verilmezse simdi'den; sadece bugun verilirse
+        saat 12:00 sayılır); saat: time.monotonic yerine (testlerde sahte)."""
         if klasor is None:
             from .. import config
             klasor = config.VERI / "kur_arsivi"
         self.klasor = Path(klasor)
-        self._get = get or httpx.get
-        self._bugun = bugun or date.today
+        self._get_ozel = get
+        self._istemci = None  # tek httpx.Client: bağlantı (TLS) yeniden kullanılır
+        if simdi is None:
+            simdi = (lambda: datetime.combine(bugun(), saat_bilgisi(12, 0))) if bugun else datetime.now
+        self._simdi = simdi
+        self._bugun = bugun or (lambda: self._simdi().date())
         self._saat = saat or time.monotonic
-        self._son = None  # (zaman, Bulten): today.xml'in son cevabı
+        self._son = None      # (zaman, Bulten): today.xml'in son başarılı cevabı
+        self._hata = None     # son TCMB hatasının zamanı (BASARISIZ_BEKLEME için)
+        self._suren = None    # (Event, kutu): süren today.xml indirmesi (aynı anda ikinci istek atılmaz)
         self._kilit = threading.Lock()
-        self.indirmeler = 0  # testler ve log için
+        self._dur = None      # arka plan iş parçacığını durdurma olayı
+        self.indirmeler = 0   # testler ve log için
         self.temizle()  # açılışta eski günleri sil
 
     def bugun(self) -> date:
         return self._bugun()
+
+    # ---- ağ
+    def _get(self, adres, **k):
+        if self._get_ozel is not None:
+            return self._get_ozel(adres, **k)
+        with self._kilit:
+            if self._istemci is None:
+                self._istemci = httpx.Client(headers=KIMLIK, timeout=ZAMAN_ASIMI, follow_redirects=True)
+            istemci = self._istemci
+        return istemci.get(adres, **k)
+
+    def kapat(self) -> None:
+        if self._dur is not None:
+            self._dur.set()
+        if self._istemci is not None:
+            self._istemci.close()
+
+    def beklemede(self) -> bool:
+        """TCMB yakın zamanda başarısız oldu, şimdilik denenmiyor mu?"""
+        return self._hata is not None and self._saat() - self._hata < BASARISIZ_BEKLEME
+
+    def _basarisiz(self) -> None:
+        with self._kilit:
+            self._hata = self._saat()
 
     # ---- önbellek
     def _dosya(self, g: date) -> Path:
@@ -195,10 +260,20 @@ class Tcmb:
             logging.warning("Kur önbelleğine yazılamadı: %s", type(e).__name__)
         self.temizle()  # yeni kayıtta eski günleri sil
 
+    def en_yeni(self, gun_sayisi: int = 10) -> Bulten | None:
+        """Önbellekteki en yeni bülten (bellek ya da disk)."""
+        bugun = self._bugun()
+        aday = self._son[1] if self._son else None
+        for i in range(gun_sayisi):
+            b = self._onbellekten(bugun - timedelta(days=i))
+            if isinstance(b, Bulten):
+                return b if aday is None or b.tarih >= aday.tarih else aday
+        return aday
+
     def _indir(self, adres: str):
         self.indirmeler += 1
         try:
-            r = self._get(adres, headers=KIMLIK, timeout=8, follow_redirects=True)
+            r = self._get(adres, headers=KIMLIK, timeout=ZAMAN_ASIMI, follow_redirects=True)
         except httpx.HTTPError as e:
             raise TcmbHatasi(f"TCMB'ye ulaşılamadı ({type(e).__name__})") from None
         if r.status_code == 404:
@@ -207,23 +282,84 @@ class Tcmb:
             raise TcmbHatasi(f"TCMB {r.status_code} döndürdü")
         return ayristir(r.content)
 
-    # ---- veriler
-    def son_bulten(self) -> Bulten:
-        """Son yayımlanan bülten (today.xml). Olmazsa TcmbHatasi."""
-        bugun = self._bugun()
-        with self._kilit:
-            disk = self._onbellekten(bugun)
-            if isinstance(disk, Bulten):
-                return disk  # bugünün bülteni zaten alınmış: gün boyunca değişmez
-            if self._son and self._saat() - self._son[0] < KISA_SURE:
-                return self._son[1]
+    def _bugunu_indir(self) -> Bulten:
+        """today.xml'i indirir, önbelleğe yazar. Hata: TcmbHatasi (ve BASARISIZ_BEKLEME başlar)."""
+        try:
             bulten = self._indir(BUGUN_ADRESI)
             if bulten is None:
                 raise TcmbHatasi("TCMB bugünün kurlarını vermedi (404)")
+        except TcmbHatasi:
+            self._basarisiz()
+            raise
+        except Exception as e:  # noqa: BLE001  beklenmeyen her şey de "ulaşılamadı" sayılır
+            self._basarisiz()
+            raise TcmbHatasi(f"TCMB'den kur alınamadı ({type(e).__name__})") from None
+        with self._kilit:
+            self._hata = None
             self._son = (self._saat(), bulten)
-            if bulten.tarih <= bugun:
+            if bulten.tarih <= self._bugun():
                 self._onbellege(bulten.tarih, bulten)  # yayımlanmış gün: arşive de koy
-            return bulten
+        return bulten
+
+    def _bugunu_getir(self, bekle: float | None) -> Bulten:
+        """Süren bir indirme varsa ona katılır, yoksa başlatır; en fazla `bekle` sn bekler (None: sonuna kadar).
+        Süre dolarsa indirme arkada sürer ve bitince önbelleğe yazar."""
+        with self._kilit:
+            if self._suren is None:
+                olay, kutu = threading.Event(), {}
+                self._suren = (olay, kutu)
+                threading.Thread(target=self._indirme_isi, args=(olay, kutu), daemon=True,
+                                 name="tcmb-indir").start()
+            olay, kutu = self._suren
+        if not olay.wait(bekle):
+            self._basarisiz()  # yavaş: 30 dk TCMB'yi bekletme (indirme yine de biterse kendiliğinden düzelir)
+            raise TcmbHatasi(f"TCMB {bekle:g} sn içinde cevap vermedi")
+        if "hata" in kutu:
+            raise kutu["hata"]
+        return kutu["bulten"]
+
+    def _indirme_isi(self, olay, kutu) -> None:
+        try:
+            kutu["bulten"] = self._bugunu_indir()
+        except TcmbHatasi as e:
+            kutu["hata"] = e
+        finally:
+            with self._kilit:
+                self._suren = None
+            olay.set()
+
+    # ---- veriler
+    def guncel_mi(self, bulten: Bulten | None) -> bool:
+        return bulten is not None and bulten.tarih >= beklenen_bulten_tarihi(self._simdi())
+
+    def sor(self, bekle="kullanici") -> tuple:
+        """(Bulten, not). bekle: "kullanici" (KULLANICI_BEKLEME sn), saniye ya da None (sonuna kadar). Önce önbellek; güncel değilse TCMB (en fazla `bekle` sn). TCMB olmazsa ya da
+        beklemedeyse önbellekteki yakın tarihli kur (not: ulaşılamadı açıklaması); o da yoksa TcmbHatasi."""
+        if bekle == "kullanici":
+            bekle = KULLANICI_BEKLEME
+        eldeki = self.en_yeni()
+        if self.guncel_mi(eldeki):
+            return eldeki, ""
+        with self._kilit:
+            son = self._son
+        if son and self._saat() - son[0] < KISA_SURE:
+            return son[1], ""  # TCMB yakın zamanda sorulup en yenisinin bu olduğunu söyledi (tatil vb.)
+        if not self.beklemede():
+            try:
+                return self._bugunu_getir(bekle), ""
+            except TcmbHatasi as e:
+                hata = e
+        else:
+            hata = TcmbHatasi("TCMB yakın zamanda cevap vermedi, şimdilik denenmiyor")
+        beklenen = beklenen_bulten_tarihi(self._simdi())
+        if eldeki is not None and (beklenen - eldeki.tarih).days <= ESKI_KUR_SINIRI:
+            return eldeki, ("Merkez Bankası'na (TCMB) şu an ulaşılamadı; önbellekteki son TCMB kuru verildi, "
+                            "tarihini söyle.")
+        raise hata
+
+    def son_bulten(self, bekle="kullanici") -> Bulten:
+        """Son yayımlanan bülten. Olmazsa TcmbHatasi."""
+        return self.sor(bekle)[0]
 
     def gun(self, g: date) -> Bulten | None:
         """O günün bülteni; yayım yoksa None. Geçmiş günler kalıcı önbellekten."""
@@ -236,7 +372,13 @@ class Tcmb:
             return None
         if isinstance(disk, Bulten):
             return disk
-        bulten = self._indir(arsiv_adresi(g))
+        if self.beklemede():
+            return None  # TCMB yavaş/ulaşılamıyor: grafik için de bekletme ("yok" da yazma)
+        try:
+            bulten = self._indir(arsiv_adresi(g))
+        except TcmbHatasi:
+            self._basarisiz()
+            raise
         with self._kilit:
             if bulten is not None and bulten.tarih == g:
                 self._onbellege(g, bulten)
@@ -260,3 +402,36 @@ class Tcmb:
             if b is not None:
                 bultenler.append(b)
         return list(reversed(bultenler))
+
+    # ---- arka planda güncelleme
+    def arka_plan_adimi(self) -> float:
+        """Bir güncelleme adımı: gerekiyorsa bugünün kurunu ve grafik arşivini indirir. Sonraki adıma kadar
+        beklenecek saniyeyi döndürür."""
+        try:
+            if not self.guncel_mi(self.en_yeni()) and not self.beklemede():
+                self._bugunu_getir(None)
+            if self.en_yeni() is not None:
+                self.son_gunler(7)  # grafik için arşiv günleri de hazır olsun
+        except TcmbHatasi as e:
+            logging.warning("TCMB arka plan güncellemesi: %s", e)
+        except Exception:  # noqa: BLE001  arka plan iş parçacığı hiçbir koşulda ölmesin
+            logging.exception("TCMB arka plan güncellemesi")
+        simdi = self._simdi()
+        if self.guncel_mi(self.en_yeni()):
+            sure = (sonraki_yayim(simdi) - simdi).total_seconds()
+        elif self.beklemede():
+            sure = BASARISIZ_BEKLEME - (self._saat() - self._hata)
+        else:
+            sure = KISA_SURE  # beklenen bülten henüz yok (tatil ya da gecikme)
+        return min(max(sure, 60.0), 3600.0)  # uyku/hazırda bekletme sonrası saat kaymasın diye en fazla 1 saat
+
+    def arka_planda_baslat(self) -> None:
+        """Lotus açılınca: bugünün kurunu ve sonraki yayımları arka planda indir (kullanıcı TCMB'yi beklemesin)."""
+        if self._dur is not None:
+            return
+        self._dur = threading.Event()
+
+        def dongu():
+            while not self._dur.is_set():
+                self._dur.wait(self.arka_plan_adimi())
+        threading.Thread(target=dongu, daemon=True, name="tcmb-arka-plan").start()

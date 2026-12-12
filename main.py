@@ -16,7 +16,7 @@ import sys
 import time
 from types import SimpleNamespace
 
-from lotus import anahtarlar, config, durum
+from lotus import anahtarlar, config, durum, zaman
 
 LOG = config.VERI / "lotus.log"
 
@@ -30,6 +30,7 @@ _isleyici = logging.StreamHandler(sys.stdout)
 _isleyici.setFormatter(anahtarlar.MaskeliBicim("%(asctime)s %(levelname)s %(message)s"))
 logging.basicConfig(level=logging.WARNING, handlers=[_isleyici])
 anahtarlar.bekleyenleri_yaz()  # config içe aktarılırken (taşıma) oluşan uyarılar
+zaman.dosyaya_bagla(LOG)  # konuşma turu zaman çizelgesi: sadece lotus.log'a (konsolda/HUD'da görünmez)
 
 from lotus.agiz import Agiz  # noqa: E402
 from lotus.araclar import araclari_olustur  # noqa: E402
@@ -92,7 +93,7 @@ def yonlendirici_kur(araclar, hafiza, gecmis, beyin, live=None, arayuz=None, kom
 def korumali_araclar(araclar):
     """İki kez çalışma koruması: bütün beyinler (Live, klasik, Groq) aynı sarılmış araçları kullanır."""
     kayit = KomutKaydi()
-    return [kayit.sar(f) for f in araclar], kayit
+    return [kayit.sar(zaman.sureli(f)) for f in araclar], kayit
 
 
 def yazi_modu(sessiz: bool) -> None:
@@ -102,6 +103,8 @@ def yazi_modu(sessiz: bool) -> None:
     araclar, servis = tum_araclar(arayuz, hafiza, KonsolOnay(),
                                   lambda m: agiz.soyle(f"Hatırlatma: {m}"), Sistem(arayuz))
     servis.zamanlayici.basla()
+    if internet.TCMB is not None:
+        internet.TCMB.arka_planda_baslat()  # bugünün kurunu önceden indir: kur sorusu TCMB'yi beklemesin
     araclar, komut_kaydi = korumali_araclar(araclar)
     beyin = Beyin(araclar, hafiza)
     gecmis = []
@@ -173,6 +176,8 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         kulak.basla()
         sistem.basla()
         servis.zamanlayici.basla()
+        if internet.TCMB is not None:
+            internet.TCMB.arka_planda_baslat()  # bugünün kurunu önceden indir: kur sorusu TCMB'yi beklemesin
         servis.takilma.basla()
         servis.uzun.basla()
         servis.deprem.basla()
@@ -280,23 +285,34 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                     arayuz.durum("dinliyor")
                     agiz.bip()
                     continue
+                zaman.basla(kaynak="yazi" if isinstance(veri, str) else str(veri[0]))
                 komut = veri
                 if isinstance(veri, str):
                     arayuz.mesaj("Sen", veri)
             else:
+                bitis = getattr(kulak, "konusma_bitisi", None)
+                zaman.basla(bitis, kaynak="ses", ses_ms=round(len(veri) / 16))
+                zaman.isaret("konusma_bitti", bitis)
+                zaman.isaret("sessizlik", getattr(kulak, "sessizlik_zamani", None))
                 serbest = time.time() < takip_bitis
                 if not serbest and not kulak.uyandirma_var_mi(veri):  # hızlı ön kontrol (küçük model)
+                    zaman.iptal()  # uyandırma yok: tur sayılmaz
                     arayuz.altyazi("", "")
                     continue
+                if not serbest:
+                    zaman.isaret("on_kontrol")
                 arayuz.durum("anliyor")
                 metin = kulak.yaziya_dok(veri)
+                zaman.isaret("yazi")
                 if not metin:
+                    zaman.iptal()
                     arayuz.altyazi("", "")
                     continue
                 komut = uyandirma_ayikla(metin)
                 arayuz.altyazi("sen", metin) if komut is not None or serbest else arayuz.altyazi("", "")
                 if komut is None:
                     if not serbest:
+                        zaman.iptal()
                         print(f"  (duyuldu, uyandırma yok: {metin})")
                         continue
                     komut = metin
@@ -311,6 +327,7 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                 return
 
             if komut == "":
+                zaman.iptal()
                 # Sadece "Lotus" dendi (ya da "Lotus" ile komut arasında duraksandı). "Efendim?" demek
                 # kullanıcının devam eden cümlesinin üstüne biner ve o cümle kaybolur; bip çalıp dinle.
                 takip_bitis = time.time() + config.ISTISNA_SURESI
@@ -319,6 +336,7 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                 continue
 
             yol = isle(komut)
+            zaman.bitir(yol=yol)  # Live turunu canli.py zaten bitirdi; diğerlerinde cevap burada bitti
             if yol == "yok":
                 continue
             if yol == "live":

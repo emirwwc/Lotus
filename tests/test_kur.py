@@ -1,6 +1,6 @@
 """Döviz kurları: TCMB ana kaynak, Avrupa Merkez Bankası (frankfurter) yedek. İnternetsiz, sahte cevaplarla."""
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -299,11 +299,22 @@ def test_ayni_gun_ikinci_istekte_indirme_yok(tmp_path):
     assert t2.son_bulten().tarih == CUMA and t2.indirmeler == 0
 
 
-def test_bugunun_kuru_yoksa_kisa_sure_sonra_yeniden_denenir(tmp_path):
+def test_hafta_sonu_cuma_kuru_guncel_sayilir_tekrar_indirilmez(tmp_path):
     sahte = SahteTcmb(CUMA)
     saat = Saat()
     t = yap_tcmb(tmp_path, sahte, CUMARTESI, saat)
     t.son_bulten()
+    saat.t += tm.KISA_SURE * 10
+    t.son_bulten()
+    assert t.indirmeler == 1
+
+
+def test_beklenen_kur_gelmediyse_tatil_kisa_sure_sonra_yeniden_denenir(tmp_path):
+    """Salı 16:00, ama TCMB hâlâ cumanın bültenini veriyor (pazartesi-salı tatil)."""
+    sahte = SahteTcmb(date(2026, 12, 4))
+    saat = Saat()
+    t = tm.Tcmb(klasor=tmp_path / "k", get=sahte, saat=saat, simdi=lambda: datetime(2026, 12, 8, 16, 0))
+    assert t.son_bulten().tarih == date(2026, 12, 4)
     saat.t += 60
     t.son_bulten()
     assert t.indirmeler == 1

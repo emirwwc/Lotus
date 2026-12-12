@@ -16,7 +16,7 @@ import sounddevice as sd
 from google import genai
 from google.genai import types
 
-from . import config
+from . import config, zaman
 from .beyin import sistem_metni
 from .yardimci import kapanis_mi, sistem_mesaji
 
@@ -134,8 +134,11 @@ class Canli:
         self.baslangic = time.time()
         self.son_etkinlik = time.time()
         self.kulak._bosalt()
+        zaman.isaret("baglaniyor")
         async with self.client.aio.live.connect(model=config.LIVE_MODEL, config=self._ayar()) as s:
+            zaman.isaret("baglandi")
             await self._metin_gonder(s, ilk)
+            zaman.isaret("gonderildi")
             al = asyncio.create_task(self._al(s))
             digerleri = [asyncio.create_task(self._mikrofon(s)), asyncio.create_task(self._yazili(s, yazili_al)),
                          asyncio.create_task(self._onay_bekcisi())]
@@ -151,6 +154,9 @@ class Canli:
                 sonuclar = await asyncio.gather(*hepsi, return_exceptions=True)
         while self.hoparlor.caliyor:
             await asyncio.sleep(0.05)
+        if zaman.aktif() is not None:
+            zaman.isaret("cevap_bitti")
+            zaman.bitir(yol="live")
         self._tur_bitti()
         hata = next((x for x in sonuclar if isinstance(x, Exception) and not isinstance(x, asyncio.CancelledError)), None)
         if hata:
@@ -168,6 +174,7 @@ class Canli:
         while True:
             async for m in s.receive():
                 if m.data:
+                    zaman.isaret("ilk_ses")
                     self.cevap_alindi = True
                     self._arac_sonrasi = 0.0
                     self._sen_yaz()  # kullanıcının sözü cevap başlarken HUD'a düşsün
@@ -177,6 +184,9 @@ class Canli:
                     if sc.interrupted:
                         self.hoparlor.temizle()
                     if sc.input_transcription and sc.input_transcription.text:
+                        if zaman.aktif() is None:  # oturum içinde mikrofonla gelen yeni tur
+                            zaman.basla(kaynak="live-devam")
+                            zaman.isaret("soz_geldi")
                         self._sen.append(sc.input_transcription.text)
                         self.son_etkinlik = time.time()
                         self.arayuz.altyazi("sen", "".join(self._sen).strip())
@@ -329,6 +339,11 @@ class Canli:
         while True:
             await asyncio.sleep(0.1)
             caliyor = self.hoparlor.caliyor
+            c = zaman.aktif()
+            if (c is not None and self.tur_tamam and not caliyor and not self.arac_calisiyor
+                    and any(a == "ilk_ses" for a, _ in c.olaylar)):
+                zaman.isaret("cevap_bitti")  # turun cevabı çalındı
+                zaman.bitir(yol="live")
             if caliyor:
                 d = "konusuyor"
                 self.son_etkinlik = time.time()

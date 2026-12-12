@@ -8,7 +8,7 @@ import miniaudio
 import numpy as np
 import sounddevice as sd
 
-from . import config
+from . import config, zaman
 
 
 class Agiz:
@@ -60,6 +60,7 @@ class Agiz:
         with self._kilit:
             try:
                 ornekler, hiz = self.sentezle(metin)
+                zaman.isaret("tts_hazir")
             except Exception as e:  # internet yoksa vs.
                 self.arayuz.bilgi(f"Ses üretilemedi: {e}")
                 return
@@ -70,6 +71,7 @@ class Agiz:
             self.arayuz.altyazi("lotus", metin)
             try:
                 sd.play(ornekler, hiz)
+                zaman.isaret("ilk_ses")
                 # HUD animasyonu için çalan sesin şiddetini gönder
                 f = ornekler.astype(np.float32) / 32768
                 sure, pencere, bas = len(f) / hiz, int(hiz * 0.05), time.time()
@@ -85,5 +87,6 @@ class Agiz:
             finally:
                 self.arayuz.seviye(0.0)
                 self.son_bitis = time.time()
+                zaman.isaret("cevap_bitti", ilk=False)
                 self.konusuyor.clear()
                 self.arayuz.durum(onceki)

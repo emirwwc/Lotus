@@ -32,7 +32,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from . import config, durum
+from . import config, durum, zaman
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 AZAMI_ARAC_TURU = 5  # Gemini'deki maximum_remote_calls ile aynı
@@ -354,6 +354,7 @@ class GroqBeyin:
             govde.update(tools=semalar, tool_choice="auto")
         tahmin = tahmini_jeton(govde)
         self.son_tahminler.append(tahmin)
+        zaman.isaret("gonderildi")
         r = self._gonder(govde)
         kod = r.status_code
         if kod == 429:
@@ -370,6 +371,7 @@ class GroqBeyin:
                 mesaj = veri["choices"][0]["message"]
             except (ValueError, KeyError, IndexError, TypeError) as e:
                 raise YedekHatasi("diger", "beklenmeyen cevap biçimi") from e
+            zaman.isaret("cevap_geldi", ilk=False)
             gercek = (veri.get("usage") or {}).get("prompt_tokens")
             groq_log.info("Groq isteği: tahmini %d jeton (araç: %d, çıktı sınırı: %d), gerçek girdi: %s",
                           tahmin, len(semalar), CIKTI_SINIRI, gercek if gercek is not None else "?")
