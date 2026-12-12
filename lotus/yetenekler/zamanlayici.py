@@ -5,7 +5,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 
-from .. import config
+from .. import config, kartlar
 from ..onay import Hata
 
 DOSYA = config.VERI / "hatirlaticilar.json"
@@ -95,8 +95,11 @@ class Zamanlayici:
             Lotus kapanıp açılsa da kaybolmaz."""
             if dakika <= 0:
                 return Hata("Süre sıfırdan büyük olmalı.")
-            zaman = datetime.now() + timedelta(minutes=dakika)
+            simdi = datetime.now()
+            zaman = simdi + timedelta(minutes=dakika)
             self.ekle(zaman, mesaj, "yok")
+            kartlar.goster("sayac", mesaj=mesaj, tur="Hatırlatıcı", baslangic=simdi.timestamp() * 1000,
+                           bitis=zaman.timestamp() * 1000, saat=f"{zaman:%H:%M}")
             return f"Hatırlatıcı kuruldu: saat {zaman:%H:%M}, '{mesaj}'."
 
         def alarm_kur(saat: str, mesaj: str, tekrar: str, tarih: str) -> str:
@@ -114,6 +117,9 @@ class Zamanlayici:
                 zaman += timedelta(days=1)
             self.ekle(zaman, mesaj, tekrar)
             ne_zaman = f"{zaman:%d.%m} {GUNLER[zaman.weekday()]} {zaman:%H:%M}"
+            kartlar.goster("sayac", mesaj=mesaj, tur="Alarm", baslangic=datetime.now().timestamp() * 1000,
+                           bitis=zaman.timestamp() * 1000, saat=ne_zaman,
+                           tekrar="" if tekrar == "yok" else tekrar.replace("_", " "))
             return f"Alarm kuruldu: {ne_zaman}, '{mesaj}'" + ("" if tekrar == "yok" else f", tekrar: {tekrar}") + "."
 
         def hatirlaticilari_listele() -> str:

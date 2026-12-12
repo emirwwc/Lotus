@@ -175,8 +175,10 @@ class Canli:
                     if sc.input_transcription and sc.input_transcription.text:
                         self._sen.append(sc.input_transcription.text)
                         self.son_etkinlik = time.time()
+                        self.arayuz.altyazi("sen", "".join(self._sen).strip())
                     if sc.output_transcription and sc.output_transcription.text:
                         self._lotus.append(sc.output_transcription.text)
+                        self.arayuz.altyazi("lotus", re.sub(r"</?\w+>", "", "".join(self._lotus)).strip())
                     if sc.turn_complete:
                         self._tur_bitti()
                         # Hızlı biten araçta, araç çağrısı turunun "bitti" mesajı sonuç gönderildikten sonra

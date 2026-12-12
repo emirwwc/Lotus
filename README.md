@@ -52,11 +52,15 @@ Lotus, bilgisayarında arka planda bekleyen ve **"Lotus"** diye seslendiğinde u
 | 🖥️ **Ekran** | "Ekranda ne var?", "Bu hatayı açıkla" |
 | ⌨️ **Bilgisayar** | Uygulama ve klasör açma/kapatma, pencere yönetimi, pano, yazı yazma, tuşa basma |
 | 🎵 **Medya** | "Tarkan'dan Şımarık'ı aç", ses seviyesi, oynat/duraklat/sonraki, Spotify'da çalan şarkı |
+| 📺 **Video** | "Bana rastgele komik kedi videosu aç, tam ekran olsun", "Rastgele güzel bir video aç" (konuyu ilgi alanlarına göre Lotus seçer). Arama sayfası değil, videonun kendisi açılır. Yeni video açılırken önceki YouTube sekmeleri arka planda kapatılır (diğer sekmelere dokunulmaz); "videoyu durdur / kapat" |
+| 🗂️ **Sekmeler** | "Hangi sekmeler açık?", "Instagram sekmesini kapat", "Bütün sekmeleri kapat" (Chrome, Edge, Brave, Opera, Vivaldi; çok sekme kapatılacaksa önce onay ister) |
 | ⏰ **Zaman** | "10 dakika sonra hatırlat", "Hafta içi her sabah 07:30'a alarm kur" |
 | 📝 **Notlar** | Not alma, notları okuma, yapılacaklar listesi |
 | 🧮 **Hesap** | "2350'nin yüzde 18'i kaç?", "72 Fahrenheit kaç derece?", "Yılbaşına kaç gün var?" |
 | 🇬🇧 **İngilizce** | "İngilizce pratik yapalım, seviyem B1": hatalarını düzeltir, kelime öğretir, aralıklı tekrarla test eder |
 | 🧹 **Bakım** | "Bilgisayarıma bakım yap": disk, geçici dosyalar, geri dönüşüm kutusu, başlangıç programları, büyük dosyalar |
+| 🪷 **HUD** | Canlı altyazı (ne duyduğu ve ne söylediği), sen konuşurken mor, Lotus konuşurken turkuaz dalgalanan ses halkası, köşede yüzen kompakt mod |
+| 🃏 **Bilgi kartları** | Hava durumu, kur (7 günlük grafikle), internet araması (tıklanabilir kaynaklar), çalan şarkı (oynat/duraklat düğmeleri), geri sayan hatırlatıcı ve alarm |
 | 🎮 **Oyun modu** | Tam ekran bir oyun açılınca kendiliğinden devreye girer. Lotus küçülür ve tek cümleyle cevap verir |
 | 🎭 **Kişilik** | "Şaka yap", "Ciddi ol", "Dramatik ol", "Bana daha az takıl" |
 
@@ -64,7 +68,7 @@ Lotus, bilgisayarında arka planda bekleyen ve **"Lotus"** diye seslendiğinde u
 <summary><b>Ayrıntılar</b></summary>
 
 - **İnternet araması:** Haberler, Vikipedi ve (anahtarı girilmişse) Tavily kullanılır. Döviz kurları Avrupa Merkez Bankası'ndan, kripto fiyatları CoinGecko'dan gelir. Lotus güncel bilgiyi uydurmaz, bulamazsa söyler.
-- **Hafıza:** Konuşmalar gün gün kaydedilir. Sohbet durulunca günün özeti çıkarılır ve öğrendiği kalıcı bilgiler hafızaya eklenir. Şifre, kimlik numarası, adres ve sağlık gibi hassas bilgiler özete alınmaz.
+- **Hafıza:** Konuşmalar gün gün kaydedilir. Sohbet durulunca günün özeti çıkarılır ve öğrendiği kalıcı bilgiler hafızaya eklenir. Şifre/PIN, kimlik, kart ve IBAN numaraları kodla süzülür. Ayrıntılar için [Gizlilik ve güvenlik](#gizlilik-ve-güvenlik) bölümüne bak.
 - **Takılma:** Uzun oyunda su içmeni hatırlatır, gece geç saatte uykuya gönderir, saatlerce mola vermezsen mola önerir, sabah ilk geldiğinde günaydın der. Sen meşgulken ya da bilgisayar başında değilken konuşmaz. Sıklığı 0 ile 3 arasında ayarlanabilir.
 - **HUD ifadeleri:** Nilüfer, kişiliğe ve ruh haline göre renk ve hareket değiştirir: neşeli, alaycı, dramatik, uykulu, düşünceli, ciddi, sakin. Şaka yapınca pembeleşip hoplar.
 - **Hesaplar:** Tahminle değil, kodla yapılır.
@@ -110,6 +114,7 @@ Konsolda yazarak denemek için: `.venv\Scripts\python main.py --yazi` (sessiz: `
 | **Susturmak** | "Lotus, sus", HUD'daki **Sustur** düğmesi ya da kısayol. |
 | **Yazmak** | HUD'un altındaki kutu. |
 | **Ayarlar** | Başlıktaki ⚙ düğmesi: API anahtarı ve şehir. |
+| **Kompakt mod** | Başlıktaki küçük pencere düğmesi ya da "Lotus, köşeye geç". Lotus ekranın sağ alt köşesinde, her zaman üstte duran küçük bir pencereye dönüşür. Tam görünüme dönmek için nilüfere çift tıkla ya da "Lotus, büyü" de. Tercih hatırlanır; onay gerektiğinde pencere kendiliğinden büyür. |
 | **Otomatik başlatma** | "Lotus, Windows açılınca başla." |
 | **Kapatmak** | ✕ düğmesi ya da "Lotus, kendini kapat". |
 
@@ -128,15 +133,23 @@ flowchart LR
 - **Kulak:** [faster-whisper](https://github.com/SYSTRAN/faster-whisper) bilgisayarında çalışır. Önce küçük `tiny` modelle cümlede "Lotus" var mı diye bakılır (yanlış duyulmalara toleranslı). Varsa cümle daha isabetli `small` modelle yazıya dökülür.
 - **Beyin:** [Gemini Live](https://ai.google.dev/gemini-api/docs/live) (`gemini-3.8-live`, ses: Zephyr). Hangi aracın ne zaman kullanılacağına model karar verir.
 - **Yedek mod:** Live'a bağlanılamazsa klasik moda geçer: `gemini-3.5-flash-lite` + Microsoft Edge sesi (Emel).
-- **HUD:** [pywebview](https://pywebview.flowrl.com/) ile tek bir HTML sayfası (`ui/index.html`).
+- **HUD:** [pywebview](https://pywebview.flowrl.com/) ile tek bir HTML sayfası (`ui/index.html`). Araçlar `lotus/kartlar.py` üzerinden bilgi kartı gönderir; dış kaynaklı metinler kartlarda asla HTML olarak yorumlanmaz.
+- **Canlı altyazı:** Sen konuşurken küçük Whisper modeli yaklaşık her saniye ara metin çıkarır. Odadaki her konuşma ekrana düşmesin diye altyazı sadece "Lotus" duyulduğunda ya da Lotus seni dinlerken görünür.
 
 ## Gizlilik ve güvenlik
-- **Mikrofon:** Ses kaydı Google'a gönderilmez. Gemini'ye sadece "Lotus" ile başlayan cümlenin metni gider.
+- **Mikrofon (varsayılan, `SADECE_ISIMLE=1`):** Ses kaydı Google'a gönderilmez. Konuşma bilgisayarında yazıya dökülür ve Gemini'ye sadece şu metinler gider:
+  - Cümlede "Lotus" geçiyorsa ondan **sonraki** kısım (cümlenin ortasında da olsa). Öncesi gönderilmez.
+  - Sadece "Lotus" dediğinde, kısayol tuşuna bastığında ya da Lotus sana bir soru sorduğunda, söylediğin bir sonraki cümle ("Lotus" demeden).
+- **⚠️ `SADECE_ISIMLE=0` iken:** Canlı modda "Lotus"tan sonraki sohbet boyunca **mikrofon sesi doğrudan Gemini'ye gönderilir.** Sohbet `TAKIP_SURESI` kadar sessizlikle biter.
 - **Veriler yereldir:** Hafıza, konuşma geçmişi, notlar ve ayarlar sadece senin bilgisayarında tutulur. Hazır sürümde `%APPDATA%\Lotus`, kaynak koddan çalışırken proje içindeki `veri\` klasörü kullanılır.
-- **Onay kapısı:** Aşağıdaki işler kullanıcı izni olmadan yapılmaz. HUD'daki düğmelerle ya da sesle ("evet" / "hayır") onaylanır, 90 saniye içinde cevap gelmezse reddedilmiş sayılır.
+- **Hassas bilgiler:** Şifre/parola/PIN, TC kimlik numarası (11+ haneli sayılar), kart numarası ve IBAN kodla süzülür:
+  - Hafızaya ve günlük özetlere alınmaz.
+  - Konuşma kayıtlarında `[gizlendi]` olarak saklanır.
+  - Adres ve sağlık bilgileri ise sadece modele verilen talimatla korunur. Kod bunları ayırt edemez.
+- **Onay kapısı:** Aşağıdaki işler kullanıcı izni olmadan yapılmaz. HUD'daki düğmelerle ya da sesle onaylanır. Sesli cevapta "hayır", "dur" gibi bir ret kelimesi geçerse ya da cevap karışıksa ret sayılır. Soru gibi söylenen cevapla karar verilmez. 90 saniye içinde cevap gelmezse reddedilmiş sayılır.
   - **Sonucu Gemini'ye gitmeden önce:** `bilgisayari_tani`, `dosya_oku`, `pano_oku`. Gönderilecek içerik HUD'da aynen gösterilir.
-  - **Yapılmadan önce:** `ekrana_bak` (görüntü önizlemesiyle), `yazi_yaz`, `tus_bas`, `pencere_kapat`, `uygulama_kapat`, geçici dosya temizliği, geri dönüşüm kutusunu boşaltma, konuşma geçmişini silme.
-- **Hiç okunmayanlar:** Dosya araçları salt okunurdur. `.env`, şifre/anahtar/sertifika dosyaları, cüzdanlar ve AppData (tarayıcı verileri) hiçbir koşulda okunmaz.
+  - **Yapılmadan önce:** `ekrana_bak` (görüntü önizlemesiyle), `yazi_yaz`, `tus_bas`, `pencere_kapat`, `uygulama_kapat`, geçici dosya temizliği, geri dönüşüm kutusunu boşaltma, konuşma geçmişini silme, sekme kapatma (3'ten fazla sekme ya da hepsi kapatılacaksa).
+- **Hiç okunmayanlar:** Dosya araçları salt okunurdur. `.env`, şifre/anahtar/sertifika dosyaları ve cüzdanlar okunmaz. Bağlantı (junction/kısayol klasör) üzerinden gidilse de gerçek konuma bakılır. AppData'nın (tarayıcı verileri) içeriği de okunmaz. Tek istisna: `bilgisayari_tani` onayla, Windows'un "Son açılanlar" listesindeki kısayolların **sadece adlarını** okur.
 - **Gemini ücretsiz katmanı:** Google, ücretsiz kullanımda gönderilen metinleri modellerini geliştirmek için kullanabilir. Hassas bilgi paylaşma. Gemini API'yi kullanmak için 18 yaşından büyük olmak gerekir.
 
 ## Ayarlar
@@ -152,8 +165,9 @@ Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)
 | `VARSAYILAN_SEHIR` | `İstanbul` | Hava durumu |
 | `WHISPER_MODEL` / `UYANDIRMA_MODELI` | `small` / `tiny` | Ses tanıma modelleri |
 | `WHISPER_DEVICE` | `cpu` | NVIDIA ekran kartında `cuda` (CUDA kütüphaneleri gerekir) |
+| `WHISPER_CEKIRDEK` / `UYANDIRMA_CEKIRDEK` | `4` / `2` | Ses tanıma modellerinin kullanabileceği işlemci çekirdeği. Düşürmek oyunlara yer açar, tanımayı biraz yavaşlatır |
 | `KISAYOL` | `ctrl+alt+l` | Sustur / dinle kısayolu |
-| `SADECE_ISIMLE` | `1` | `0` yapılırsa "Lotus"tan sonra `TAKIP_SURESI` saniye boyunca isimsiz konuşulabilir |
+| `SADECE_ISIMLE` | `1` | `0` yapılırsa "Lotus"tan sonra `TAKIP_SURESI` saniye boyunca isimsiz konuşulabilir. ⚠️ Canlı modda bu sürede **mikrofon sesi Gemini'ye gider** |
 | `KULAKLIK` / `SOZ_KESME_ESIGI` | `0` / `0.12` | Sesle susturma hassasiyeti (eşik düştükçe daha kolay) |
 | `ONAY_GEREKEN` / `ONAY_ONCE` | yukarıdaki listeler | Onay isteyen araçlar (virgülle ayrılmış) |
 | `OTOMATIK_OYUN_MODU` | `1` | Tam ekran oyunda oyun modu |
@@ -179,7 +193,9 @@ Lotus/
 │   ├── surum.py            # ürün ve geliştirici bilgisi
 │   └── yetenekler/         # internet, hesap, kişilik, takılma, ingilizce, bakım, medya…
 ├── ui/index.html           # HUD
-├── paket/                  # .exe derleme (PyInstaller tarifi, sürüm bilgisi, derleme betiği)
+├── tests/                  # otomatik testler (pytest)
+├── scripts/                # tek seferlik bakım betikleri (eski kayıt temizliği)
+├── paket/                  # .exe derleme (PyInstaller tarifi, sürüm bilgisi, derleme ve gizlilik betikleri)
 └── docs/                   # README görselleri
 ```
 
@@ -199,6 +215,28 @@ def araclar() -> list:
 
 Sonra `main.py` içindeki `tum_araclar` fonksiyonuna `zar.araclar()` ekle. Araç riskli bir iş yapıyorsa adını `ONAY_ONCE` listesine yaz.
 
+### Testler
+```powershell
+.venv\Scripts\pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
+```
+Bütün takım 10 saniyenin altında biter. Mikrofon, internet, Gemini anahtarı ya da GPU gerekmez. Whisper modeli yüklenmez, ses çalınmaz, pencere açılmaz.
+
+- **Gerçek veriye dokunmaz:** `tests/conftest.py`, Lotus içe aktarılmadan önce kullanıcı klasörünü geçici bir klasöre yönlendirir. `veri\` ya da `%APPDATA%\Lotus` kullanılıyorsa testler hiç başlamaz. İnternete bağlanma girişimleri de engellenir.
+- **Kapsam:** "Lotus" algılama, hesap makinesi, hassas dosya koruması, onay kapısı, hatırlatıcılar, hafıza ve paket gizlilik kontrolü (`paket/gizlilik_kontrolu.ps1`).
+- **`xfail` testleri:** Bilinen ve henüz düzeltilmemiş hatalardır. Sebepleri test içinde yazılıdır. Hata düzeltilince test "XPASS" verip takımı kırar; o zaman `xfail` işaretini kaldır.
+
+### Eski kayıtlardaki hassas bilgileri temizleme
+Hassas bilgi süzgeci eklenmeden önce yazılmış kayıtlar (`hafiza.json`, `ozetler.json`, `konusmalar\*.jsonl`) için:
+```powershell
+.venv\Scripts\python scripts\eski_kayit_temizle.py            # sadece rapor: hiçbir şey değişmez
+.venv\Scripts\python scripts\eski_kayit_temizle.py --uygula   # önce .yedek kopyası alır, sonra temizler
+```
+- **Varsayılan:** `veri\` ve `%APPDATA%\Lotus\veri` taranır. Başka bir klasör için `--klasor <yol>` kullan.
+- **Gizli içerik görünmez:** Ekrana hassas içerik yazılmaz, sadece dosya ve kayıt/satır numarası gösterilir.
+- **Önce Lotus'u kapat.**
+- **Yedekler:** `.yedek` dosyaları temizlenmemiş veriyi içerir. Sonucu kontrol ettikten sonra sil.
+
 ### `.exe` derleme
 ```powershell
 .venv\Scripts\pip install pyinstaller
@@ -206,7 +244,7 @@ powershell -ExecutionPolicy Bypass -File paket\derle.ps1
 ```
 Çıktılar `dist\Lotus\Lotus.exe` ve dağıtıma hazır `dist\Lotus-<sürüm>.zip`.
 
-- **Gizlilik kontrolü:** Betik derlemeden sonra pakette `.env`, `veri\` ya da senin API anahtarın var mı diye tarar, bulursa zip'i oluşturmadan durur.
+- **Gizlilik kontrolü:** Betik derlemeden sonra (`paket/gizlilik_kontrolu.ps1` ile) pakette `.env`, `veri\` ya da senin API anahtarın var mı diye tarar, bulursa zip'i oluşturmadan durur.
 - **Kullanıcı verisi:** Paketlenmiş uygulamada her kullanıcının verisi kendi `%APPDATA%\Lotus` klasöründe tutulur. Herkes boş hafızayla ve kendi anahtarıyla başlar.
 - **Sürüm:** Yeni sürümde numarayı `lotus/surum.py` ve `paket/surum_bilgisi.txt` içinde birlikte artır.
 - **Yayınlama:** Zip dosyasını depoya ekleme. GitHub, 100 MB'tan büyük dosyaları kabul etmez. Zip'i GitHub **Releases** sayfasına yükle.

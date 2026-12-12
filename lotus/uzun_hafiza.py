@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 
 from . import config, durum
 from .onay import RED_MESAJI, Hata
+from .yardimci import hassas_bilgi_mi, hassas_cumleleri_cikar, hassas_maskele, tr_sade
 
 KLASOR = config.VERI / "konusmalar"
 OZETLER = config.VERI / "ozetler.json"
@@ -39,10 +40,7 @@ def _satirlar(gun: date) -> list:
 
 
 def _normalize(metin: str) -> str:
-    metin = metin.lower()
-    for a, b in zip("çğıöşüâî", "cgiosuai"):
-        metin = metin.replace(a, b)
-    return metin
+    return tr_sade(metin)
 
 
 def _tarih_coz(metin: str) -> date:
@@ -73,7 +71,8 @@ class KayitliGecmis(list):
     def append(self, oge) -> None:
         super().append(oge)
         kim, metin = oge
-        kayit = {"saat": datetime.now().strftime("%H:%M"), "kim": kim, "metin": metin}
+        # Diske şifre/kimlik/kart/IBAN yazılmasın: hassas parçalar maskelenir (bellekteki sohbet bağlamı aynen kalır)
+        kayit = {"saat": datetime.now().strftime("%H:%M"), "kim": kim, "metin": hassas_maskele(metin)}
         try:
             with _kilit, open(_gun_dosyasi(date.today()), "a", encoding="utf-8") as f:
                 f.write(json.dumps(kayit, ensure_ascii=False) + "\n")
@@ -160,15 +159,22 @@ class UzunHafiza:
                     "yeni_bilgiler": {"type": "array", "items": {"type": "string"}}},
                     "required": ["ozet", "yeni_bilgiler"]}))
         veri = json.loads(yanit.text)
-        self.ozetler[gun.isoformat()] = {"ozet": veri["ozet"].strip(), "satir": len(satirlar)}
+        # Talimata rağmen model hassas bilgi döndürebilir: kod düzeyinde süzülür (özette de, hafızada da)
+        ozet = hassas_cumleleri_cikar(veri["ozet"]) or "(Özet gizlilik nedeniyle kaydedilmedi.)"
+        self.ozetler[gun.isoformat()] = {"ozet": ozet, "satir": len(satirlar)}
         self._yaz()
         bilinen = {_normalize(k["bilgi"]) for k in self.hafiza.kayitlar}
         for bilgi in veri.get("yeni_bilgiler", [])[:5]:
             if len(self.hafiza.kayitlar) >= AZAMI_HAFIZA:
                 break
-            if bilgi.strip() and _normalize(bilgi.strip()) not in bilinen:
-                self.hafiza.ekle(bilgi.strip())
-                print(f"  [hafızaya eklendi] {bilgi.strip()}")
+            bilgi = bilgi.strip()
+            if not bilgi or _normalize(bilgi) in bilinen:
+                continue
+            if hassas_bilgi_mi(bilgi):
+                print("  [hafızaya alınmadı: hassas bilgi]")
+                continue
+            if self.hafiza.ekle(bilgi):
+                print(f"  [hafızaya eklendi] {bilgi}")
 
     # ---- araçlar
     def araclar(self, onay=None) -> list:

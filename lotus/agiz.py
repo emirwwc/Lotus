@@ -67,6 +67,7 @@ class Agiz:
             self._sus = False
             self.konusuyor.set()
             self.arayuz.durum("konusuyor")
+            self.arayuz.altyazi("lotus", metin)
             try:
                 sd.play(ornekler, hiz)
                 # HUD animasyonu için çalan sesin şiddetini gönder

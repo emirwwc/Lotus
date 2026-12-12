@@ -1,6 +1,9 @@
 # Gizli / kişisel: ASLA depoya girmemeli
 .env
 veri/
+# scripts/eski_kayit_temizle.py yedekleri: temizlenmemiş hassas veri içerir
+*.yedek
+*.yedek-*
 
 # Ortam ve derleme çıktıları
 .venv/
@@ -8,6 +11,8 @@ __pycache__/
 *.pyc
 build/
 dist/
+.pytest_tmp/
+.pytest_cache/
 
 # Yerel deneme dosyaları
 modeller/

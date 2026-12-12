@@ -57,8 +57,14 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
     notlar = Notlar()
     takilma = Takilma(takil or (lambda d: None), musait or (lambda: True))
     uzun = UzunHafiza(hafiza)
-    ek = (ekran.araclar(onay) + kontrol.araclar() + sistem.araclar() + zamanlayici.araclar()
-          + notlar.araclar() + spotify.araclar() + Kisilik(arayuz).araclar() + Ingilizce().araclar()
+    def hud_gorunumu(kompakt: bool) -> str:
+        """Lotus penceresini (HUD) küçük/kompakt görünüme ya da tam görünüme alır. Kompakt görünümde pencere
+        ekranın sağ alt köşesinde, her zaman üstte duran küçük bir nilüfer olur.
+        'küçül', 'kompakt moda geç', 'köşeye geç' → kompakt=True; 'büyü', 'normal/tam görünüm' → kompakt=False."""
+        return arayuz.kompakt_yap(bool(kompakt))
+
+    ek = ([hud_gorunumu] + ekran.araclar(onay) + kontrol.araclar() + sistem.araclar() + zamanlayici.araclar()
+          + notlar.araclar() + spotify.araclar(onay) + Kisilik(arayuz).araclar() + Ingilizce().araclar()
           + bakim.araclar(onay) + hesap.araclar() + takilma.araclar() + internet.araclar()
           + uzun.araclar(onay))
     araclar = araclari_olustur(hafiza, onay, ek)
@@ -102,8 +108,11 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         api._kurulum_bitti.wait()
         time.sleep(1.2)  # "Lotus başlatılıyor…" mesajı okunsun
         arayuz._js("lotus.kurulumKapat()")
-    from lotus import surum
+    from lotus import kartlar, surum
     arayuz._js(f"lotus.hakkinda({json.dumps(f'{surum.AD} {surum.SURUM} · Geliştirici: {surum.GELISTIRICI}')})")
+    kartlar.bagla(arayuz.kart)
+    if arayuz.kayitli_kompakt():
+        arayuz.kompakt_yap(True)
     gecmis = KayitliGecmis()  # her satır veri/konusmalar altına da yazılır
     hatirlat = lambda mesaj: api._kuyruk.put(("hatirlatma", mesaj))
     canli = None
@@ -122,6 +131,11 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         beyin = Beyin(araclar, hafiza, gecmis)
         kulak = Kulak(agiz, arayuz)
         api._kulak = kulak
+        # Canlı altyazı: odadaki her konuşma değil, sadece "Lotus" geçen ya da Lotus'un dinlediği konuşma
+        kulak.ara_metin = lambda m: (arayuz.altyazi("sen", m)
+                                     if time.time() < takip_bitis or uyandirma_ayikla(m, tolerans=2) is not None
+                                     else None)
+        kulak.altyazi_genis = lambda: time.time() < takip_bitis  # Lotus dinliyorken altyazı tam pencereyle
         if config.MOD == "live":
             from lotus.canli import Canli
             canli = Canli(arayuz, kulak, araclar, hafiza, gecmis, onay=onay)
@@ -228,12 +242,15 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
             else:
                 serbest = time.time() < takip_bitis
                 if not serbest and not kulak.uyandirma_var_mi(veri):  # hızlı ön kontrol (küçük model)
+                    arayuz.altyazi("", "")
                     continue
                 arayuz.durum("anliyor")
                 metin = kulak.yaziya_dok(veri)
                 if not metin:
+                    arayuz.altyazi("", "")
                     continue
                 komut = uyandirma_ayikla(metin)
+                arayuz.altyazi("sen", metin) if komut is not None or serbest else arayuz.altyazi("", "")
                 if komut is None:
                     if not serbest:
                         print(f"  (duyuldu, uyandırma yok: {metin})")
@@ -296,11 +313,14 @@ def hud_modu(arka_plan: bool) -> None:
     if arka_plan and not anahtar_var_mi():
         arka_plan = False  # kurulum ekranı görünsün
 
+    import lotus.arayuz as arayuz_modulu
+    arayuz_modulu.HUD_AYAR = config.VERI / "hud.json"
     arayuz = HudArayuz()
     api = Api()
+    api._arayuz = arayuz
     pencere = webview.create_window(
         "Lotus", url=str(config.KAYNAK / "ui" / "index.html"), js_api=api,
-        width=440, height=700, min_size=(360, 560), frameless=True, easy_drag=False,
+        width=440, height=700, min_size=(240, 290), frameless=True, easy_drag=False,  # küçük: kompakt mod
         background_color="#04070b", minimized=arka_plan,
     )
     arayuz.pencere = pencere

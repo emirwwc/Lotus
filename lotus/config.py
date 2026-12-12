@@ -48,6 +48,17 @@ ARAMA_MODEL = os.getenv("ARAMA_MODEL", GEMINI_MODEL).strip()
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small").strip()
 WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu").strip()  # cpu veya cuda
 
+
+def _sayi(ad: str, varsayilan: int) -> int:
+    try:
+        return max(1, int(os.getenv(ad, "").strip()))
+    except ValueError:
+        return varsayilan
+
+
+# Ses tanıma modellerinin kullanabileceği işlemci çekirdeği (asıl model / uyandırma + canlı altyazı modeli)
+WHISPER_CEKIRDEK = _sayi("WHISPER_CEKIRDEK", 4)
+
 SES = os.getenv("LOTUS_SES", "tr-TR-EmelNeural").strip()
 SES_HIZI = os.getenv("LOTUS_SES_HIZI", "+5%").strip()
 
@@ -73,6 +84,7 @@ ONAY_ONCE = _liste("ONAY_ONCE", "ekrana_bak,yazi_yaz,tus_bas,pencere_kapat,uygul
 KISAYOL = os.getenv("KISAYOL", "ctrl+alt+l").strip()
 # Uyandırma kelimesini önce bu küçük modelle ara (hızlı); bulursa asıl modelle yazıya dök
 UYANDIRMA_MODELI = os.getenv("UYANDIRMA_MODELI", "tiny").strip()
+UYANDIRMA_CEKIRDEK = _sayi("UYANDIRMA_CEKIRDEK", 2)
 # Tam ekran bir uygulama (oyun) öndeyken oyun modunu kendiliğinden aç
 OTOMATIK_OYUN_MODU = os.getenv("OTOMATIK_OYUN_MODU", "1").strip() == "1"
 

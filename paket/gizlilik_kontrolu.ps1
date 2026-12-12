@@ -1,0 +1,20 @@
+﻿# Paket gizlilik kontrolü: kişisel dosya ya da API anahtarı pakete girmiş mi? Varsa hata verir (dağıtma!).
+# derle.ps1 tarafından çağrılır; tek başına da çalıştırılabilir (testler böyle kullanır):
+#   powershell -File paket\gizlilik_kontrolu.ps1 -Klasor dist\Lotus -Anahtar <anahtar>
+param(
+    [Parameter(Mandatory = $true)][string]$Klasor,
+    [string]$Anahtar = ""
+)
+$ErrorActionPreference = "Stop"
+
+$yasak = Get-ChildItem $Klasor -Recurse -Force | Where-Object {
+    $_.Name -eq ".env" -or $_.FullName -match "\\veri(\\|$)" -or $_.FullName -match "\\ses_ornekleri(\\|$)" -or
+    $_.Name -in @("hafiza.json", "ozetler.json", "kisilik.json", "kelimeler.json", "lotus.log")
+}
+if ($yasak) { $yasak | ForEach-Object { Write-Host "YASAK DOSYA: $($_.FullName)" }; throw "Pakette kişisel dosya var, dağıtma!" }
+if ($Anahtar) {
+    $bulunan = Get-ChildItem $Klasor -Recurse -File | Where-Object { $_.Length -lt 50MB } |
+        Select-String -SimpleMatch -Pattern $Anahtar -List -ErrorAction SilentlyContinue
+    if ($bulunan) { throw "API anahtarın pakette bulundu: $($bulunan[0].Path). Dağıtma!" }
+}
+Write-Host "Gizlilik kontrolü temiz: .env, veri ve API anahtarı pakette yok."

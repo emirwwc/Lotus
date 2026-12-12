@@ -19,6 +19,7 @@ import psutil
 
 from . import config
 from .onay import Hata, onayli
+from .yardimci import tr_sade
 
 GUNLER = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos",
@@ -82,9 +83,33 @@ def _atlanir(p: Path) -> bool:
     return any(parca.lower() in ATLANACAK_KLASORLER for parca in p.parts)
 
 
+_HASSAS_SADE = tuple(tr_sade(h) for h in HASSAS)
+
+
+def _korunan_klasorler() -> list:
+    """AppData'nın gerçek yerleri (taşınmış/yeniden adlandırılmış olsa da), sade yazımla ve sonda ayraçla."""
+    klasorler = []
+    for ad in ("APPDATA", "LOCALAPPDATA"):
+        yol = os.environ.get(ad)
+        if yol:
+            klasorler.append(tr_sade(os.path.realpath(yol)).rstrip("\\/") + "\\")
+    return klasorler
+
+
 def _hassas_mi(p: Path) -> bool:
-    ad = str(p).lower()
-    return any(h in ad for h in HASSAS) or "appdata" in ad
+    """Yol hassas mı? Hem yazılan yola hem de bağlantılar (junction, sembolik bağlantı) çözülmüş GERÇEK yola bakılır.
+    Karşılaştırma Türkçe küçük harf + aksansız yapılır ('ŞİFRE', 'SIFRE', 'Şifrelerim' hepsi yakalanır)."""
+    try:
+        gercek = os.path.realpath(p)
+    except (OSError, ValueError):
+        return True  # çözülemeyen yol: güvenli tarafta kal
+    korunan = _korunan_klasorler()
+    for yol in (str(p), gercek):
+        ad = tr_sade(yol)
+        if "appdata" in ad or any(h in ad for h in _HASSAS_SADE):
+            return True
+    gercek_ad = tr_sade(gercek).rstrip("\\/") + "\\"
+    return any(gercek_ad.startswith(k) for k in korunan)
 
 
 def _gez(kok: Path, derinlik: int, sinir: int):
@@ -174,6 +199,15 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         except httpx.HTTPError as e:
             return f"Hava durumu servisine ulaşılamadı: {e}"
         c, g = v["current"], v["daily"]
+        from . import kartlar
+        kartlar.goster(
+            "hava", sehir=yer["name"], sicaklik=round(c["temperature_2m"]),
+            hissedilen=round(c["apparent_temperature"]), kod=c["weather_code"],
+            durum=HAVA_KODLARI.get(c["weather_code"], ""), nem=c["relative_humidity_2m"],
+            ruzgar=round(c["wind_speed_10m"]),
+            gunler=[{"ad": ad, "kod": g["weather_code"][i], "durum": HAVA_KODLARI.get(g["weather_code"][i], ""),
+                     "en_yuksek": round(g["temperature_2m_max"][i]), "en_dusuk": round(g["temperature_2m_min"][i]),
+                     "yagis": g["precipitation_probability_max"][i]} for i, ad in enumerate(("Bugün", "Yarın"))])
         gun = lambda i: (f"{HAVA_KODLARI.get(g['weather_code'][i], 'bilinmiyor')}, en yüksek "
                          f"{round(g['temperature_2m_max'][i])}, en düşük {round(g['temperature_2m_min'][i])} derece, "
                          f"yağış ihtimali yüzde {g['precipitation_probability_max'][i]}")
@@ -265,7 +299,8 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         return f"Tarayıcıda '{sorgu}' arandı."
 
     def youtube_ac(sorgu: str) -> str:
-        """YouTube'da arama sonuçlarını tarayıcıda açar (şarkı, video vb.)."""
+        """SADECE kullanıcı açıkça 'YouTube'da arama sonuçlarını göster/listele' derse: arama SAYFASINI açar,
+        video OYNATMAZ. Video izlemek/oynatmak için video_oynat, şarkı için sarki_cal kullan."""
         webbrowser.open("https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(sorgu))
         return f"YouTube'da '{sorgu}' açıldı."
 
@@ -369,8 +404,14 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
 
     def hafizaya_kaydet(bilgi: str) -> str:
         """Kullanıcı hakkında kalıcı olarak hatırlanması gereken bir bilgiyi kaydeder
-        (adı, tercihleri, önemli tarihler vb.). Kullanıcı 'bunu hatırla' dediğinde veya önemli bir bilgi verdiğinde kullan."""
-        hafiza.ekle(bilgi)
+        (adı, tercihleri, önemli tarihler vb.). Kullanıcı 'bunu hatırla' dediğinde veya önemli bir bilgi verdiğinde kullan.
+        Şifre, PIN, kimlik/kart numarası, IBAN gibi hassas bilgiler kaydedilmez."""
+        if not bilgi.strip():
+            return Hata("Kaydedilecek bir bilgi yok.")
+        if not hafiza.ekle(bilgi):  # Hafiza.ekle hassas bilgiyi (şifre/PIN, kimlik, kart, IBAN) reddeder
+            return Hata("Bu bilgi hassas olduğu için (şifre/PIN, kimlik ya da kart numarası, IBAN) güvenlik "
+                        "nedeniyle hafızaya alınmadı. Kullanıcıya bunu kısaca söyle; böyle bilgileri bir şifre "
+                        "yöneticisinde saklamasını öner.")
         return "Kaydedildi."
 
     def hafizadan_sil(anahtar_kelime: str) -> str:

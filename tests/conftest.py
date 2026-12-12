@@ -1,0 +1,72 @@
+"""Ortak test ayarları.
+
+GÜVENLİK: lotus.config içe aktarılınca kullanıcı klasörünü ve veri/ klasörünü oluşturur. Testler gerçek veriye
+(proje içindeki veri\\ ya da %APPDATA%\\Lotus) ASLA dokunmasın diye, lotus HİÇ içe aktarılmadan önce
+LOTUS_PAKET_TEST + LOTUS_KULLANICI_DIZINI ile geçici bir klasöre yönlendirilir. Ayrıca:
+- Gemini anahtarı ortamdan silinir, internete bağlanma engellenir.
+- Pytest'in geçici klasörü proje içindeki .pytest_tmp olur: varsayılan konum AppData altında olduğu için
+  Lotus'un "AppData altı okunmaz" kuralı bütün test dosyalarını engeller ve güvenlik testleri yanlış sebeple geçerdi.
+"""
+import os
+import shutil
+import socket
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+
+KOK = Path(__file__).resolve().parent.parent
+_GECICI_KULLANICI = Path(tempfile.mkdtemp(prefix="lotus_test_kullanici_"))
+os.environ["LOTUS_PAKET_TEST"] = "1"
+os.environ["LOTUS_KULLANICI_DIZINI"] = str(_GECICI_KULLANICI)
+for _ad in ("GEMINI_API_KEY", "TAVILY_API_KEY"):
+    os.environ.pop(_ad, None)
+sys.path.insert(0, str(KOK))
+
+from lotus import config  # noqa: E402  (yukarıdaki yönlendirmeden SONRA içe aktarılmalı)
+
+GERCEK_VERI_KLASORLERI = [KOK / "veri", Path(os.environ.get("APPDATA", Path.home())) / "Lotus"]
+
+
+def pytest_configure(config):  # (buradaki config pytest'in ayar nesnesi, lotus.config değil)
+    if not config.option.basetemp:
+        config.option.basetemp = str(KOK / ".pytest_tmp")
+
+
+def pytest_sessionfinish(session, exitstatus):
+    shutil.rmtree(_GECICI_KULLANICI, ignore_errors=True)
+
+
+def _icinde_mi(yol: Path, klasor: Path) -> bool:
+    try:
+        yol.resolve().relative_to(klasor.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _gercek_veri_korumasi():
+    """lotus.config gerçek veri klasörlerinden birine bakıyorsa testleri hiç çalıştırma."""
+    for gercek in GERCEK_VERI_KLASORLERI:
+        assert not _icinde_mi(config.VERI, gercek), f"Testler gerçek veri klasörünü kullanıyor: {config.VERI}"
+        assert not _icinde_mi(config.KULLANICI, gercek)
+    assert not config.GEMINI_API_KEY, "Testlerde Gemini anahtarı olmamalı"
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _internet_yok(monkeypatch):
+    """Testler internete çıkamaz (yanlışlıkla çıkmaya çalışırsa test hata verir)."""
+    def engelle(self, adres, *a, **k):
+        raise RuntimeError(f"Testte internete bağlanma girişimi: {adres}")
+    monkeypatch.setattr(socket.socket, "connect", engelle)
+    monkeypatch.setattr(socket.socket, "connect_ex", engelle)
+
+
+@pytest.fixture
+def notr_klasor(tmp_path_factory):
+    """Adında hassas kelime geçmeyen geçici klasör (pytest test adını klasör adına koyar; 'password' gibi bir
+    test adı yolu zaten 'hassas' yapar ve güvenlik testi yanlış sebeple geçerdi)."""
+    return tmp_path_factory.mktemp("d")

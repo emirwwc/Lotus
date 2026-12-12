@@ -10,19 +10,9 @@ Write-Host "Lotus $surum derleniyor..."
 & $py -m PyInstaller --noconfirm --clean --distpath dist --workpath build paket\lotus.spec
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller başarısız oldu." }
 
-# Gizlilik kontrolü: kişisel dosya pakete girmiş mi?
-$yasak = Get-ChildItem dist\Lotus -Recurse -Force | Where-Object {
-    $_.Name -eq ".env" -or $_.FullName -match "\\veri(\\|$)" -or $_.FullName -match "\\ses_ornekleri(\\|$)" -or
-    $_.Name -in @("hafiza.json", "ozetler.json", "kisilik.json", "kelimeler.json", "lotus.log")
-}
-if ($yasak) { $yasak | ForEach-Object { Write-Host "YASAK DOSYA: $($_.FullName)" }; throw "Pakette kişisel dosya var, dağıtma!" }
+# Gizlilik kontrolü: kişisel dosya ya da API anahtarı pakete girmiş mi? (ayrı betik: testlerle de denenir)
 $anahtar = (& $py -c "from dotenv import dotenv_values; print(dotenv_values('.env').get('GEMINI_API_KEY') or '')").Trim()
-if ($anahtar) {
-    $bulunan = Get-ChildItem dist\Lotus -Recurse -File | Where-Object { $_.Length -lt 50MB } |
-        Select-String -SimpleMatch -Pattern $anahtar -List -ErrorAction SilentlyContinue
-    if ($bulunan) { throw "API anahtarın pakette bulundu: $($bulunan[0].Path). Dağıtma!" }
-}
-Write-Host "Gizlilik kontrolü temiz: .env, veri ve API anahtarı pakette yok."
+& (Join-Path $PSScriptRoot "gizlilik_kontrolu.ps1") -Klasor dist\Lotus -Anahtar $anahtar
 
 Copy-Item paket\BENI_OKU.txt "dist\Lotus\BENİ OKU.txt"
 Copy-Item LICENSE dist\Lotus\LICENSE.txt

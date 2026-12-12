@@ -1,6 +1,7 @@
 """Kulak: mikrofonu dinler, konuşmayı yakalar, Whisper ile yazıya döker."""
 import queue
 import re
+import threading
 import time
 from collections import deque
 
@@ -8,7 +9,8 @@ import numpy as np
 import sounddevice as sd
 from faster_whisper import WhisperModel
 
-from . import config
+from . import config, durum
+from .yardimci import tr_sade
 
 ORNEK_HIZI = 16000
 BLOK = 480  # 30 ms
@@ -21,11 +23,15 @@ IPUCU_EN = "Lotus, how are you today? I went to the market yesterday. What does 
 
 def _dil_ayari() -> tuple:
     """(dil, ipucu): İngilizce pratik modunda dil otomatik algılanır (kullanıcı Türkçe de araya girebilir)."""
-    from . import durum
     return (None, IPUCU_EN) if durum.dil == "en" else ("tr", IPUCU)
 
 # Bu kadar sessizlik olunca cümle bitti sayılır (kısa duraksamalarda cümle bölünmesin)
 SESSIZLIK_SN = 1.0
+ARA_ARALIK = 0.9  # canlı altyazı: konuşma sürerken kaç saniyede bir ara metin çıkarılsın
+# Canlı altyazı penceresi: Lotus dinlemiyorken sadece "Lotus" geçiyor mu diye son birkaç saniyeye bakılır (az iş);
+# "Lotus" duyulunca ya da takip süresindeyken (altyazı ekranda) son 8 sn yazıya dökülür.
+ARA_DAR_SN = 3.0
+ARA_GENIS_SN = 8.0
 
 # Whisper'ın sessizlik/gürültüde uydurduğu bilinen Türkçe cümleler
 HALUSINASYONLAR = ("altyazı", "abone ol", "izlediğiniz için", "teşekkürler.", "m.k.")
@@ -76,9 +82,12 @@ def uyandirma_ayikla(metin: str, tolerans: int = 1):
     return None
 
 
+_HALUSINASYONLAR_SADE = tuple(tr_sade(h) for h in HALUSINASYONLAR)
+
+
 def halusinasyon_mu(metin: str) -> bool:
-    m = metin.lower().strip()
-    return len(m) < 2 or any(h in m for h in HALUSINASYONLAR)
+    m = tr_sade(metin).strip()
+    return len(m) < 2 or any(h in m for h in _HALUSINASYONLAR_SADE)
 
 
 class Kulak:
@@ -90,13 +99,22 @@ class Kulak:
         cihaz = config.WHISPER_DEVICE
         hesap = "int8" if cihaz == "cpu" else "int8_float16"
         arayuz.bilgi(f"Ses tanıma modeli yükleniyor ({config.WHISPER_MODEL})…")
-        self.model = WhisperModel(config.WHISPER_MODEL, device=cihaz, compute_type=hesap)
+        # cpu_threads: modelin kullanabileceği çekirdek sayısı (oyun/diğer işler için işlemciye yer kalsın)
+        self.model = WhisperModel(config.WHISPER_MODEL, device=cihaz, compute_type=hesap,
+                                  cpu_threads=config.WHISPER_CEKIRDEK)
         # Her konuşmayı büyük modelle yazıya dökmek pahalı: önce küçük modelle "Lotus" var mı diye bak
-        self.hizli = WhisperModel(config.UYANDIRMA_MODELI, device="cpu", compute_type="int8") \
-            if config.UYANDIRMA_MODELI else None
+        self.hizli = WhisperModel(config.UYANDIRMA_MODELI, device="cpu", compute_type="int8",
+                                  cpu_threads=config.UYANDIRMA_CEKIRDEK) if config.UYANDIRMA_MODELI else None
         self.kuyruk: queue.Queue = queue.Queue()
         self.gurultu = 0.005
         self.akis = None
+        # Canlı altyazı: konuşma sürerken küçük modelle ara metin çıkarılır ve bu fonksiyona verilir
+        self.ara_metin = None  # ara_metin(metin: str) ya da None (kapalı)
+        self._ara_tur = 0  # her yeni konuşma parçasında artar; eski parçanın geç gelen sonucu atılır
+        self._ara_calisiyor = False
+        self._genis_tur = -1  # "Lotus" duyulan konuşma parçası: bu parçada altyazı geniş pencereyle çıkarılır
+        # Lotus şu an dinliyor mu (takip süresi)? Dinliyorsa altyazı baştan geniş pencereyle çıkarılır.
+        self.altyazi_genis = lambda: False
 
     @property
     def esik(self) -> float:
@@ -143,7 +161,7 @@ class Kulak:
         kayit = []
         konusuyor = False
         ses_say = sessiz_say = 0
-        son_kontrol = 0.0
+        son_kontrol = son_ara = 0.0
         while True:
             if not konusuyor and time.time() - son_kontrol > 0.1:
                 son_kontrol = time.time()
@@ -175,16 +193,46 @@ class Kulak:
                     self.gurultu = 0.98 * self.gurultu + 0.02 * rms  # ortama uyum sağla
                 if ses_say >= 3:
                     konusuyor, kayit, sessiz_say = True, list(onceki), 0
+                    self._ara_tur += 1
+                    son_ara = time.time()
             else:
                 kayit.append(blok)
                 sessiz_say = sessiz_say + 1 if rms < self.esik * 0.8 else 0
+                if (self.ara_metin and not durum.oyun_modu and not self._ara_calisiyor
+                        and time.time() - son_ara >= ARA_ARALIK and len(kayit) * BLOK_SN >= 0.8):
+                    son_ara = time.time()
+                    self._ara_baslat(np.concatenate(kayit), self._ara_tur)
                 if sessiz_say * BLOK_SN >= SESSIZLIK_SN or len(kayit) * BLOK_SN >= azami_sn:
                     ses = np.concatenate(kayit)
+                    self._ara_tur += 1  # bu parçanın gecikmeli ara sonucu artık gösterilmesin
                     self.arayuz.seviye(0.0)
                     if len(ses) >= 0.4 * ORNEK_HIZI:
                         return "ses", ses
                     onceki.clear()
                     kayit, konusuyor, ses_say = [], False, 0
+
+    def _ara_baslat(self, ses: np.ndarray, tur: int) -> None:
+        """Konuşma sürerken ara metni arka planda çıkarır; tek seferde bir tane çalışır.
+        Lotus dinlemiyorken son ARA_DAR_SN saniyeye bakılır (altyazı zaten sadece "Lotus" geçerse gösterilir).
+        "Lotus" duyulunca aynı ses hemen son ARA_GENIS_SN saniyeyle yeniden çıkarılır; böylece ekrana giden
+        altyazı eskisiyle aynı kalır ve o konuşma parçası bitene kadar geniş pencere kullanılır."""
+        self._ara_calisiyor = True
+
+        def calis():
+            try:
+                genis = tur == self._genis_tur or self.altyazi_genis()
+                metin = self.hizli_metin(ses[-int((ARA_GENIS_SN if genis else ARA_DAR_SN) * ORNEK_HIZI):]).strip()
+                if not genis and uyandirma_ayikla(metin, tolerans=2) is not None and tur == self._ara_tur:
+                    self._genis_tur = tur
+                    if len(ses) > ARA_DAR_SN * ORNEK_HIZI:  # daha uzun ses varsa geniş pencereyle yeniden çıkar
+                        metin = self.hizli_metin(ses[-int(ARA_GENIS_SN * ORNEK_HIZI):]).strip()
+                if metin and tur == self._ara_tur and self.ara_metin and not halusinasyon_mu(metin):
+                    self.ara_metin(metin)
+            except Exception:
+                pass
+            finally:
+                self._ara_calisiyor = False
+        threading.Thread(target=calis, daemon=True).start()
 
     def hizli_metin(self, ses: np.ndarray) -> str:
         """Küçük modelle hızlı ve kaba yazıya dökme (~0,4 sn): uyandırma ve 'sus' kontrolü için."""

@@ -6,14 +6,55 @@
 - önce  (config.ONAY_ONCE): işlem (yazı yazma, pencere kapatma...) yapılmadan önce ne yapılacağı gösterilir.
 """
 import functools
+import re
 import threading
 
 from . import config
+from .yardimci import tr_sade
 
-EVET = ("evet", "onay", "veriyorum", "gönder", "gonder", "tamam", "olur", "izin", "yap", "tabi", "tabii",
-        "elbette", "peki", "aynen", "kabul", "devam")
-HAYIR = ("hayır", "hayir", "reddet", "iptal", "gönderme", "vazgeç", "istemiyorum", "olmaz", "yapma",
-         "vermiyorum", "verme", "yok", "dur", "kalsın", "gerek yok")
+# Sesli cevap kuralları (yanlışlıkla ONAY vermek, yanlışlıkla reddetmekten daha tehlikeli):
+# 1) "sorun yok", "sakıncası yok" gibi açık onay kalıpları önce ayıklanır (içlerindeki "yok" ret sayılmasın).
+# 2) Kalan metinde ret kelimesi (tam kelime) varsa RED. "evet ama hayır", "yok yok dur" gibi karışık cevaplar da RED.
+#    Tam kelime: "durum", "duruş" ret sayılmaz; "dur", "durdur", "dursun"... sayılır.
+# 3) Soru gibi söylenmişse ("tamam mı?") karar verilmez.
+# 4) Onay kelimesi tam kelime olarak geçerse ONAY ("yapamam" içindeki "yap" onay sayılmaz). Hiçbiri yoksa karar yok.
+EVET = ("evet", "onay", "onayla", "onaylı", "onaylıyorum", "onaylarım", "veriyorum", "gönder", "gönderin",
+        "gönderebilirsin", "gönderelim", "tamam", "tamamdır", "olur", "izin", "yap", "yapın", "yapabilirsin",
+        "yapalım", "tabi", "tabii", "tabiki", "elbette", "peki", "aynen", "kabul", "devam")
+HAYIR = (
+    "hayır", "yok", "olmaz", "olmasın", "değil", "değilim", "sakın", "kalsın", "iptal", "asla",
+    "reddet", "reddediyorum", "reddettim",
+    "vazgeç", "vazgeçtim", "vazgeçelim", "vazgeçiyorum",
+    "istemiyorum", "istemem", "istemez", "istemiyoruz",
+    "dur", "durdur", "dursun", "durun", "duralım", "durdurun", "durdursun",
+    "bekle", "bekleyin", "bekleyelim", "beklesin",
+    "yapma", "yapmayın", "yapmayalım", "yapmasın",
+    "verme", "vermeyin", "vermiyorum", "vermeyelim",
+    "gönderme", "göndermeyin", "göndermeyelim", "gönderilmesin", "göndermesin",
+    "etme", "etmeyin", "etmeyelim",
+    "silme", "silmeyin", "kapatma", "kapatmayın", "açma", "açmayın",
+    "boşver",
+)
+_EVET_SADE = {tr_sade(k) for k in EVET}
+_HAYIR_SADE = {tr_sade(k) for k in HAYIR}
+_OLUMLU_YOK = re.compile(r"(?:\bhic(?:bir)?\s+)?\b(?:sorun|problem|sakincasi|mahsuru|mahzuru|beis|itirazim|engel)"
+                         r"\s+(?:da\s+|de\s+)?yok\b(?!\s*m[iu]\b)")
+_SORU = {"mi", "mu"}  # mı/mi/mu/mü (sade yazımla)
+
+
+def sesli_karar(metin: str) -> bool | None:
+    """Konuşma metninden onay kararı: True (onay), False (ret) ya da None (anlaşılmadı, karar verilmez)."""
+    m = _OLUMLU_YOK.sub(" evet ", tr_sade(metin))
+    kelimeler = set(re.findall(r"\w+", m.replace("bos ver", "bosver")))  # m sade yazımda: "boş ver" -> "bos ver"
+    if kelimeler & _HAYIR_SADE:
+        return False
+    if kelimeler & _SORU:
+        return None
+    if kelimeler & _EVET_SADE:
+        return True
+    return None
+
+
 RED_MESAJI = "Kullanıcı bunu onaylamadı. Saygı göster, ısrar etme; başka şekilde yardım etmeyi öner."
 
 
@@ -54,15 +95,12 @@ class Onay:
             self._olay.set()
 
     def sesli_cevap(self, metin: str) -> bool:
-        """Konuşma metninde evet/hayır varsa onayı cevaplar."""
-        m = metin.lower()
-        if any(h in m for h in HAYIR):
-            self.cevapla(False)
-            return True
-        if any(e in m for e in EVET):
-            self.cevapla(True)
-            return True
-        return False
+        """Konuşma metninde açık bir evet/hayır varsa onayı cevaplar (kurallar: sesli_karar)."""
+        karar = sesli_karar(metin)
+        if karar is None:
+            return False
+        self.cevapla(karar)
+        return True
 
 
 class KonsolOnay(Onay):

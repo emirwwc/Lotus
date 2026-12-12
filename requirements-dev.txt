@@ -1,0 +1,3 @@
+# Geliştirme / test bağımlılıkları (uygulamanın kendisi için gerekmez)
+-r requirements.txt
+pytest>=8

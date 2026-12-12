@@ -2,9 +2,19 @@
 import ast
 import math
 import operator
+import re
 from datetime import date, datetime
 
 from ..onay import Hata
+
+AZAMI_UZUNLUK = 200   # karakter
+AZAMI_DERINLIK = 30   # iç içe parantez derinliği
+AZAMI_AGAC = 150      # ifade ağacı derinliği (ör. art arda '-'; uzun toplamlar "1+2+...+99" sığsın)
+AZAMI_BASAMAK = 1000  # sonuç (ve üs alma) en fazla bu kadar basamaklı olabilir
+
+
+class _HesapHatasi(ValueError):
+    """Kullanıcıya aynen gösterilecek Türkçe hesap hatası."""
 
 _IKILI = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
           ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.Pow: operator.pow}
@@ -34,15 +44,68 @@ def _degerlendir(dugum):
         return _TEKLI[type(dugum.op)](_degerlendir(dugum.operand))
     if isinstance(dugum, ast.BinOp) and type(dugum.op) in _IKILI:
         sol, sag = _degerlendir(dugum.left), _degerlendir(dugum.right)
-        if isinstance(dugum.op, ast.Pow) and (abs(sag) > 1000 or abs(sol) > 1e6 and abs(sag) > 10):
-            raise ValueError("üs çok büyük")
+        if isinstance(dugum.op, ast.Pow) and _us_cok_buyuk(sol, sag):
+            raise _HesapHatasi("Üs çok büyük; bu kadar büyük bir sayı hesaplanmaz.")
         return _IKILI[type(dugum.op)](sol, sag)
     if isinstance(dugum, ast.Call) and isinstance(dugum.func, ast.Name) and dugum.func.id in _FONK and not dugum.keywords:
         argumanlar = [_degerlendir(a) for a in dugum.args]
         if dugum.func.id == "factorial" and argumanlar and argumanlar[0] > 500:
-            raise ValueError("faktöriyel çok büyük")
+            raise _HesapHatasi("Faktöriyel en fazla 500 için hesaplanır.")
         return _FONK[dugum.func.id](*argumanlar)
-    raise ValueError("desteklenmeyen ifade")
+    raise _HesapHatasi("Bu ifade desteklenmiyor. Sadece sayılar, + - * / // % **, parantez ve listedeki "
+                       "fonksiyonlar kullanılabilir.")
+
+
+def _us_cok_buyuk(sol, sag) -> bool:
+    """Üs almayı HESAPLAMADAN önce sonucun boyutunu tahmin eder."""
+    if isinstance(sol, complex) or isinstance(sag, complex):
+        return False
+    if abs(sag) > 1000 or (abs(sol) > 1e6 and abs(sag) > 10):
+        return True
+    return abs(sol) > 1 and sag > 0 and sag * math.log10(abs(sol)) > AZAMI_BASAMAK
+
+
+def _on_isle(ifade: str) -> str:
+    """Yazım düzeltmeleri + sınırlar. Virgül: bir fonksiyon çağrısının parantezi içindeyse argüman ayırıcı
+    ('max(3, 9)'), değilse ondalık ('3,5 + 1' -> 3.5 + 1)."""
+    if len(ifade) > AZAMI_UZUNLUK:
+        raise _HesapHatasi(f"İfade çok uzun (en fazla {AZAMI_UZUNLUK} karakter).")
+    metin = ifade.replace("×", "*").replace("÷", "/").replace("^", "**")
+    sonuc, yigin = [], []  # yigin: açık parantezlerin her biri fonksiyon çağrısı mı?
+    for i, c in enumerate(metin):
+        if c == "(":
+            yigin.append(bool(re.search(r"[A-Za-z_]\w*\s*$", metin[:i])))
+            if len(yigin) > AZAMI_DERINLIK:
+                raise _HesapHatasi("İfadede çok fazla iç içe parantez var.")
+        elif c == ")":
+            if yigin:
+                yigin.pop()
+        elif c == ",":
+            c = "," if yigin and yigin[-1] else "."
+        sonuc.append(c)
+    return "".join(sonuc)
+
+
+def _derinlik(agac) -> int:
+    """İfade ağacının derinliği (özyinelemesiz)."""
+    en, yigin = 0, [(agac, 1)]
+    while yigin:
+        dugum, d = yigin.pop()
+        en = max(en, d)
+        yigin.extend((c, d + 1) for c in ast.iter_child_nodes(dugum))
+    return en
+
+
+def _hesapla(ifade: str) -> str:
+    agac = ast.parse(_on_isle(ifade), mode="eval")
+    if _derinlik(agac) > AZAMI_AGAC:
+        raise _HesapHatasi("İfade çok karmaşık (çok fazla iç içe işlem).")
+    sonuc = _degerlendir(agac)
+    if isinstance(sonuc, complex):
+        raise _HesapHatasi("Sonuç gerçek bir sayı değil (ör. negatif sayının kesirli üssü).")
+    if isinstance(sonuc, int) and sonuc.bit_length() > AZAMI_BASAMAK * 3.33:
+        raise _HesapHatasi(f"Sonuç çok büyük (yaklaşık {int(sonuc.bit_length() * 0.30103)} basamak).")
+    return sayi_yaz(sonuc)
 
 
 def sayi_yaz(x) -> str:
@@ -150,14 +213,25 @@ def araclar() -> list:
         log2, exp, sin/cos/tan (DERECE), asin/acos/atan, min, max; sabitler: pi, e.
         Örnekler: '2350*18/100' (2350'nin yüzde 18'i), '1250*(1+0.35)' (yüzde 35 zam), 'sqrt(144)+2**10'.
         Ondalık için nokta kullan."""
-        temiz = ifade.replace("×", "*").replace("÷", "/").replace("^", "**").replace(",", ".")
+        # Biçimlendirme dahil her şey try içinde: araç asla istisnayla çökmez, Türkçe bir Hata döner.
         try:
-            sonuc = _degerlendir(ast.parse(temiz, mode="eval"))
+            return f"{ifade} = {_hesapla(ifade)}"
         except ZeroDivisionError:
             return Hata("Sıfıra bölme tanımsız.")
-        except (ValueError, SyntaxError, TypeError, OverflowError) as e:
-            return Hata(f"Hesaplanamadı ({e}). İfadeyi Python sözdiziminde yeniden dene.")
-        return f"{ifade} = {sayi_yaz(sonuc)}"
+        except _HesapHatasi as e:
+            return Hata(str(e))
+        except SyntaxError:
+            return Hata("İfade anlaşılamadı. Python sözdiziminde yeniden dene (ör. '2350*18/100', 'max(3, 9)').")
+        except TypeError:
+            return Hata("Fonksiyona yanlış sayıda ya da türde değer verildi.")
+        except OverflowError:
+            return Hata("Sonuç çok büyük, hesaplanamadı.")
+        except ValueError:
+            return Hata("Bu işlem matematiksel olarak tanımsız (ör. negatif sayının karekökü, sıfırın logaritması).")
+        except (RecursionError, MemoryError):
+            return Hata("İfade çok karmaşık, hesaplanamadı.")
+        except Exception:
+            return Hata("Hesaplanamadı. İfadeyi daha basit yazıp yeniden dene.")
 
     def birim_cevir(deger: float, kaynak: str, hedef: str) -> str:
         """Birim çevirir: uzunluk (km, mil, inç, ft...), kütle (kg, lb, ons...), hacim (litre, galon, su bardağı,

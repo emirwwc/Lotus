@@ -23,10 +23,11 @@ MODLAR = {
 MOD_ADLARI = {"esprili": "esprili", "alaycı": "alayci", "alayci": "alayci", "sıcak": "sicak", "sicak": "sicak",
               "dramatik": "dramatik", "ciddi": "ciddi", "sakin": "sakin"}
 
+# Ruh hali sadece TONU etkiler; konusu olan (ör. "nostaljik: eski oyunları özlüyorsun") ruh halleri
+# Lotus'un her cevaba aynı temayı sıkıştırmasına yol açıyordu, bu yüzden listede yok.
 RUH_HALLERI = [
-    "enerjik ve neşeli", "biraz uykulu (sabahları hiç sevmezsin)", "felsefi ve düşünceli",
-    "fazlasıyla özgüvenli", "muzip ve şakaya hazır", "nostaljik (eski oyunları ve internetin ilk günlerini özlüyorsun)",
-    "hafif dramatik", "keyfi yerinde", "meraklı ve sorgulayıcı",
+    "enerjik ve neşeli", "biraz uykulu", "felsefi ve düşünceli", "fazlasıyla özgüvenli", "muzip ve şakaya hazır",
+    "hafif dramatik", "keyfi yerinde", "meraklı ve sorgulayıcı", "sakin ve rahat",
 ]
 
 
@@ -45,8 +46,20 @@ class Kisilik:
                 self.veri.update(json.loads(DOSYA.read_text(encoding="utf-8")))
             except json.JSONDecodeError:
                 pass
+        self._ruh_degistir()  # her açılışta yeni ruh hali: kapatıp açınca aynı şeyler tekrarlanmasın
         durum.ek_talimatlar.append(self.talimat)
         self.ifade_guncelle()
+
+    def _ruh_degistir(self) -> None:
+        onceki = self.veri.get("son_ruhlar", [])[-3:]
+        secenek = [r for r in RUH_HALLERI if r not in onceki] or RUH_HALLERI
+        self.veri["ruh_hali"] = random.choice(secenek)
+        self.veri["ruh_tarihi"] = date.today().isoformat()
+        self.veri["son_ruhlar"] = (onceki + [self.veri["ruh_hali"]])[-3:]
+        try:
+            self._yaz()
+        except OSError:
+            pass
 
     def ifade(self) -> str:
         """HUD'daki nilüferin kalıcı ifadesi: ciddi/sakin modda moda göre, diğerlerinde bugünkü ruh haline göre."""
@@ -67,11 +80,8 @@ class Kisilik:
         DOSYA.write_text(json.dumps(self.veri, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def ruh_hali(self) -> str:
-        bugun = date.today().isoformat()
-        if self.veri.get("ruh_tarihi") != bugun or not self.veri.get("ruh_hali"):
-            self.veri["ruh_hali"] = random.choice(RUH_HALLERI)
-            self.veri["ruh_tarihi"] = bugun
-            self._yaz()
+        if self.veri.get("ruh_hali") not in RUH_HALLERI:
+            self._ruh_degistir()
         return self.veri["ruh_hali"]
 
     def talimat(self) -> str:
@@ -81,8 +91,12 @@ class Kisilik:
             "KİŞİLİĞİN:",
             MODLAR.get(mod, MODLAR["esprili"]),
             f"Espri seviyen 10 üzerinden {espri}" + (" (hiç espri yapma)." if espri == 0 else "."),
-            f"Bugünkü ruh halin: {self.ruh_hali()}. Bu, konuşmana hafifçe yansısın (abartma); "
-            "'nasılsın' diye sorulursa bundan bahset.",
+            f"Şu anki ruh halin: {self.ruh_hali()}. Bu SADECE ses tonunu hafifçe etkiler; bir konu değildir. "
+            "Ruh halini ya da bir temayı cevaplara sıkıştırma, iş cevaplarında hiç anma.",
+            "TEKRARDAN KAÇIN: Aynı benzetmeyi, temayı ya da kalıbı sohbette ikinci kez kullanma. Kullanıcı kendisi "
+            "açmadıkça eski oyunlar, piksel oyunlar, eski internet, nostalji gibi konulara girme. "
+            "'Nasılsın' sorulunca kısa, doğal ve her seferinde farklı bir cevap ver (bir cümle yeter), sonra "
+            "sohbeti kullanıcıya çevir; önceki konuşmalarda verdiğin cevapları tekrarlama.",
         ]
         if mod != "ciddi" and espri >= 3:
             satirlar.append(

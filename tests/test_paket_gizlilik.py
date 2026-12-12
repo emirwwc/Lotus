@@ -1,0 +1,57 @@
+"""paket/gizlilik_kontrolu.ps1 (derle.ps1'in kullandığı gizlilik kontrolü): sahte bir paket klasöründe çalıştırılır.
+Gerçek derleme (PyInstaller) yapılmaz; gerçek .env ya da gerçek API anahtarı kullanılmaz."""
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+BETIK = Path(__file__).resolve().parent.parent / "paket" / "gizlilik_kontrolu.ps1"
+SAHTE_ANAHTAR = "AIzaSyTEST-sahte-anahtar-0000000000000"
+
+pytestmark = pytest.mark.skipif(shutil.which("powershell") is None, reason="Windows PowerShell yok")
+
+
+def _calistir(klasor: Path, anahtar: str = "") -> subprocess.CompletedProcess:
+    return subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                           "-File", str(BETIK), "-Klasor", str(klasor), "-Anahtar", anahtar],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+
+
+@pytest.fixture
+def paket(notr_klasor):
+    """Temiz bir sahte paket: Lotus.exe + _internal/ + ui/index.html."""
+    kok = notr_klasor / "Lotus"
+    (kok / "_internal" / "ui").mkdir(parents=True)
+    (kok / "Lotus.exe").write_bytes(b"MZ sahte exe")
+    (kok / "_internal" / "ui" / "index.html").write_text("<html></html>", encoding="utf-8")
+    (kok / "_internal" / "base_library.zip").write_bytes(b"PK")
+    return kok
+
+
+def test_temiz_paket_gecer(paket):
+    sonuc = _calistir(paket, SAHTE_ANAHTAR)
+    assert sonuc.returncode == 0, sonuc.stdout + sonuc.stderr
+
+
+@pytest.mark.parametrize("goreli", [
+    r"_internal\.env",                 # ayar dosyası
+    r"_internal\veri\hafiza.json",     # veri klasörü
+    r"_internal\hafiza.json",
+    r"_internal\lotus.log",
+    r"_internal\ses_ornekleri\a.wav",
+])
+def test_kisisel_dosya_varsa_durur(paket, goreli):
+    yol = paket / goreli
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_text("kişisel", encoding="utf-8")
+    sonuc = _calistir(paket)
+    assert sonuc.returncode != 0
+    assert "YASAK DOSYA" in sonuc.stdout
+
+
+def test_api_anahtari_herhangi_bir_dosyadaysa_durur(paket):
+    (paket / "_internal" / "ayarlar.pyc").write_bytes(b"\x00\x01 key=" + SAHTE_ANAHTAR.encode() + b" \x02")
+    sonuc = _calistir(paket, SAHTE_ANAHTAR)
+    assert sonuc.returncode != 0
+    assert "ayarlar.pyc" in sonuc.stderr + sonuc.stdout

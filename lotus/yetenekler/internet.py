@@ -19,7 +19,7 @@ import httpx
 from google import genai
 from google.genai import types
 
-from .. import config
+from .. import config, kartlar
 from ..onay import Hata
 
 KIMLIK = {"User-Agent": "Lotus/1.0 (kisisel sesli asistan; https://github.com/)", "Accept-Language": "tr-TR,tr;q=0.9"}
@@ -41,7 +41,7 @@ def _temiz(metin: str) -> str:
 
 
 def haber_ara(sorgu: str, adet: int = 8) -> list:
-    """Google Haberler RSS: [(başlık, kaynak, tarih)]."""
+    """Google Haberler RSS: [(başlık, kaynak, tarih, bağlantı)]."""
     url = f"https://news.google.com/rss/search?q={quote(sorgu)}&hl=tr&gl=TR&ceid=TR:tr"
     yanit = httpx.get(url, headers=KIMLIK, timeout=10, follow_redirects=True)
     yanit.raise_for_status()
@@ -53,14 +53,14 @@ def haber_ara(sorgu: str, adet: int = 8) -> list:
             tarih = parsedate_to_datetime(oge.findtext("pubDate")).astimezone().strftime("%d.%m.%Y %H:%M")
         except (TypeError, ValueError):
             tarih = ""
-        sonuc.append((baslik, kaynak, tarih))
+        sonuc.append((baslik, kaynak, tarih, (oge.findtext("link") or "").strip()))
         if len(sonuc) >= adet:
             break
     return sonuc
 
 
 def vikipedi(sorgu: str, dil: str = "tr") -> tuple | None:
-    """Vikipedi'de en uygun maddenin (başlık, özet)."""
+    """Vikipedi'de en uygun maddenin (başlık, özet, bağlantı)."""
     api = f"https://{dil}.wikipedia.org/w/api.php"
     ara = httpx.get(api, params={"action": "query", "list": "search", "srsearch": sorgu, "format": "json",
                                  "srlimit": 1}, headers=KIMLIK, timeout=8).json()
@@ -70,7 +70,9 @@ def vikipedi(sorgu: str, dil: str = "tr") -> tuple | None:
     baslik = bulunan[0]["title"]
     ozet = httpx.get(f"https://{dil}.wikipedia.org/api/rest_v1/page/summary/{quote(baslik)}",
                      headers=KIMLIK, timeout=8, follow_redirects=True).json()
-    return baslik, (ozet.get("extract") or "")[:2500]
+    baglanti = (ozet.get("content_urls") or {}).get("desktop", {}).get("page") \
+        or f"https://{dil}.wikipedia.org/wiki/{quote(baslik.replace(' ', '_'))}"
+    return baslik, (ozet.get("extract") or "")[:2500], baglanti
 
 
 def tavily(sorgu: str) -> list:
@@ -78,6 +80,30 @@ def tavily(sorgu: str) -> list:
         "api_key": TAVILY_ANAHTARI, "query": sorgu, "max_results": 5, "search_depth": "basic"})
     yanit.raise_for_status()
     return [(r.get("title", ""), r.get("url", ""), (r.get("content") or "")[:1500]) for r in yanit.json().get("results", [])]
+
+
+def _kur_karti(ad: str, kripto_id: str | None, b_kod: str | None, h_kod: str, deger: float,
+               degisim: float | None, kaynak: str) -> None:
+    """Kur kartını son 7 günün grafiğiyle birlikte HUD'a gönderir (arka planda çalışır)."""
+    seri = []
+    try:
+        if kripto_id:
+            fiyatlar = httpx.get(f"https://api.coingecko.com/api/v3/coins/{kripto_id}/market_chart", headers=KIMLIK,
+                                 params={"vs_currency": h_kod.lower(), "days": 7}, timeout=8).json()["prices"]
+            seri = [p for _, p in fiyatlar[::max(1, len(fiyatlar) // 48)]]
+        else:
+            from datetime import timedelta
+            bas = (datetime.now() - timedelta(days=10)).strftime("%Y-%m-%d")
+            oranlar = httpx.get(f"https://api.frankfurter.dev/v1/{bas}..", params={"base": b_kod, "symbols": h_kod},
+                                timeout=8, follow_redirects=True).json()["rates"]
+            seri = [oranlar[g][h_kod] for g in sorted(oranlar)]
+            if len(seri) >= 2:
+                degisim = (seri[-1] / seri[0] - 1) * 100
+                kaynak += f" · {len(seri)} iş günü"
+    except Exception as e:
+        logging.warning("Kur grafiği alınamadı: %s", e)
+    kartlar.goster("kur", ad=ad, birim=(b_kod or ad.upper()), hedef=h_kod, deger=deger, degisim=degisim,
+                   seri=seri, kaynak=kaynak)
 
 
 def araclar() -> list:
@@ -97,12 +123,12 @@ def araclar() -> list:
             model=config.ARAMA_MODEL,
             contents=f"Bugünün tarihi: {datetime.now():%d.%m.%Y %H:%M}. Soru: {soru}\nGoogle'da ara. {CEVAP_KURALI}",
             config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())], temperature=0.3))
-        kaynaklar = []
+        kaynaklar = []  # [(ad, bağlantı)]
         try:
             for parca in yanit.candidates[0].grounding_metadata.grounding_chunks or []:
                 ad = parca.web.title or urlparse(parca.web.uri).netloc
-                if ad and ad not in kaynaklar:
-                    kaynaklar.append(ad)
+                if ad and ad not in (k for k, _ in kaynaklar):
+                    kaynaklar.append((ad, parca.web.uri))
         except (AttributeError, IndexError, TypeError):
             pass
         return (yanit.text or "").strip(), kaynaklar
@@ -113,15 +139,19 @@ def araclar() -> list:
             haberler = haber_ara(anahtar)
             if haberler:
                 parcalar.append("Güncel haber başlıkları (Google Haberler):\n" + "\n".join(
-                    f"- [{t}] {b} ({k})" for b, k, t in haberler))
-                kaynaklar.append("Google Haberler")
+                    f"- [{t}] {b} ({k})" for b, k, t, _ in haberler))
+                # Kartta sadece aranan kelimeleri içeren haberler gösterilsin (RSS bazen ilgisiz sonuç da döndürür)
+                kelimeler = [w for w in re.findall(r"\w+", anahtar.lower()) if len(w) >= 3]
+                puan = lambda b: sum(w in b.lower() for w in kelimeler)
+                ilgili = sorted((h for h in haberler if puan(h[0])), key=lambda h: -puan(h[0]))
+                kaynaklar += [(f"{k}: {b}" if k else b, u) for b, k, _, u in ilgili[:3]]
         except Exception as e:
             logging.warning("Haber araması: %s", e)
         try:
             madde = vikipedi(anahtar) or vikipedi(anahtar, "en")
             if madde:
                 parcalar.append(f"Vikipedi - {madde[0]}:\n{madde[1]}")
-                kaynaklar.append("Vikipedi")
+                kaynaklar.append((f"Vikipedi: {madde[0]}", madde[2]))
         except Exception as e:
             logging.warning("Vikipedi araması: %s", e)
         if not parcalar:
@@ -150,7 +180,7 @@ def araclar() -> list:
                 if sonuclar:
                     metin = _yaz(soru, "Web arama sonuçları:\n" + "\n\n".join(
                         f"[{i + 1}] {b} ({urlparse(u).netloc})\n{c}" for i, (b, u, c) in enumerate(sonuclar)))
-                    kaynaklar = [urlparse(u).netloc.removeprefix("www.") for _, u, _ in sonuclar[:3]]
+                    kaynaklar = [(b or urlparse(u).netloc.removeprefix("www."), u) for b, u, _ in sonuclar[:4]]
             except Exception as e:
                 logging.warning("Tavily araması: %s", e)
         if not metin:
@@ -160,7 +190,10 @@ def araclar() -> list:
                 return Hata(f"İnternet araması yapılamadı: {e}")
         if not metin:
             return Hata("Aramada bir sonuç bulunamadı.")
-        return metin + (f"\n(Kaynaklar: {', '.join(kaynaklar[:4])})" if kaynaklar else "")
+        kartlar.goster("arama", soru=soru, ozet=metin,
+                       kaynaklar=[{"ad": a, "url": u} for a, u in kaynaklar[:4] if u.startswith("http")])
+        adlar = list(dict.fromkeys(a.split(":")[0] for a, _ in kaynaklar))
+        return metin + (f"\n(Kaynaklar: {', '.join(adlar[:4])})" if adlar else "")
 
     def kur_bilgisi(birim: str, hedef: str) -> str:
         """Güncel döviz kuru ya da kripto para fiyatı. birim: 'dolar', 'euro', 'sterlin', 'bitcoin', 'ethereum'...
@@ -175,6 +208,7 @@ def araclar() -> list:
                                  params={"ids": kimlik, "vs_currencies": h_kod.lower(),
                                          "include_24hr_change": "true"}).json()[kimlik]
                 fiyat, degisim = veri[h_kod.lower()], veri.get(f"{h_kod.lower()}_24h_change")
+                kartlar.arkada(_kur_karti, birim, kimlik, None, h_kod, fiyat, degisim, "CoinGecko · 24 saat")
                 return (f"1 {birim} = {fiyat:,.2f} {h_kod}".replace(",", "X").replace(".", ",").replace("X", ".")
                         + (f", son 24 saatte yüzde {degisim:+.1f}" if degisim is not None else "")
                         + f" (CoinGecko, {datetime.now():%H:%M})")
@@ -184,6 +218,8 @@ def araclar() -> list:
             if "rates" not in veri or h_kod not in veri["rates"]:
                 return Hata(f"{birim} → {hedef} kuru bulunamadı.")
             oran = veri["rates"][h_kod]
+            kartlar.arkada(_kur_karti, birim, None, b_kod, h_kod, oran, None,
+                           f"Avrupa Merkez Bankası · {veri.get('date', '')}")
             return (f"1 {b_kod} = {oran:.4f} {h_kod}".replace(".", ",")
                     + f" (Avrupa Merkez Bankası, {veri.get('date', '')} günü kuru)")
         except (httpx.HTTPError, KeyError, ValueError) as e:

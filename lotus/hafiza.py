@@ -3,6 +3,7 @@ import json
 from datetime import datetime
 
 from . import config
+from .yardimci import hassas_bilgi_mi, tr_kucuk
 
 DOSYA = config.VERI / "hafiza.json"
 
@@ -19,13 +20,18 @@ class Hafiza:
     def _yaz(self) -> None:
         DOSYA.write_text(json.dumps(self.kayitlar, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    def ekle(self, bilgi: str) -> None:
+    def ekle(self, bilgi: str) -> bool:
+        """Bilgiyi kaydeder. Hassas bilgi (şifre, kimlik/kart no, IBAN...) içeriyorsa kaydetmez ve False döner."""
+        if not bilgi.strip() or hassas_bilgi_mi(bilgi):
+            return False
         self.kayitlar.append({"bilgi": bilgi.strip(), "tarih": datetime.now().strftime("%Y-%m-%d")})
         self._yaz()
+        return True
 
     def sil(self, anahtar: str) -> int:
         once = len(self.kayitlar)
-        self.kayitlar = [k for k in self.kayitlar if anahtar.lower() not in k["bilgi"].lower()]
+        aranan = tr_kucuk(anahtar)
+        self.kayitlar = [k for k in self.kayitlar if aranan not in tr_kucuk(k["bilgi"])]
         self._yaz()
         return once - len(self.kayitlar)
 

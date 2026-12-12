@@ -1,0 +1,285 @@
+"""lotus/onay.py: onay kapısı. Onay verilmezse araç ÇALIŞMAMALI / sonucu gönderilmemeli."""
+import inspect
+import threading
+import time
+
+import pytest
+
+from lotus import config
+from lotus.onay import RED_MESAJI, Hata, Onay, onayli
+
+
+class SahteArayuz:
+    def __init__(self):
+        self.mevcut = "bekliyor"
+        self.durumlar, self.kartlar, self.gizlendi = [], [], 0
+
+    def durum(self, d):
+        self.durumlar.append(d)
+        self.mevcut = d
+
+    def onay_goster(self, no, baslik, ayrinti, resim):
+        self.kartlar.append((baslik, ayrinti))
+
+    def onay_gizle(self):
+        self.gizlendi += 1
+
+
+class SahteOnay:
+    def __init__(self, cevap):
+        self.cevap, self.sorulan = cevap, []
+
+    def iste(self, baslik, ayrinti, resim=None, zaman_asimi=90):
+        self.sorulan.append((baslik, ayrinti))
+        return self.cevap
+
+
+@pytest.fixture
+def listeler(monkeypatch):
+    monkeypatch.setattr(config, "ONAY_ONCE", {"tehlikeli_is"})
+    monkeypatch.setattr(config, "ONAY_GEREKEN", {"bilgi_gonder"})
+
+
+def _araclar():
+    calisti = []
+
+    def tehlikeli_is(hedef: str, zorla: bool = False) -> str:
+        """Riskli bir iş yapar."""
+        calisti.append(hedef)
+        return f"{hedef} yapıldı"
+
+    def bilgi_gonder(yol: str) -> str:
+        """Yerel bilgi hazırlar."""
+        calisti.append(yol)
+        return "GIZLI ICERIK" if yol != "yok" else Hata("Böyle bir dosya yok.")
+
+    def zararsiz() -> str:
+        """Onay gerekmez."""
+        calisti.append("zararsiz")
+        return "tamam"
+    return calisti, tehlikeli_is, bilgi_gonder, zararsiz
+
+
+# ---------------------------------------------------------------- onayli: "önce" onay
+
+
+def test_once_onay_reddedilirse_arac_hic_calismaz(listeler):
+    calisti, tehlikeli_is, *_ = _araclar()
+    onay = SahteOnay(False)
+    sarili = onayli(tehlikeli_is, onay, lambda hedef, zorla=False: f"{hedef} yapılsın mı?")
+    assert sarili("dosyayı sil") == RED_MESAJI
+    assert calisti == []                                   # en önemli kontrol: iş yapılmadı
+    assert onay.sorulan == [("dosyayı sil yapılsın mı?", "dosyayı sil")]
+
+
+def test_once_onay_verilirse_arac_calisir(listeler):
+    calisti, tehlikeli_is, *_ = _araclar()
+    sarili = onayli(tehlikeli_is, SahteOnay(True), lambda *a, **k: "?")
+    assert sarili("x", zorla=True) == "x yapıldı" and calisti == ["x"]
+
+
+def test_once_onayda_parametreler_gosterilir(listeler):
+    _, tehlikeli_is, *_ = _araclar()
+    onay = SahteOnay(False)
+    onayli(tehlikeli_is, onay, lambda *a, **k: "?")("hedef", zorla=True)
+    assert onay.sorulan[0][1] == "hedef\nzorla: True"
+
+
+# ---------------------------------------------------------------- onayli: "sonra" onay
+
+
+def test_sonra_onay_reddedilirse_sonuc_gonderilmez(listeler):
+    calisti, _, bilgi_gonder, _ = _araclar()
+    onay = SahteOnay(False)
+    cevap = onayli(bilgi_gonder, onay, lambda yol: "gönderilsin mi?")("a.txt")
+    assert cevap == RED_MESAJI and "GIZLI ICERIK" not in cevap
+    assert onay.sorulan == [("gönderilsin mi?", "GIZLI ICERIK")]  # kullanıcı neyin gideceğini aynen gördü
+
+
+def test_sonra_onay_verilirse_sonuc_doner(listeler):
+    _, _, bilgi_gonder, _ = _araclar()
+    assert onayli(bilgi_gonder, SahteOnay(True), lambda yol: "?")("a.txt") == "GIZLI ICERIK"
+
+
+def test_hata_sonucu_icin_onay_sorulmaz(listeler):
+    _, _, bilgi_gonder, _ = _araclar()
+    onay = SahteOnay(True)
+    cevap = onayli(bilgi_gonder, onay, lambda yol: "?")("yok")
+    assert isinstance(cevap, Hata) and onay.sorulan == []
+
+
+# ---------------------------------------------------------------- onayli: sarmalanmayanlar
+
+
+def test_listede_olmayan_arac_sarmalanmaz(listeler):
+    *_, zararsiz = _araclar()
+    assert onayli(zararsiz, SahteOnay(False), lambda: "?") is zararsiz
+
+
+def test_onay_nesnesi_yoksa_sarmalanmaz(listeler):
+    _, tehlikeli_is, *_ = _araclar()
+    assert onayli(tehlikeli_is, None, lambda *a: "?") is tehlikeli_is
+
+
+def test_kendi_onayini_soran_arac_iki_kez_sorulmaz(listeler):
+    _, tehlikeli_is, *_ = _araclar()
+    tehlikeli_is.kendi_onayi = True
+    assert onayli(tehlikeli_is, SahteOnay(False), lambda *a: "?") is tehlikeli_is
+
+
+def test_sarmalayici_ad_belge_ve_imzayi_korur(listeler):
+    """Gemini aracı adı, docstring'i ve imzasıyla tanır: sarmalanınca değişmemeli."""
+    _, tehlikeli_is, bilgi_gonder, _ = _araclar()
+    for f in (tehlikeli_is, bilgi_gonder):
+        s = onayli(f, SahteOnay(True), lambda *a, **k: "?")
+        assert s is not f
+        assert s.__name__ == f.__name__ and s.__doc__ == f.__doc__
+        assert inspect.signature(s) == inspect.signature(f)
+
+
+def test_varsayilan_listeler_readme_ile_uyumlu():
+    assert {"bilgisayari_tani", "dosya_oku", "pano_oku"} <= config.ONAY_GEREKEN
+    assert {"ekrana_bak", "yazi_yaz", "tus_bas", "pencere_kapat", "uygulama_kapat"} <= config.ONAY_ONCE
+
+
+# ---------------------------------------------------------------- Onay.iste: zaman aşımı, ilk cevap
+
+
+def test_zaman_asiminda_reddedilir():
+    arayuz = SahteArayuz()
+    onay = Onay(arayuz)
+    bas = time.perf_counter()
+    assert onay.iste("Silinsin mi?", "ayrıntı", zaman_asimi=0.05) is False
+    assert time.perf_counter() - bas < 1
+    assert onay.bekliyor is False and arayuz.gizlendi == 1
+    assert arayuz.mevcut == "bekliyor"  # önceki duruma döndü
+
+
+def _cevapla_sonra(onay, *cevaplar):
+    def is_():
+        while not onay.bekliyor:
+            time.sleep(0.005)
+        for c in cevaplar:
+            onay.cevapla(c)
+    t = threading.Thread(target=is_, daemon=True)
+    t.start()
+    return t
+
+
+@pytest.mark.parametrize("cevap", [True, False])
+def test_dugme_cevabi(cevap):
+    onay = Onay(SahteArayuz())
+    _cevapla_sonra(onay, cevap)
+    assert onay.iste("?", "", zaman_asimi=5) is cevap
+
+
+def test_ilk_cevap_gecerli_sonraki_bozamaz():
+    onay = Onay(SahteArayuz())
+    _cevapla_sonra(onay, False, True)
+    assert onay.iste("?", "", zaman_asimi=5) is False
+
+
+def test_onay_beklenmezken_gelen_cevap_sonraki_onayi_etkilemez():
+    onay = Onay(SahteArayuz())
+    onay.cevapla(True)  # bekleyen onay yokken
+    assert onay.iste("?", "", zaman_asimi=0.05) is False
+
+
+# ---------------------------------------------------------------- sesli_cevap
+
+
+def _sesli(metin):
+    """sesli_cevap'ın verdiği karar: True (evet), False (hayır) ya da None (anlaşılmadı)."""
+    onay = Onay(SahteArayuz())
+    onay.bekliyor = True
+    anlasildi = onay.sesli_cevap(metin)
+    if not anlasildi:
+        return None
+    return onay._sonuc
+
+
+@pytest.mark.parametrize("metin", ["evet", "Evet.", "EVET", "evet gönder", "Tamam", "olur", "onaylıyorum",
+                                   "izin veriyorum", "Tabii", "elbette", "peki", "aynen", "kabul", "devam et",
+                                   "gönder bakalım", "yap"])
+def test_sesli_evet(metin):
+    assert _sesli(metin) is True
+
+
+@pytest.mark.parametrize("metin", ["hayır", "Hayır.", "HAYIR", "hayir", "Hayır, gönderme", "iptal", "vazgeç",
+                                   "istemiyorum", "olmaz", "yapma", "vermiyorum", "dur", "kalsın", "gerek yok",
+                                   "reddet", "evet... yok yok, hayır"])
+def test_sesli_hayir(metin):
+    assert _sesli(metin) is False
+
+
+@pytest.mark.parametrize("metin", ["bilmiyorum", "bir saniye düşüneyim", "hmm", ""])
+def test_sesli_anlasilmayan_cevap_karar_vermez(metin):
+    assert _sesli(metin) is None
+
+
+# ---- eski HATA-6: "yok" içeren açık onay kalıpları (yanlışlıkla RET yönü)
+
+
+@pytest.mark.parametrize("metin", [
+    "sorun yok, gönder", "evet, bir sakıncası yok", "tamam, problem yok", "Sorun yok", "SORUN YOK",
+    "hiç sorun yok", "hiçbir sakıncası yok", "mahsuru yok gönderebilirsin", "itirazım yok", "benim için sorun yok",
+    "sakıncası yok", "sorun da yok, gönder", "olur", "tamam", "gönder", "Tamamdır", "evet evet",
+])
+def test_acik_onay_kaliplari(metin):
+    assert _sesli(metin) is True
+
+
+# ---- yanlışlıkla ONAY yönü: karışık, emin olunamayan, soru ya da olumsuz cevaplar asla onay sayılmaz
+
+@pytest.mark.parametrize("metin", [
+    "evet ama hayır", "yok yok dur", "evet... hayır", "tamam dur", "dur dur", "gönder... yok gönderme",
+    "sorun yok ama gönderme", "evet, yok vazgeçtim", "olur mu bilmem, yapma", "hayır evet", "tamam ama bekle",
+    "emin değilim", "evet değil", "gönderme", "yapma", "sakın gönderme", "iptal et", "Hayır sorun yok",
+    "sorun yok mu", "evet ama istemiyorum", "kalsın, sorun yok",
+])
+def test_karisik_ya_da_olumsuz_cevaplar_reddedilir(metin):
+    assert _sesli(metin) is False
+
+
+@pytest.mark.parametrize("metin", [
+    "yapamam", "gönderemem ki", "onaylamak mı",  # kökü onay kelimesine benzeyen ama onay olmayanlar
+    "tamam mı?", "olur mu", "gönderilsin mi", "evet mi diyorsun",  # soru gibi söylenenler
+    "yapsam mı", "devamı nasıl", "peşin mi taksit mi", "sorun var",
+])
+def test_onay_benzeri_ama_onay_olmayan_cevaplar_onaylanmaz(metin):
+    assert _sesli(metin) is not True
+
+
+# ---- ret kelimeleri tam kelime olarak: çekimler yakalanır, "durum/duruş" gibi başka kelimeler yakalanmaz
+
+
+@pytest.mark.parametrize("metin", [
+    "dur", "durdur", "dursun", "durun", "duralım", "durdurun", "Durdur!", "bekle", "bekleyin", "bekleyelim",
+    "vazgeçtim", "vazgeçelim", "istemem", "istemiyoruz", "yapmayın", "yapmasın", "göndermeyin", "gönderilmesin",
+    "vermeyin", "etmeyin", "silme", "kapatma", "boş ver", "boşver", "asla", "reddediyorum", "değilim",
+    "tamam... durdur", "evet, bekleyin",
+])
+def test_ret_cekimleri(metin):
+    assert _sesli(metin) is False
+
+
+@pytest.mark.parametrize("metin", [
+    "durum iyi, gönder", "duruş güzel, tamam", "durumu anladım, evet", "Durumlar normal, onaylıyorum",
+    "duruşma bitti, sorun yok, gönder", "bekçi geldi, tamam", "değişiklik olsun, evet", "yokuş yukarı, olur",
+    "sorun yok, durum iyi, gönder",
+])
+def test_ret_kelimesine_benzeyen_kelimeler_onayi_bozmaz(metin):
+    assert _sesli(metin) is True
+
+
+@pytest.mark.parametrize("metin", ["durum", "duruş", "durumu bilmiyorum", "yokuş"])
+def test_ret_kelimesine_benzeyen_tek_basina_karar_vermez(metin):
+    assert _sesli(metin) is None
+
+
+def test_sesli_karar_karar_vermeyince_onay_beklemeye_devam_eder():
+    onay = Onay(SahteArayuz())
+    onay.bekliyor = True
+    assert onay.sesli_cevap("bir saniye") is False and not onay._olay.is_set()
+    assert onay.sesli_cevap("tamam mı") is False and not onay._olay.is_set()
+    assert onay.sesli_cevap("sorun yok") is True and onay._sonuc is True

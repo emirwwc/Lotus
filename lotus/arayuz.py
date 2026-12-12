@@ -1,6 +1,9 @@
 """Arayüz köprüsü: asistanın durumunu konsola ya da HUD penceresine iletir."""
+import ctypes
 import json
+import os
 import queue
+from ctypes import wintypes
 import threading
 import time
 
@@ -38,6 +41,36 @@ class Arayuz:
     def ifade(self, ad: str, sure: float = 0) -> None:
         """Nilüfer animasyonunun ifadesi. sure > 0 ise o kadar saniye sonra kalıcı ifadeye döner."""
 
+    def altyazi(self, kim: str, metin: str) -> None:
+        """Canlı altyazı: kim 'sen' (duyulan) ya da 'lotus' (söylenen); kim boşsa altyazı silinir."""
+
+    def kart(self, tur: str, veri: dict) -> None:
+        """Bilgi kartı (hava, kur, arama, şarkı, sayaç)."""
+
+    def kompakt_yap(self, acik: bool) -> str:
+        return "Bu modda HUD penceresi yok."
+
+
+KOMPAKT_BOYUT = (260, 316)  # mantıksal piksel (ekran ölçeğiyle çarpılır)
+HUD_AYAR = None  # main.py'de config.VERI / "hud.json" olarak ayarlanır
+HWND_TOPMOST, HWND_NOTOPMOST = wintypes.HWND(-1), wintypes.HWND(-2)
+SWP_NOACTIVATE, SWP_SHOWWINDOW = 0x0010, 0x0040
+
+
+class _MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
+                ("dwFlags", wintypes.DWORD)]
+
+
+def _calisma_alani(hwnd) -> wintypes.RECT:
+    """Pencerenin bulunduğu monitörün görev çubuğu hariç alanı (fiziksel piksel)."""
+    u = ctypes.windll.user32
+    u.MonitorFromWindow.restype = wintypes.HMONITOR
+    mon = u.MonitorFromWindow(hwnd, 2)  # MONITOR_DEFAULTTONEAREST
+    bilgi = _MONITORINFO(cbSize=ctypes.sizeof(_MONITORINFO))
+    u.GetMonitorInfoW(mon, ctypes.byref(bilgi))
+    return bilgi.rcWork
+
 
 class HudArayuz(Arayuz):
     """pywebview penceresindeki HUD'u günceller (ui/index.html içindeki window.lotus)."""
@@ -46,6 +79,9 @@ class HudArayuz(Arayuz):
         super().__init__()
         self.pencere = None
         self.hazir = threading.Event()
+        self.kompakt = False
+        self._tam = None  # kompakta geçmeden önceki (x, y, genişlik, yükseklik)
+        self._kilit = threading.Lock()
         self._seviye = 0.0
         threading.Thread(target=self._seviye_dongusu, daemon=True).start()
 
@@ -74,6 +110,8 @@ class HudArayuz(Arayuz):
 
     def onay_goster(self, kimlik: int, baslik: str, ayrinti: str, resim: str | None = None) -> None:
         print(f"  [onay istendi] {baslik}")
+        if self.kompakt:
+            self.kompakt_yap(False)  # onay kartı küçük pencereye sığmaz
         self._js(f"lotus.onay({kimlik}, {json.dumps(baslik)}, {json.dumps(ayrinti)}, {json.dumps(resim)})")
 
     def onay_gizle(self) -> None:
@@ -88,6 +126,83 @@ class HudArayuz(Arayuz):
 
     def ifade(self, ad: str, sure: float = 0) -> None:
         self._js(f"lotus.ifade({json.dumps(ad)}, {float(sure)})")
+
+    def altyazi(self, kim: str, metin: str) -> None:
+        self._js(f"lotus.altyazi({json.dumps(kim)}, {json.dumps(metin)})")
+
+    def kart(self, tur: str, veri: dict) -> None:
+        self._js(f"lotus.kart({json.dumps(tur)}, {json.dumps(veri, ensure_ascii=False, default=str)})")
+
+    # ---- kompakt mod: ekranın köşesinde, her zaman üstte duran küçük pencere
+    # NOT: Boyut/konum/"her zaman üstte" doğrudan Win32 SetWindowPos (ctypes) ile yapılır. pywebview'in
+    # on_top özelliği .NET üzerinden pencere iş parçacığı dışından ayarlanıyor ve Python kilidini (GIL)
+    # tutarak bekliyor; aynı anda HUD'dan bir düğme çağrısı gelirse uygulama kilitleniyordu.
+    # ctypes çağrıları beklerken GIL'i bırakır, kilitlenme olmaz.
+    def kompakt_yap(self, acik: bool) -> str:
+        if self.pencere is None:
+            return "HUD penceresi hazır değil."
+        with self._kilit:
+            if acik == self.kompakt:
+                return "Zaten " + ("kompakt" if acik else "tam") + " görünümde."
+            hwnd = self._hwnd()
+            if not hwnd:
+                return "Lotus penceresi bulunamadı."
+            u = ctypes.windll.user32
+            if acik:
+                r = wintypes.RECT()
+                u.GetWindowRect(hwnd, ctypes.byref(r))
+                self._tam = (r.left, r.top, r.right - r.left, r.bottom - r.top)  # fiziksel piksel
+                olcek = (u.GetDpiForWindow(hwnd) or 96) / 96
+                w, h = (round(x * olcek) for x in KOMPAKT_BOYUT)
+                alan = _calisma_alani(hwnd)  # görev çubuğu hariç, pencerenin bulunduğu monitör
+                bosluk = round(16 * olcek)
+                self._js("lotus.kompakt(true)")
+                u.SetWindowPos(hwnd, HWND_TOPMOST, alan.right - w - bosluk, alan.bottom - h - bosluk, w, h,
+                               SWP_NOACTIVATE | SWP_SHOWWINDOW)
+            else:
+                x, y, w, h = self._tam or (100, 100, 440, 700)
+                u.SetWindowPos(hwnd, HWND_NOTOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW)
+                self._js("lotus.kompakt(false)")
+            self.kompakt = acik
+            self._ayar_kaydet()
+        return "Kompakt görünüme geçildi." if acik else "Tam görünüme geçildi."
+
+    def _hwnd(self) -> int:
+        """Bu işlemin, başlığı pencere başlığıyla aynı olan üst düzey penceresi (pythonnet kullanmadan)."""
+        if self.__dict__.get("_hwnd_onbellek") and ctypes.windll.user32.IsWindow(self._hwnd_onbellek):
+            return self._hwnd_onbellek
+        u, pid, bulunan = ctypes.windll.user32, os.getpid(), []
+        baslik = getattr(self.pencere, "title", "Lotus")
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def cb(h, _):
+            p = wintypes.DWORD()
+            u.GetWindowThreadProcessId(h, ctypes.byref(p))
+            if p.value == pid:
+                n = u.GetWindowTextLengthW(h)
+                t = ctypes.create_unicode_buffer(n + 1)
+                u.GetWindowTextW(h, t, n + 1)
+                if t.value == baslik:
+                    bulunan.append(h)
+                    return False
+            return True
+        u.EnumWindows(cb, 0)
+        self._hwnd_onbellek = bulunan[0] if bulunan else 0
+        return self._hwnd_onbellek
+
+    def _ayar_kaydet(self) -> None:
+        if HUD_AYAR is None:
+            return
+        try:
+            HUD_AYAR.write_text(json.dumps({"kompakt": self.kompakt}), encoding="utf-8")
+        except OSError:
+            pass
+
+    def kayitli_kompakt(self) -> bool:
+        try:
+            return bool(json.loads(HUD_AYAR.read_text(encoding="utf-8")).get("kompakt"))
+        except (OSError, ValueError, AttributeError):
+            return False
 
     def _seviye_dongusu(self) -> None:
         son = -1.0
@@ -110,6 +225,7 @@ class Api:
         self._onay = None
         self._sus = None
         self._kurulum_bitti = None  # ilk kurulumda anahtar kaydedilince set edilir
+        self._arayuz = None  # HudArayuz (kompakt mod için)
 
     def sus(self):
         """HUD'daki sustur düğmesi."""
@@ -135,6 +251,25 @@ class Api:
 
     def kucult(self):
         self._pencere.minimize()
+
+    def kompakt(self, acik):
+        """Kompakt (köşede yüzen) / tam görünüm düğmesi."""
+        if self._arayuz is not None:
+            self._arayuz.kompakt_yap(bool(acik))
+
+    def ac(self, url):
+        """Kartlardaki kaynak bağlantıları: sadece http(s) adresleri tarayıcıda açılır."""
+        url = str(url)
+        if url.startswith(("https://", "http://")):
+            import webbrowser
+            webbrowser.open(url)
+
+    def medya(self, komut):
+        """Şarkı kartındaki önceki / oynat-duraklat / sonraki düğmeleri."""
+        from .araclar import VK_MEDYA, _tus_bas
+        vk = VK_MEDYA.get(str(komut))
+        if vk is not None:
+            _tus_bas(vk)
 
     def kapat(self):
         self._pencere.destroy()
