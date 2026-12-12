@@ -56,11 +56,12 @@ Lotus, bilgisayarında arka planda bekleyen ve **"Lotus"** diye seslendiğinde u
 | 🗂️ **Sekmeler** | "Hangi sekmeler açık?", "Instagram sekmesini kapat", "Bütün sekmeleri kapat" (Chrome, Edge, Brave, Opera, Vivaldi; çok sekme kapatılacaksa önce onay ister) |
 | ⏰ **Zaman** | "10 dakika sonra hatırlat", "Hafta içi her sabah 07:30'a alarm kur" |
 | 📝 **Notlar** | Not alma, notları okuma, yapılacaklar listesi |
+| 〰️ **Deprem** | "Son depremler", "Az önce deprem mi oldu?". Türkiye'de 4,5 ve üstü ya da şehrine 100 km içinde 3,5 ve üstü bir deprem olursa kendiliğinden haber verir (AFAD, ulaşılamazsa Kandilli). Kartta büyüklük, yer, saat, derinlik ve şehrine uzaklık görünür. Oyun oynarken, Lotus meşgulken ya da bilgisayar başında değilken 5'in altındaki depremler sadece kart olarak gösterilir. Bilgi AFAD'a ulaşılamadığı için Kandilli'den geldiyse bu belirtilir. **Bu bir erken uyarı sistemi değildir. Bilgiler deprem olduktan birkaç dakika sonra gelir.** |
 | 🧮 **Hesap** | "2350'nin yüzde 18'i kaç?", "72 Fahrenheit kaç derece?", "Yılbaşına kaç gün var?" |
 | 🇬🇧 **İngilizce** | "İngilizce pratik yapalım, seviyem B1": hatalarını düzeltir, kelime öğretir, aralıklı tekrarla test eder |
 | 🧹 **Bakım** | "Bilgisayarıma bakım yap": disk, geçici dosyalar, geri dönüşüm kutusu, başlangıç programları, büyük dosyalar |
 | 🪷 **HUD** | Canlı altyazı (ne duyduğu ve ne söylediği), sen konuşurken mor, Lotus konuşurken turkuaz dalgalanan ses halkası, köşede yüzen kompakt mod |
-| 🃏 **Bilgi kartları** | Hava durumu, kur (7 günlük grafikle), internet araması (tıklanabilir kaynaklar), çalan şarkı (oynat/duraklat düğmeleri), geri sayan hatırlatıcı ve alarm |
+| 🃏 **Bilgi kartları** | Hava durumu, kur (7 günlük grafikle), internet araması (tıklanabilir kaynaklar), çalan şarkı (oynat/duraklat düğmeleri), geri sayan hatırlatıcı ve alarm, deprem |
 | 🎮 **Oyun modu** | Tam ekran bir oyun açılınca kendiliğinden devreye girer. Lotus küçülür ve tek cümleyle cevap verir |
 | 🎭 **Kişilik** | "Şaka yap", "Ciddi ol", "Dramatik ol", "Bana daha az takıl" |
 
@@ -162,7 +163,10 @@ Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)
 | `LIVE_SES` | `Zephyr` | Live sesi (Kore, Aoede, Leda, Despina, Sulafat…) |
 | `LOTUS_SES` | `tr-TR-EmelNeural` | Klasik moddaki Edge sesi |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Klasik mod, özetler ve arama için model |
-| `VARSAYILAN_SEHIR` | `İstanbul` | Hava durumu |
+| `VARSAYILAN_SEHIR` | `İstanbul` | Hava durumu ve depremin şehrine uzaklığı |
+| `DEPREM_BILDIRIM` | `1` | `0` yapılırsa deprem bildirimi tamamen kapanır (`son_depremler` sorusu yine çalışır) |
+| `DEPREM_ESIK` | `4.5` | Türkiye'nin herhangi bir yerinde bu büyüklük ve üstü bildirilir |
+| `DEPREM_YAKIN_ESIK` / `DEPREM_YAKIN_KM` | `3.5` / `100` | Şehrine bu mesafe içindeki bu büyüklük ve üstü depremler de bildirilir |
 | `WHISPER_MODEL` / `UYANDIRMA_MODELI` | `small` / `tiny` | Ses tanıma modelleri |
 | `WHISPER_DEVICE` | `cpu` | NVIDIA ekran kartında `cuda` (CUDA kütüphaneleri gerekir) |
 | `WHISPER_CEKIRDEK` / `UYANDIRMA_CEKIRDEK` | `4` / `2` | Ses tanıma modellerinin kullanabileceği işlemci çekirdeği. Düşürmek oyunlara yer açar, tanımayı biraz yavaşlatır |

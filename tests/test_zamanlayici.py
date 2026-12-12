@@ -156,7 +156,7 @@ def test_bozuk_dosya_bos_baslar(saat):
 # ---------------------------------------------------------------- zamanı gelenler (_kontrol)
 
 
-def _kontrol(saat, kayitlar):
+def _kontrol(saat, kayitlar, bekleniyor=True):
     gelen, bitti = [], threading.Event()
 
     def hatirlat(m):
@@ -165,7 +165,7 @@ def _kontrol(saat, kayitlar):
     z = zm.Zamanlayici(hatirlat)
     z.kayitlar = kayitlar
     z._kontrol()
-    bitti.wait(1)
+    bitti.wait(1 if bekleniyor else 0.15)  # söylenmemesi gereken durumda tam 1 sn beklemeye gerek yok
     return z, gelen
 
 
@@ -180,12 +180,13 @@ def test_kacirilan_hatirlatma_saatiyle_soylenir(saat):
 
 
 def test_cok_eski_kacirilan_soylenmez_ama_tekrari_ileri_alinir(saat):
-    z, gelen = _kontrol(saat, [{"zaman": "2026-03-06T07:30:00", "mesaj": "uyan", "tekrar": "hafta_ici"}])
+    z, gelen = _kontrol(saat, [{"zaman": "2026-03-06T07:30:00", "mesaj": "uyan", "tekrar": "hafta_ici"}],
+                        bekleniyor=False)
     assert gelen == []
     assert z.kayitlar[0]["zaman"] == "2026-03-11T07:30:00"  # bir sonraki hafta içi, şu andan sonra
 
 
 def test_zamani_gelmemis_dokunulmaz(saat):
     kayit = {"zaman": "2026-03-10T09:05:00", "mesaj": "x", "tekrar": "yok"}
-    z, gelen = _kontrol(saat, [dict(kayit)])
+    z, gelen = _kontrol(saat, [dict(kayit)], bekleniyor=False)
     assert gelen == [] and z.kayitlar == [kayit]

@@ -36,6 +36,7 @@ from lotus.onay import KonsolOnay, Onay  # noqa: E402
 from lotus.yardimci import kapanis_mi, sistem_mesaji  # noqa: E402
 from lotus.uzun_hafiza import KayitliGecmis, UzunHafiza  # noqa: E402
 from lotus.yetenekler import bakim, ekran, gunluk, hesap, internet, kontrol, spotify  # noqa: E402
+from lotus.yetenekler.deprem import DepremTakip  # noqa: E402
 from lotus.yetenekler.takilma import Takilma  # noqa: E402
 from lotus.yetenekler.ingilizce import Ingilizce  # noqa: E402
 from lotus.yetenekler.kisilik import Kisilik  # noqa: E402
@@ -50,12 +51,14 @@ def anahtar_var_mi() -> bool:
     return bool(config.GEMINI_API_KEY) and not config.GEMINI_API_KEY.startswith("BURAYA")
 
 
-def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musait=None):
-    """Temel araçlar + yetenek modülleri. (araclar, servisler) döndürür; servisler: zamanlayici, takilma, uzun.
-    takil(durum): Lotus'un kendiliğinden konuşma isteği; musait(): Lotus şu an boşta mı."""
+def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musait=None, deprem_bildir=None):
+    """Temel araçlar + yetenek modülleri. (araclar, servisler) döndürür; servisler: zamanlayici, takilma, uzun,
+    deprem. takil(durum): Lotus'un kendiliğinden konuşma isteği; musait(): Lotus şu an boşta mı;
+    deprem_bildir(metin): deprem bildirimini (aynı kuyruktan) sesli söyletir."""
     zamanlayici = Zamanlayici(hatirlat)
     notlar = Notlar()
     takilma = Takilma(takil or (lambda d: None), musait or (lambda: True))
+    deprem = DepremTakip(deprem_bildir or (lambda m: None), musait or (lambda: True))
     uzun = UzunHafiza(hafiza)
     def hud_gorunumu(kompakt: bool) -> str:
         """Lotus penceresini (HUD) küçük/kompakt görünüme ya da tam görünüme alır. Kompakt görünümde pencere
@@ -66,11 +69,11 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
     ek = ([hud_gorunumu] + ekran.araclar(onay) + kontrol.araclar() + sistem.araclar() + zamanlayici.araclar()
           + notlar.araclar() + spotify.araclar(onay) + Kisilik(arayuz).araclar() + Ingilizce().araclar()
           + bakim.araclar(onay) + hesap.araclar() + takilma.araclar() + internet.araclar()
-          + uzun.araclar(onay))
+          + uzun.araclar(onay) + deprem.araclar())
     araclar = araclari_olustur(hafiza, onay, ek)
     ada_gore = {f.__name__: f for f in araclar}
     araclar += gunluk.araclar(ada_gore["saat_ve_tarih"], ada_gore["hava_durumu"], zamanlayici, notlar)
-    return araclar, SimpleNamespace(zamanlayici=zamanlayici, takilma=takilma, uzun=uzun)
+    return araclar, SimpleNamespace(zamanlayici=zamanlayici, takilma=takilma, uzun=uzun, deprem=deprem)
 
 
 def yazi_modu(sessiz: bool) -> None:
@@ -127,7 +130,8 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                               or (canli is not None and canli.hoparlor.caliyor))
         araclar, servis = tum_araclar(
             arayuz, hafiza, onay, hatirlat, sistem,
-            takil=lambda d: api._kuyruk.put(("takilma", d)), musait=lambda: musait())
+            takil=lambda d: api._kuyruk.put(("takilma", d)), musait=lambda: musait(),
+            deprem_bildir=lambda m: api._kuyruk.put(("deprem", m)))
         beyin = Beyin(araclar, hafiza, gecmis)
         kulak = Kulak(agiz, arayuz)
         api._kulak = kulak
@@ -144,6 +148,7 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         servis.zamanlayici.basla()
         servis.takilma.basla()
         servis.uzun.basla()
+        servis.deprem.basla()
     except Exception as e:
         logging.exception("Başlatma hatası")
         arayuz.durum("hata")

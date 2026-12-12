@@ -112,6 +112,14 @@ def _hassas_mi(p: Path) -> bool:
     return any(gercek_ad.startswith(k) for k in korunan)
 
 
+def konum_bul(sehir: str) -> dict | None:
+    """Şehrin konumu (Open-Meteo geocoding): {'name', 'latitude', 'longitude', ...} ya da bulunamazsa None.
+    Ağ hatasında httpx.HTTPError fırlatır. Hava durumu ve deprem uzaklığı bunu kullanır."""
+    konum = httpx.get("https://geocoding-api.open-meteo.com/v1/search",
+                      params={"name": sehir, "count": 1, "language": "tr"}, timeout=10).json()
+    return (konum.get("results") or [None])[0]
+
+
 def _gez(kok: Path, derinlik: int, sinir: int):
     """kok altındaki dosyaları en fazla `derinlik` seviye, en fazla `sinir` adet gezer."""
     say = 0
@@ -186,11 +194,9 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         Kullanıcı şehir söylemediyse sehir parametresine boş metin ver."""
         sehir = sehir.strip() or config.VARSAYILAN_SEHIR
         try:
-            konum = httpx.get("https://geocoding-api.open-meteo.com/v1/search",
-                              params={"name": sehir, "count": 1, "language": "tr"}, timeout=10).json()
-            if not konum.get("results"):
+            yer = konum_bul(sehir)
+            if not yer:
                 return f"'{sehir}' adlı bir yer bulunamadı."
-            yer = konum["results"][0]
             v = httpx.get("https://api.open-meteo.com/v1/forecast", params={
                 "latitude": yer["latitude"], "longitude": yer["longitude"], "timezone": "auto",
                 "current": "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m",

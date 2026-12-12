@@ -90,6 +90,20 @@ OTOMATIK_OYUN_MODU = os.getenv("OTOMATIK_OYUN_MODU", "1").strip() == "1"
 
 VARSAYILAN_SEHIR = os.getenv("VARSAYILAN_SEHIR", "İstanbul").strip()
 
+
+def _ondalik(ad: str, varsayilan: float) -> float:
+    try:
+        return float(os.getenv(ad, "").strip().replace(",", "."))
+    except ValueError:
+        return varsayilan
+
+
+# Deprem bildirimi (AFAD, ulaşılamazsa Kandilli). Erken uyarı DEĞİLDİR: bilgi deprem olduktan dakikalar sonra gelir.
+DEPREM_BILDIRIM = os.getenv("DEPREM_BILDIRIM", "1").strip() != "0"
+DEPREM_ESIK = _ondalik("DEPREM_ESIK", 4.5)            # Türkiye'nin herhangi bir yerinde bu büyüklük ve üstü
+DEPREM_YAKIN_ESIK = _ondalik("DEPREM_YAKIN_ESIK", 3.5)  # VARSAYILAN_SEHIR'e DEPREM_YAKIN_KM içinde bu ve üstü
+DEPREM_YAKIN_KM = _ondalik("DEPREM_YAKIN_KM", 100)
+
 # 1: Lotus sadece adı geçen cümlelere cevap verir (istisnalar: sadece "Lotus" deyince ya da Lotus soru
 #    sorunca bir sonraki cümle; onay kartı açıkken evet/hayır). 0: adından sonra TAKIP_SURESI boyunca sohbet.
 SADECE_ISIMLE = os.getenv("SADECE_ISIMLE", "1").strip() == "1"

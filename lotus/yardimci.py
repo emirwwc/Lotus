@@ -97,6 +97,12 @@ def sistem_mesaji(olay: tuple):
     tur, ayrinti = olay[0], olay[1]
     if tur == "hatirlatma":
         return f"[Sistem] Hatırlatma zamanı geldi. Kullanıcıya kısaca şunu hatırlat: {ayrinti}"
+    if tur == "deprem":
+        return ("[Sistem] Deprem bilgisi geldi (kullanıcı bir şey sormadı, sen bildiriyorsun): " + ayrinti
+                + " Bunu kullanıcıya sakin, kısa (en fazla iki cümle) ve panik yaratmayan bir dille söyle. "
+                "Kişilik modun ne olursa olsun şaka ya da espri yapma, abartma; hasar, artçı ya da yeni deprem "
+                "tahmini yapma. Bilgide «Kandilli'ye göre» gibi bir kaynak yazıyorsa onu da söyle. "
+                "Gerekirse resmî açıklamaları AFAD'dan takip etmesini söyle.")
     if tur == "takilma":
         return ("[Sistem] Kullanıcı bir şey sormadı; sen kendiliğinden konuşuyorsun. Durum: " + ayrinti
                 + " Kişiliğine uygun, en fazla iki cümle söyle; ısrarcı olma.")

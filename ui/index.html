@@ -222,6 +222,14 @@
   .kart-sayac.bitti { border-color: rgba(251, 191, 36, .55); }
   .kart-sayac.bitti .sy-kalan { color: #fbbf24; }
   .kart-sayac.bitti .sy-cubuk i { background: #fbbf24; }
+  /* deprem (sakin renkler: kırmızı alarm değil, bilgi) */
+  .dp-ana { display: flex; align-items: center; gap: 12px; }
+  .dp-buyukluk { font-size: 30px; font-weight: 300; color: #fff; line-height: 1; font-variant-numeric: tabular-nums; }
+  .dp-buyukluk small { font-size: 10px; color: var(--muted); margin-left: 3px; }
+  .dp-yer { font-weight: 600; }
+  .dp-alt { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; color: var(--muted); font-size: 11px; }
+  .kart-deprem.dp-orta { border-color: rgba(251, 191, 36, .45); }
+  .kart-deprem.dp-buyuk { border-color: rgba(251, 146, 60, .65); }
 
   /* ---- kompakt mod: köşede, her zaman üstte duran küçük nilüfer */
   #btnKompakt .tam { display: none; }
@@ -564,6 +572,20 @@ const KARTLAR = {
         md('M18 5v14M5 5l10 7-10 7z', 'Sonraki', medya('sonraki')),
         v.url ? md('M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5', 'Tarayıcıda aç',
                    () => api() && api().ac(v.url)) : null));
+  },
+  deprem(v) {
+    // Yer/kaynak dış kaynaklı metin: sadece yap() ile (düz metin düğümü) yazılır, asla HTML olarak değil.
+    const b = Number(v.buyukluk) || 0;
+    const d = yap('div', null,
+      ust('〰️ Deprem', v.kaynak ? yap('span', null, String(v.kaynak) + "'ye göre") : null),  // sadece AFAD dışı kaynakta
+      yap('div', 'dp-ana',
+        yap('div', 'dp-buyukluk', sayi(b, 1), v.tur ? yap('small', null, String(v.tur)) : null),
+        yap('div', null, yap('div', 'dp-yer', String(v.yer || '')), yap('div', 'soluk', `${v.tarih || ''} ${v.saat || ''}`))),
+      yap('div', 'dp-alt',
+        v.derinlik === null || v.derinlik === undefined ? null : yap('span', null, `Derinlik ${sayi(v.derinlik, 1)} km`),
+        v.uzaklik === null || v.uzaklik === undefined ? null : yap('span', null, `${String(v.sehir || '')} şehrine ${sayi(v.uzaklik, 0)} km`)));
+    d.classList.add(b >= 5 ? 'dp-buyuk' : b >= 4 ? 'dp-orta' : 'dp-kucuk');
+    return d;
   },
   sayac(v) {
     const d = yap('div', null,

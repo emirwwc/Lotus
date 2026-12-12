@@ -45,7 +45,7 @@ class Arayuz:
         """Canlı altyazı: kim 'sen' (duyulan) ya da 'lotus' (söylenen); kim boşsa altyazı silinir."""
 
     def kart(self, tur: str, veri: dict) -> None:
-        """Bilgi kartı (hava, kur, arama, şarkı, sayaç)."""
+        """Bilgi kartı (hava, kur, arama, şarkı, sayaç, deprem)."""
 
     def kompakt_yap(self, acik: bool) -> str:
         return "Bu modda HUD penceresi yok."
