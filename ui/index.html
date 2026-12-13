@@ -399,7 +399,52 @@ const IFADELER = {
   sakin:     { ton: [147, 197, 253], k: .28, hiz: .55,  zipla: 0,  titre: 0,   acik: 0,    parlak: .9,  salla: 0,   nefes: .5 },
   uykulu:    { ton: [129, 140, 248], k: .3,  hiz: .3,   zipla: 0,  titre: 0,   acik: -.14, parlak: .65, salla: .05, nefes: .35 },
   dusunceli: { ton: [196, 181, 253], k: .3,  hiz: .7,   zipla: 0,  titre: 0,   acik: -.03, parlak: .95, salla: 0,   nefes: .6 },
+  // anlık duygular (duygu_goster aracı, birkaç saniye)
+  mutlu:     { ton: [253, 186, 116], k: .6,  hiz: 1.4,  zipla: 3,  titre: 0,   acik: .08,  parlak: 1.15, salla: 0,  nefes: 1.5 },
+  utangac:   { ton: [251, 146, 180], k: .75, hiz: .8,   zipla: 0,  titre: 0,   acik: -.06, parlak: 1,   salla: .05, nefes: .9 },
+  kiskanc:   { ton: [163, 230, 53],  k: .75, hiz: .9,   zipla: 0,  titre: 0,   acik: -.03, parlak: 1,   salla: .1,  nefes: .8 },
+  uzgun:     { ton: [96, 165, 250],  k: .68, hiz: .5,   zipla: 0,  titre: 0,   acik: -.12, parlak: .75, salla: 0,   nefes: .5 },
+  kus:       { ton: [248, 113, 113], k: .6,  hiz: .6,   zipla: 0,  titre: 0,   acik: -.1,  parlak: .9,  salla: 0,   nefes: .7 },
+  saskin:    { ton: [250, 204, 21],  k: .6,  hiz: 1.2,  zipla: 0,  titre: 0,   acik: .18,  parlak: 1.3, salla: 0,   nefes: 1 },
+  heyecanli: { ton: [244, 114, 182], k: .8,  hiz: 2,    zipla: 6,  titre: .02, acik: .12,  parlak: 1.3, salla: 0,   nefes: 2.5 },
+  endiseli:  { ton: [196, 181, 253], k: .52, hiz: 1.1,  zipla: 0,  titre: .025, acik: -.05, parlak: .95, salla: 0,  nefes: 1.3 },
 };
+// Gözler ("minik noktalar", çekirdeğin üstünde): her ifadenin göz hali. Sayısal alanlar ifade gibi hedefe yumuşakça
+// kayar; biçim değişimi (kavis: ^ ^ kemer, yildiz, kucuk: küçük göz) kısa bir göz kırpmasıyla geçer.
+// acik: göz açıklığı, bakX/bakY: bakış yönü, ust: üst kapağın inişi, kapakAci: > 0 kızgın, < 0 üzgün kapak eğimi,
+// boy: göz boyu, kas/kasY: kaş eğimi ve yüksekliği, yanak, gozyasi, ter, ofke (sinir işareti), bakKay: sağa sola kaçan bakış.
+const GOZ_VARSAYILAN = { acik: 1, bakX: 0, bakY: 0, ust: 0, kapakAci: 0, boy: 1, kas: 0, kasY: 0, yanak: 0,
+                         gozyasi: 0, ter: 0, ofke: 0, bakKay: 0, kavis: 0, yildiz: 0, kucuk: 0 };
+const GOZLER = {
+  normal:    {},
+  neseli:    { kavis: 1, yanak: .3 },
+  kahkaha:   { kavis: 1, yanak: .6 },
+  alayci:    { bakX: .5, ust: .35, kapakAci: .1 },
+  sicak:     { ust: .1, yanak: .45 },
+  dramatik:  { boy: 1.15, kas: -.5, kasY: .4 },
+  ciddi:     { ust: .22 },
+  sakin:     { ust: .15 },
+  uykulu:    { ust: .55, bakY: .3 },
+  dusunceli: { bakX: .6, bakY: -.55 },
+  mutlu:     { kavis: 1, yanak: .55 },
+  utangac:   { bakX: .5, bakY: .55, ust: .3, boy: .9, yanak: 1 },
+  kiskanc:   { bakX: .85, ust: .5, kapakAci: .25, kas: .5 },
+  uzgun:     { bakY: .45, ust: .28, kapakAci: -.45, kas: -1, gozyasi: 1 },
+  kus:       { bakX: -.9, bakY: -.1, ust: .45, kapakAci: .45, kas: .9, ofke: 1 },
+  saskin:    { boy: 1.3, kas: -.6, kasY: .6, kucuk: 1 },
+  heyecanli: { yildiz: 1, boy: 1.15, yanak: .4 },
+  endiseli:  { ust: .12, kapakAci: -.3, kas: -.8, bakKay: 1, ter: 1 },
+};
+const GOZ_TAM = Object.fromEntries(Object.entries(GOZLER).map(([ad, g]) => [ad, { ...GOZ_VARSAYILAN, ...g }]));
+const GOZ_KAPALI = { ...GOZ_VARSAYILAN, acik: 0 };  // mikrofon kapalı: gözler kapalı çizgi
+const GOZ_SAYISAL = ['acik', 'bakX', 'bakY', 'ust', 'kapakAci', 'boy', 'kas', 'kasY', 'yanak', 'gozyasi', 'ter', 'ofke', 'bakKay'];
+const GOZ_BICIM = ['kavis', 'yildiz', 'kucuk'];
+const goz = { ...GOZ_VARSAYILAN }, gozBicim = { kavis: 0, yildiz: 0, kucuk: 0 };
+const BICIM_GECIS_MS = 200, KIRPMA_MS = 150, KOYU = '#071219';
+let bicimGecis = -1e9, kirpBas = -1e9, kirpSonraki = 3000;
+// Şakacı duygular: deprem kartı gösterilirken (ve sonraki 2 dakika) bastırılır.
+const SAKACI = new Set(['kiskanc', 'kus', 'heyecanli', 'kahkaha']);
+let depremBitis = 0;
 const IFADE_ALANLARI = ['k', 'hiz', 'zipla', 'titre', 'acik', 'parlak', 'salla', 'nefes'];
 let kaliciIfade = 'normal', anlikIfade = null, anlikBitis = 0;
 const ifade = { ...IFADELER.normal, ton: [0, 0, 0] };
@@ -440,6 +485,10 @@ window.lotus = {
     let d;
     try { d = f(v); } catch (e) { console.error(e); return; }
     d.classList.add('kart', 'kart-' + tur);
+    if (tur === 'deprem') {  // deprem bilgisi: şakacı duygu yok
+      depremBitis = performance.now() + 120000;
+      if (SAKACI.has(anlikIfade)) anlikIfade = null;
+    }
     el.log.append(d);
     while (el.log.children.length > 60) el.log.firstChild.remove();
     el.log.scrollTop = el.log.scrollHeight;
@@ -481,6 +530,7 @@ window.lotus = {
   kurulumKapat() { $('kurulum').classList.remove('acik'); },
   ifade(ad, sure) {
     if (!IFADELER[ad]) return;
+    if (sure > 0 && SAKACI.has(ad) && performance.now() < depremBitis) return;
     if (sure > 0) { anlikIfade = ad; anlikBitis = performance.now() + sure * 1000; }
     else kaliciIfade = ad;
   },
@@ -690,10 +740,22 @@ function kare(simdi) {
   // ifade: hedefe yumuşakça geç (hata/onay/sessiz gibi uyarı durumlarında ifade bastırılır)
   if (anlikIfade && simdi > anlikBitis) anlikIfade = null;
   const uyari = durum === 'hata' || durum === 'onay' || durum === 'sessiz' || durum === 'baslatiliyor';
-  const hedefIfade = IFADELER[uyari ? 'normal' : (anlikIfade || kaliciIfade)];
+  const ifadeAdi = uyari ? 'normal' : (anlikIfade || kaliciIfade);
+  const hedefIfade = IFADELER[ifadeAdi];
   const yum = anlikIfade ? .12 : .03;
   for (const a of IFADE_ALANLARI) ifade[a] += (hedefIfade[a] - ifade[a]) * yum;
   if (hedefIfade.ton) ifade.ton = ifade.ton.map((v, i) => v + (hedefIfade.ton[i] - v) * yum * 2);
+  // gözler: uyarı durumlarında normal, mikrofon kapalıyken kapalı
+  const hedefGoz = durum === 'sessiz' ? GOZ_KAPALI : (GOZ_TAM[ifadeAdi] || GOZ_TAM.normal);
+  const gyum = Math.min(1, yum * 1.6);
+  for (const a of GOZ_SAYISAL) goz[a] += (hedefGoz[a] - goz[a]) * gyum;
+  const bicimFarkli = GOZ_BICIM.some(a => hedefGoz[a] !== gozBicim[a]);
+  let gp = (simdi - bicimGecis) / BICIM_GECIS_MS;
+  if (bicimFarkli && gp >= 1) { bicimGecis = simdi; gp = 0; }        // biçim değişimi: kırp,
+  if (bicimFarkli && gp >= .5) for (const a of GOZ_BICIM) gozBicim[a] = hedefGoz[a];  // kapak kapalıyken değiştir
+  if (simdi > kirpSonraki) { kirpBas = simdi; kirpSonraki = simdi + 2600 + Math.random() * 3400; }
+  const kp = (simdi - kirpBas) / KIRPMA_MS;
+  const kirp = Math.max(kp >= 0 && kp < 1 ? Math.sin(kp * Math.PI) : 0, gp < 1 ? Math.sin(gp * Math.PI) : 0);
 
   aktif += (x.a * ifade.parlak - aktif) * .06;
   renk = renk.map((v, i) => v + (x.c[i] - v) * .07);
@@ -706,7 +768,7 @@ function kare(simdi) {
   const lv = Math.max(0, (dusun ? .18 + .18 * nefes : seviye) + ifade.acik);
   const hiz = (dusun ? 3.5 : 1) * ifade.hiz;
   aci1 += dt * .12 * hiz; aci2 -= dt * .35 * hiz; aci3 += dt * .06 * hiz;
-  zipFaz += dt * (anlikIfade === 'kahkaha' ? 11 : 3.2);
+  zipFaz += dt * (anlikIfade === 'kahkaha' ? 11 : anlikIfade === 'heyecanli' ? 7 : 3.2);
   sallaFaz += dt * 1.1;
 
   cx.clearRect(0, 0, W, H);
@@ -797,10 +859,87 @@ function kare(simdi) {
   cg.addColorStop(1, col(0));
   cx.fillStyle = cg; cx.beginPath(); cx.arc(0, 0, cr * 2.3, 0, Math.PI * 2); cx.fill();
 
+  gozleriCiz(base, t, kirp);
+
   cx.restore();
   requestAnimationFrame(kare);
 }
 requestAnimationFrame(kare);
+
+// ---- gözler ("minik noktalar"): koyu oval gözler, parıltı noktası; gerektiğinde kaş, yanak, gözyaşı, ter, sinir işareti
+function kemerYolu(w, h) { cx.beginPath(); cx.moveTo(-w, h * .35); cx.quadraticCurveTo(0, -h * 1.1, w, h * .35); }
+function yildizYolu(r) {
+  cx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * .38 : r;
+    i ? cx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : cx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  cx.closePath();
+}
+function kapakKirp(s, h, taraf) {  // üst göz kapağı: ust kadar iner; kapakAci > 0 iç köşe aşağı (kızgın), < 0 dış köşe aşağı
+  if (goz.ust < .01 && Math.abs(goz.kapakAci) < .01) return;
+  const e = -taraf * goz.kapakAci, ly = -h + goz.ust * 2 * h;
+  cx.beginPath();
+  cx.moveTo(-3 * s, ly - e * 3 * s); cx.lineTo(3 * s, ly + e * 3 * s); cx.lineTo(3 * s, 4 * s); cx.lineTo(-3 * s, 4 * s);
+  cx.closePath(); cx.clip();
+}
+function tekGoz(s, acik, taraf, kirp) {
+  const w = s * .72, h = s * 1.05 * acik;
+  if (gozBicim.kavis && kirp < .6) { kemerYolu(w, s * .8); cx.lineWidth = s * .42; cx.strokeStyle = KOYU; cx.stroke(); return; }
+  if (acik < .18 || gozBicim.kavis) {  // kapalı göz: düz çizgi
+    cx.beginPath(); cx.moveTo(-w, 0); cx.lineTo(w, 0); cx.lineWidth = s * .3; cx.strokeStyle = KOYU; cx.stroke(); return;
+  }
+  cx.save(); kapakKirp(s, h, taraf);
+  cx.beginPath(); cx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2); cx.fillStyle = KOYU; cx.fill();
+  if (gozBicim.yildiz) { yildizYolu(s * .75); cx.fillStyle = '#fff'; cx.fill(); }
+  else if (!gozBicim.kucuk) { cx.fillStyle = 'rgba(255,255,255,.9)'; cx.beginPath(); cx.arc(-w * .3, -h * .4, s * .18, 0, Math.PI * 2); cx.fill(); }
+  cx.restore();
+}
+function gozleriCiz(base, t, kirp) {
+  const s = base * .09 * goz.boy, dx = base * .15, y0 = -base * .01;
+  const acik = goz.acik * (1 - kirp * .92);
+  const kac = Math.sin(t * 2.6) > 0 ? .55 : -.55;
+  const bx = goz.bakX + (kac - goz.bakX) * goz.bakKay, by = goz.bakY;
+  cx.lineCap = 'round'; cx.lineJoin = 'round';
+  for (const taraf of [-1, 1]) {
+    cx.save(); cx.translate(taraf * dx + bx * s * .5, y0 + by * s * .45);
+    tekGoz(s, acik, taraf, kirp);
+    cx.restore();
+    if (Math.abs(goz.kas) > .03) {  // kaşlar
+      const ky = y0 - s * 1.75 - goz.kasY * s * .7, ic = taraf * dx - taraf * s * .85, dis = taraf * dx + taraf * s * .85;
+      cx.beginPath();
+      cx.moveTo(ic, ky + goz.kas * s * .5); cx.quadraticCurveTo(taraf * dx, ky - s * .2, dis, ky - goz.kas * s * .25);
+      cx.lineWidth = s * .3; cx.strokeStyle = KOYU; cx.stroke();
+    }
+    if (goz.yanak > .03) {  // yanaklar
+      const yx = taraf * dx * 1.3, yy = y0 + s * 1.45;
+      const yg = cx.createRadialGradient(yx, yy, 0, yx, yy, s * 1.1);
+      yg.addColorStop(0, `rgba(251,113,133,${.6 * goz.yanak})`); yg.addColorStop(1, 'rgba(251,113,133,0)');
+      cx.fillStyle = yg; cx.beginPath(); cx.ellipse(yx, yy, s * 1.1, s * .7, 0, 0, Math.PI * 2); cx.fill();
+    }
+  }
+  if (goz.gozyasi > .03) {  // gözyaşı (sağ göz)
+    const p = (t * .5) % 1, x = dx + s * .7, y = y0 + s * .9 + p * s * 3;
+    cx.save(); cx.globalAlpha = (1 - p) * Math.min(1, goz.gozyasi); cx.fillStyle = 'rgba(125,211,252,.95)';
+    cx.beginPath(); cx.moveTo(x, y - s * .45); cx.quadraticCurveTo(x + s * .32, y, x, y + s * .3); cx.quadraticCurveTo(x - s * .32, y, x, y - s * .45); cx.fill();
+    cx.restore();
+  }
+  if (goz.ter > .03) {  // ter damlası
+    const x = base * .3, y = -base * .2 + Math.sin(t * 3) * s * .15;
+    cx.save(); cx.globalAlpha = Math.min(1, goz.ter); cx.fillStyle = 'rgba(147,197,253,.95)';
+    cx.beginPath(); cx.moveTo(x, y - s * .7); cx.quadraticCurveTo(x + s * .5, y, x, y + s * .4); cx.quadraticCurveTo(x - s * .5, y, x, y - s * .7); cx.fill();
+    cx.restore();
+  }
+  if (goz.ofke > .03) {  // küs: sinir işareti
+    const b = 1 + .12 * Math.sin(t * 8);
+    cx.save(); cx.translate(base * .3, -base * .27); cx.scale(b, b); cx.globalAlpha = Math.min(1, goz.ofke);
+    cx.strokeStyle = '#f87171'; cx.lineWidth = s * .28; cx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      cx.rotate(Math.PI / 2); cx.beginPath(); cx.moveTo(s * .25, -s * .7); cx.quadraticCurveTo(s * .25, -s * .25, s * .7, -s * .25); cx.stroke();
+    }
+    cx.restore();
+  }
+}
 
 // ---- saat ve kontroller
 const saatGuncelle = () => el.saat.textContent = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });

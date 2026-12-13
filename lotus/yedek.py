@@ -42,8 +42,8 @@ AZAMI_ARAC_TURU = 5  # Gemini'deki maximum_remote_calls ile aynı
 # şeması tek başına ~7-8 bin jeton ettiği için her istekte sadece çekirdek araçlar + komuta en uygun EK_ARAC tanesi
 # (yerelde kelime eşleşmesiyle) kısa açıklamalarla gönderilir; sistem talimatı kısadır (beyin.sistem_metni_kisa),
 # araç sonuçları kısaltılır. Hedef (tahmini): araçsız istek ~1500, araçlı istek en fazla ~2500 jeton.
-CEKIRDEK = ("internette_ara", "saat_ve_tarih")
-EK_ARAC = 6
+CEKIRDEK = ("internette_ara", "saat_ve_tarih", "duygu_goster")  # duygu: konuşmaya göre, kelimeyle seçilemez
+EK_ARAC = 5  # çekirdek (3) + 5 = istekte en fazla 8 araç
 ACIKLAMA_SINIRI = 160     # Groq'a giden araç açıklaması (karakter)
 SONUC_SINIRI = 1200       # Groq'a giden araç sonucu (karakter)
 ARACSIZ_SINIR = 1500      # tahmini jeton

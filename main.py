@@ -45,6 +45,7 @@ from lotus.yedek import Bekleme, GroqBeyin, KomutKaydi, Yonlendirici  # noqa: E4
 from lotus.uzun_hafiza import KayitliGecmis, UzunHafiza  # noqa: E402
 from lotus.yetenekler import bakim, ekran, gunluk, hesap, internet, kontrol, spotify  # noqa: E402
 from lotus.yetenekler.deprem import DepremTakip  # noqa: E402
+from lotus.yetenekler.duygu import Duygu  # noqa: E402
 from lotus.yetenekler.takilma import Takilma  # noqa: E402
 from lotus.yetenekler.ingilizce import Ingilizce  # noqa: E402
 from lotus.yetenekler.kisilik import Kisilik  # noqa: E402
@@ -91,8 +92,10 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
         'küçül', 'kompakt moda geç', 'köşeye geç' → kompakt=True; 'büyü', 'normal/tam görünüm' → kompakt=False."""
         return arayuz.kompakt_yap(bool(kompakt))
 
+    kisilik = Kisilik(arayuz)
     ek = ([hud_gorunumu] + ekran.araclar(onay) + kontrol.araclar() + sistem.araclar() + zamanlayici.araclar()
-          + notlar.araclar() + spotify.araclar(onay) + Kisilik(arayuz).araclar() + Ingilizce().araclar()
+          + notlar.araclar() + spotify.araclar(onay) + kisilik.araclar()
+          + Duygu(arayuz, kisilik.sakaya_acik).araclar() + Ingilizce().araclar()
           + bakim.araclar(onay) + hesap.araclar() + takilma.araclar() + internet.araclar()
           + uzun.araclar(onay) + deprem.araclar())
     araclar = araclari_olustur(hafiza, onay, ek)

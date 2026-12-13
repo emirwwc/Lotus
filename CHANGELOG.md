@@ -1,5 +1,10 @@
 # Değişiklikler
 
+## 1.1.1
+
+### Yeni
+- **Anlık duygular ve gözler:** Nilüferin ortasında artık küçük gözler var; göz kırpar, etrafa bakar. Lotus konuşmanın gidişine göre birkaç saniyeliğine sevinir, utanır, şaşırır, üzülür, heyecanlanır ya da endişelenir. Başka bir asistanla kıyaslarsan şakacı bir kıskançlık, kaba bir sözde kısa bir küslük gösterir, ama istediğin işi yine yapar. Deprem ve kötü haberlerde şaka yapmaz, ciddi kalır.
+
 ## 1.1.0
 
 ### Yeni

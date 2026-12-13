@@ -10,7 +10,7 @@ Adını söyle, konuş, gerisini o halletsin.
 ![Gemini](https://img.shields.io/badge/beyin-Gemini%20Live-8E75B2?logo=googlegemini&logoColor=white)
 ![Dil](https://img.shields.io/badge/dil-T%C3%BCrk%C3%A7e-E30A17)
 [![Testler](https://github.com/emirwwc/Lotus/actions/workflows/test.yml/badge.svg)](https://github.com/emirwwc/Lotus/actions/workflows/test.yml)
-[![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.1.0-5eead4)](https://github.com/emirwwc/Lotus/releases)
+[![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.1.1-5eead4)](https://github.com/emirwwc/Lotus/releases)
 ![Lisans](https://img.shields.io/badge/lisans-t%C3%BCm%20haklar%C4%B1%20sakl%C4%B1-lightgrey)
 
 <img src="docs/hud.png" alt="Lotus HUD" width="340">
@@ -46,6 +46,8 @@ Lotus, bilgisayarında arka planda bekleyen ve **"Lotus"** diye seslendiğinde u
 - 💸 **Ücretsiz:** Gemini'nin ücretsiz API anahtarıyla çalışır.
 
 ## Neler yeni?
+**1.1.1:** Anlık duygular ve gözler: nilüferin ortasında küçük gözler var; Lotus konuşmaya göre birkaç saniyeliğine sevinir, utanır, şaşırır, üzülür ya da heyecanlanır (kıskançlık ve küslük kısa ve şakacı; deprem ve kötü haberde ciddi).
+
 **1.1.0** ([tüm değişiklikler](CHANGELOG.md)):
 - Anahtarsız deneme: kurulumda "Şimdilik anahtarsız dene" ile saat, hava, kur, deprem, hatırlatıcı, not ve hesap gibi komutlar anahtar olmadan çalışır.
 - Yalnız Groq anahtarıyla kullanım, Gemini'nin hakkı dolunca yedek beyin (Groq).

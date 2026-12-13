@@ -72,6 +72,10 @@ class Kisilik:
                 return ifade
         return MOD_IFADE.get(mod, "neseli")
 
+    def sakaya_acik(self) -> bool:
+        """Şakacı anlık duygular (kıskanç, küs, heyecanlı) gösterilebilir mi: ciddi modda ve espri 0 iken hayır."""
+        return self.veri["mod"] != "ciddi" and int(self.veri["espri"]) > 0
+
     def ifade_guncelle(self) -> None:
         if self.arayuz is not None:
             self.arayuz.ifade(self.ifade())

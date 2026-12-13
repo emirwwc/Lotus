@@ -31,6 +31,7 @@ import httpx
 from .. import config, durum, kartlar
 from ..onay import Hata
 from ..yardimci import tr_sade
+from .duygu import ciddi_an
 from .takilma import bosta_saniye
 
 AFAD_URL = "https://servisnet.afad.gov.tr/apigateway/deprem/apiv2/event/filter"
@@ -316,6 +317,7 @@ class DepremTakip:
 
     def _bildir(self, d: Deprem, uzaklik) -> None:
         sehir = (self.konum() or (None, None, config.VARSAYILAN_SEHIR))[2]
+        ciddi_an()  # bildirim sırasında şakacı duygu (kıskanç, küs, heyecanlı) gösterilmesin
         kartlar.goster("deprem", **kart_verisi(d, uzaklik, sehir))
         if d.buyukluk >= SESLI_ESIK or not (self.mesgul() or self.uzakta()):
             self.gonder(bildirim_metni(d, uzaklik, sehir))
@@ -343,6 +345,7 @@ class DepremTakip:
                                 + (f", derinlik {_ondalik(d.derinlik)} km" if d.derinlik is not None else "")
                                 + (f", {sehir} şehrine {round(u)} km" if u is not None else ""))
             en_buyuk = max(liste, key=lambda d: d.buyukluk)
+            ciddi_an()
             kartlar.goster("deprem", **kart_verisi(en_buyuk, self._uzaklik(en_buyuk), sehir))
             fazla = f" (toplam {len(liste)}, en yeni 15'i)" if len(liste) > 15 else ""
             return (f"Son {saat} saatte {_ondalik(min_b)} ve üstü depremler{fazla}, kaynak {ad}, saatler Türkiye "

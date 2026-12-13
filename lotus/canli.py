@@ -22,6 +22,7 @@ from .yardimci import kapanis_mi, sistem_mesaji
 
 CIKIS_HIZI = 24000  # Live 24 kHz 16-bit mono PCM döndürür
 SUS_KELIMELERI = {"sus", "dur", "yeter", "kes", "sessiz", "durdur", "tamam"}
+SESSIZ_ARACLAR = {"duygu_goster"}  # HUD ipucunda "Araç: …" yazmasın (yalnız ifade değişir)
 
 
 class Hoparlor:
@@ -294,7 +295,8 @@ class Canli:
         try:
             for fc in tool_call.function_calls:
                 f = self.araclar.get(fc.name)
-                self.arayuz.bilgi(f"Araç: {fc.name}")
+                if fc.name not in SESSIZ_ARACLAR:
+                    self.arayuz.bilgi(f"Araç: {fc.name}")
                 try:
                     sonuc = await asyncio.to_thread(f, **(fc.args or {})) if f else f"Bilinmeyen araç: {fc.name}"
                 except Exception as e:

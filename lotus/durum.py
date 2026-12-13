@@ -3,6 +3,7 @@
 oyun_modu = False         # tam ekran oyun/uygulama öndeyken ya da kullanıcı açınca
 oyun_modu_elle = None     # kullanıcı elle açtı/kapattıysa True/False; otomatik algılama bunu ezmez
 dil = "tr"                # ses tanıma dili; İngilizce pratik modunda "en"
+ciddi_an_bitis = 0.0      # time.monotonic(): bu ana kadar şakacı anlık duygu yok (deprem bildirimi)
 
 # Sistem talimatına eklenecek metinleri üreten fonksiyonlar (kişilik, İngilizce modu...).
 # Her Gemini oturumu başlarken çağrılır, böylece değişiklikler hemen etkili olur.
