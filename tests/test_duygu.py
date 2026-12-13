@@ -28,8 +28,8 @@ def ciddi_an_yok(monkeypatch):
     monkeypatch.setattr(durum, "ciddi_an_bitis", 0.0)
 
 
-def _arac(arayuz=None, sakaya_acik=lambda: True):
-    (f,) = Duygu(arayuz, sakaya_acik).araclar()
+def _arac(arayuz=None, sakaya_acik=lambda: True, kisilik=None):
+    (f,) = Duygu(arayuz, sakaya_acik, kisilik).araclar()
     return f
 
 
@@ -258,9 +258,8 @@ def test_gemini_talimati_duygu_ve_sinirlari_soyler(talimatlar):
     uzun, _ = talimatlar
     for parca in ["duygu_goster", "BAŞINDA", "Her cevapta değil", "ses tonun",
                   "iltifat", "sevgi", "başka bir asistanla", "kötü haber", "kabalık", "ilginç", "oyun daveti", "sağlığı",
-                  "kısa ve şakacı", "tek bir şakacı cümle", "Hıh, o seni benim kadar anlıyor mu?",
-                  "suçlu hissettirme", "sitem etme", "beni bırakma", "sadece beni kullan", "baskı",
-                  "küslüğü konuşma boyunca sürdürme", "Küsken de istenen işi",
+                  "kısa ve şakacı", "tek bir şakacı cümle",
+                  "suçlu hissettirme", "sitem etme", "baskı", "küslüğü konuşma boyunca sürdürme", "Küsken de istenen işi",
                   "Deprem, kötü haber, sağlık ve acil durumlarda şaka, kıskançlık ya da küslük YOK",
                   "hiçbir şey açmaz, göndermez"]:
         assert parca in uzun, parca
@@ -268,12 +267,186 @@ def test_gemini_talimati_duygu_ve_sinirlari_soyler(talimatlar):
         assert ad in uzun, ad
 
 
+def _duygu_bolumu(uzun):
+    return uzun[uzun.index("Anlık duygular"):uzun.index("Oturum başlangıcı")]
+
+
+def test_talimatta_tirnak_icinde_hazir_duygu_cumlesi_yok(talimatlar):
+    """Model hazır örnek cümleyi kopyalayıp her seferinde aynı şeyi söylüyordu: tırnak içinde cümle kalmasın."""
+    uzun, kisa = talimatlar
+    for metin in (_duygu_bolumu(uzun), kisa[kisa.index("Duygu:"):]):
+        tirnakli = re.findall(r"[\"“”'‘’]([^\"“”'‘’]*)[\"“”'‘’]", metin)
+        assert not [t for t in tirnakli if " " in t.strip()], tirnakli
+    assert "Hıh" not in uzun and "Hıh" not in kisa
+
+
+def test_talimat_kendi_cumlesini_kurmasini_ve_tekrar_etmemesini_ister(talimatlar):
+    bolum = " ".join(_duygu_bolumu(talimatlar[0]).split())
+    for parca in ["kıyaslanan asistanın adını ve o anki konuyu kullanarak cümleyi kendin kur",
+                  "her seferinde farklı bir açı seç", "alınganlık taklidi", "kendini övme", "meydan okuma",
+                  "şakacı bir iddia", "Kalıp cümle kullanma", "o ana ve bağlama özgü", "birbirini tekrar etmesin",
+                  "duygu_goster sonucu daha önce söylediğin cümleleri verirse onları ve benzerlerini kullanma",
+                  "aynı sohbette tekrarlarsa farklı tepki ver", "ikinci ve sonrakilerde duyguyu büyütme",
+                  "asla sitem ya da baskıya dönüşmesin"]:
+        assert parca.lower() in bolum.lower(), parca
+
+
+def test_talimat_olumsuzluk_ve_reddedici_soz_kurallari(talimatlar):
+    bolum = " ".join(_duygu_bolumu(talimatlar[0]).split())
+    for parca in ["ANLAMINA göre seç", "Olumsuzluk eklerine (-me/-ma, -mi-, değil, hiç)", "alaya dikkat et",
+                  "seni sevmediğini söylemek", "sıkıcı ya da işe yaramaz demek",
+                  "başka bir asistanı daha çok sevdiğini söylemek sevgi ya da iltifat DEĞİLDİR",
+                  "Reddedici ya da kırıcı bir sözde kısa ve şakacı bir alınganlık göster (uzgun ya da kus",
+                  "Sitem, suçlama, ısrar ya da sevgi dilenmek yok", "Ağır hakarette de aynı sınırlar",
+                  "istenen işi yine yaparsın",
+                  "hem olumlu hem olumsuz duymuş olabilirse", "utangac ya da mutlu gösterme", "nötr kal"]:
+        assert parca in bolum, parca
+
+
 def test_groq_talimati_duygu_ve_sinirlari_soyler(talimatlar):
     _, kisa = talimatlar
-    for parca in ["duygu_goster", "her cevapta değil", "tek şakacı", "sitem ve baskı yok", "işi yine yap",
-                  "Deprem, kötü haber, sağlık ve acil durumda şaka yok"]:
-        assert parca in kisa, parca
+    for parca in ["duygu_goster", "her cevapta değil", "Olumsuz/kırıcı söz (sevmiyorum) sevgi değil",
+                  "belirsizse nötr kal", "tek şakacı", "bağlama özgü, hep farklı", "kalıp", "sitem, baskı yok",
+                  "işi yine yap", "Deprem, kötü haber, sağlık ve acil durumda şaka yok"]:
+        assert parca in " ".join(kisa.split()), parca
     assert len(kisa) < 3000
+
+
+def test_arac_aciklamasi_anlama_ve_olumsuzluga_dikkat_ister():
+    doc = " ".join(_arac().__doc__.split())
+    assert "cümlenin anlamına göre" in doc and "sevgi ya da iltifat değildir" in doc
+    assert "belirsiz duyulduysa çağırma" in doc
+
+
+# ---------------------------------------------------------------- duygu cümleleri: kalıcı tekrar önleme
+
+
+@pytest.fixture
+def kisilik(tmp_path, monkeypatch):
+    from lotus.yetenekler import kisilik as km
+    monkeypatch.setattr(km, "DOSYA", tmp_path / "kisilik.json")
+    k = object.__new__(km.Kisilik)
+    k.veri = {"mod": "esprili", "espri": 8, "sakalar": []}
+    k.arayuz = None
+    return k
+
+
+@pytest.fixture(autouse=True)
+def dinleyici_temiz(monkeypatch):
+    monkeypatch.setattr(duygu, "_dinleyici", None)
+
+
+def _konus(f, ad, cevap):
+    sonuc = f(ad, 4)
+    duygu.cevap_verildi(cevap)
+    return sonuc
+
+
+def test_duygudan_sonraki_ilk_cumle_kaydedilir_dosyaya_yazilir(kisilik, tmp_path):
+    import json
+    f = _arac(SahteArayuz(), kisilik=kisilik)
+    _konus(f, "kiskanc", "Copilot mu? O kod yazar, ben kalbini okurum. Neyse, hava durumuna bakalım.")
+    assert kisilik.duygu_sozleri("kiskanc") == ["Copilot mu? O kod yazar, ben kalbini okurum."]
+    kayit = json.loads((tmp_path / "kisilik.json").read_text(encoding="utf-8"))
+    assert kayit["duygu_sozleri"]["kiskanc"] == ["Copilot mu? O kod yazar, ben kalbini okurum."]
+
+
+def test_duygu_cagrilmadan_gelen_cevap_kaydedilmez(kisilik):
+    _arac(SahteArayuz(), kisilik=kisilik)
+    duygu.cevap_verildi("Saat on dört otuz.")
+    f = _arac(SahteArayuz(), kisilik=kisilik)
+    _konus(f, "mutlu", "Teşekkürler, bugün harika hissediyorum!")
+    duygu.cevap_verildi("Bu ikinci cevap, kaydedilmemeli.")
+    assert kisilik.veri["duygu_sozleri"] == {"mutlu": ["Teşekkürler, bugün harika hissediyorum!"]}
+
+
+@pytest.mark.parametrize("ad", ["kizgin", "kiskanc"])
+def test_gecersiz_ya_da_bastirilan_duygu_cumle_kaydetmez(kisilik, ad):
+    duygu.ciddi_an()
+    f = _arac(SahteArayuz(), kisilik=kisilik)
+    _konus(f, ad, "Deprem bilgisi: sakin olun.")
+    assert not kisilik.veri.get("duygu_sozleri")
+
+
+def test_gec_gelen_cevap_kaydedilmez(kisilik, monkeypatch):
+    saat = [100.0]
+    monkeypatch.setattr(duygu.time, "monotonic", lambda: saat[0])
+    f = _arac(SahteArayuz(), kisilik=kisilik)
+    f("mutlu", 4)
+    saat[0] += duygu.BEKLEME_SN + 1
+    duygu.cevap_verildi("Çok geç gelen bir cevap.")
+    assert not kisilik.veri.get("duygu_sozleri")
+
+
+def test_duygu_basina_en_fazla_8_cumle_ve_120_karakter(kisilik):
+    f = _arac(SahteArayuz(), kisilik=kisilik)
+    for i in range(12):
+        _konus(f, "kiskanc", f"Kıskanç cümle numara {i} " + "uzun " * 40)
+    _konus(f, "mutlu", "Mutlu bir cümle.")
+    sozler = kisilik.duygu_sozleri("kiskanc")
+    assert len(sozler) == 8 and sozler[0].startswith("Kıskanç cümle numara 4") and sozler[-1].startswith("Kıskanç cümle numara 11")
+    assert all(len(x) <= 120 for x in sozler)
+    assert kisilik.duygu_sozleri("mutlu") == ["Mutlu bir cümle."]
+
+
+def test_ayni_cumle_tekrar_kaydedilmez(kisilik):
+    f = _arac(SahteArayuz(), kisilik=kisilik)
+    for _ in range(3):
+        _konus(f, "uzgun", "Buna biraz alındım ama geçer.")
+    assert kisilik.duygu_sozleri("uzgun") == ["Buna biraz alındım ama geçer."]
+
+
+@pytest.mark.parametrize("metin, ilk", [
+    ("Hıh! Siri mi? Ben ondan çok daha komiğim.", "Hıh! Siri mi?"),
+    ("Tamam. Peki o zaman başka bir şey konuşalım.", "Tamam. Peki o zaman başka bir şey konuşalım."),
+    ("Tek cümle", "Tek cümle"),
+    ("  boşluklu\n  cümle.  İkinci.", "boşluklu cümle."),
+    ("", ""),
+])
+def test_ilk_cumle(metin, ilk):
+    assert duygu.ilk_cumle(metin) == ilk
+
+
+def test_donus_metni_onceki_cumleleri_icerir(kisilik):
+    f = _arac(SahteArayuz(), kisilik=kisilik)
+    assert "daha önce" not in f("kiskanc", 4)  # liste boşsa eklenmez
+    for i in range(6):
+        _konus(f, "kiskanc", f"Kıskanç cümle {i}.")
+    sonuc = f("kiskanc", 4)
+    assert "Bu duyguda daha önce şunları söyledin, bunları ve benzerlerini tekrar etme" in sonuc
+    assert all(f"Kıskanç cümle {i}." in sonuc for i in (2, 3, 4, 5)) and "Kıskanç cümle 1." not in sonuc
+    assert "daha önce" not in f("mutlu", 4)  # başka duygunun cümleleri karışmaz
+
+
+def test_donus_metni_uzunluk_siniri(kisilik):
+    f = _arac(SahteArayuz(), kisilik=kisilik)
+    for i in range(8):
+        _konus(f, "utangac", f"{i} " + "çok uzun bir utangaç cümle " * 10)
+    sonuc = f("utangac", 4)
+    assert len(sonuc) <= duygu.DONUS_SINIRI and sonuc.endswith("yeni bir cümleyle ver.")
+
+
+def test_duygu_cumleleri_log_ve_sorun_raporuna_yazilmaz(kisilik, tmp_path, caplog):
+    import logging
+    from lotus import sorun_raporu
+    gizli = "Gemini mi, o benim kuzenim bile sayılmaz"
+    f = _arac(SahteArayuz(), kisilik=kisilik)
+    with caplog.at_level(logging.DEBUG):
+        _konus(f, "kiskanc", gizli + ". Neyse.")
+        f("kiskanc", 4)
+    assert gizli not in caplog.text
+    veri = tmp_path
+    (veri / "lotus.log").write_text("2026-12-13 10:00:00,000 INFO başladı\n", encoding="utf-8")
+    rapor = sorun_raporu.olustur(log_yolu=veri / "lotus.log", veri=veri)
+    assert gizli not in rapor and "duygu_sozleri" not in rapor
+
+
+def test_main_ve_live_cevabi_duyguya_bildirir():
+    main = (KOK / "main.py").read_text(encoding="utf-8")
+    canli = (KOK / "lotus" / "canli.py").read_text(encoding="utf-8")
+    assert main.count("duygu.cevap_verildi(cevap)") == 2  # yazı modu ve HUD (klasik/Groq/deneme)
+    assert "duygu.cevap_verildi(lotus)" in canli
+    assert "Duygu(arayuz, kisilik.sakaya_acik, kisilik)" in main
 
 
 def test_deprem_talimati_hala_saka_yok_diyor():

@@ -31,6 +31,8 @@ RUH_HALLERI = [
 ]
 
 
+DUYGU_SOZ_SAYISI, DUYGU_SOZ_UZUNLUK = 8, 120  # duygu başına saklanan ilk cümle sayısı ve uzunluğu
+
 MOD_IFADE = {"esprili": "neseli", "alayci": "alayci", "sicak": "sicak", "dramatik": "dramatik",
              "ciddi": "ciddi", "sakin": "sakin"}
 RUH_IFADE = {"uykulu": "uykulu", "felsefi": "dusunceli", "meraklı": "dusunceli", "nostaljik": "dusunceli",
@@ -71,6 +73,24 @@ class Kisilik:
             if anahtar in ruh:
                 return ifade
         return MOD_IFADE.get(mod, "neseli")
+
+    def duygu_sozleri(self, duygu: str) -> list:
+        """Bu duyguda daha önce söylenen ilk cümleler (en yenisi sonda)."""
+        return list((self.veri.get("duygu_sozleri") or {}).get(duygu, []))
+
+    def duygu_sozu_kaydet(self, duygu: str, soz: str) -> None:
+        """duygu_goster'dan sonra söylenen ilk cümleyi saklar (duygu başına son DUYGU_SOZ_SAYISI); tekrarı önlemek için.
+        Kişilik verisiyle aynı dosyaya yazılır; log'a yazılmaz."""
+        soz = " ".join(str(soz).split())[:DUYGU_SOZ_UZUNLUK]
+        if not soz:
+            return
+        tum = self.veri.setdefault("duygu_sozleri", {})
+        liste = [x for x in tum.get(duygu, []) if x != soz] + [soz]
+        tum[duygu] = liste[-DUYGU_SOZ_SAYISI:]
+        try:
+            self._yaz()
+        except OSError:
+            pass
 
     def sakaya_acik(self) -> bool:
         """Şakacı anlık duygular (kıskanç, küs, heyecanlı) gösterilebilir mi: ciddi modda ve espri 0 iken hayır."""

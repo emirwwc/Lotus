@@ -19,6 +19,7 @@ from google.genai import types
 from . import config, zaman
 from .beyin import sistem_metni
 from .yardimci import kapanis_mi, sistem_mesaji
+from .yetenekler import duygu
 
 CIKIS_HIZI = 24000  # Live 24 kHz 16-bit mono PCM döndürür
 SUS_KELIMELERI = {"sus", "dur", "yeter", "kes", "sessiz", "durdur", "tamam"}
@@ -473,3 +474,4 @@ class Canli:
         if lotus:
             self.arayuz.mesaj("Lotus", lotus)
             self.gecmis.append(("Lotus", lotus))
+            duygu.cevap_verildi(lotus)  # duygu_goster'dan sonraki ilk cümle (tekrar etmesin diye)
