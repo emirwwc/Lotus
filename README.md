@@ -200,6 +200,11 @@ Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)
 - **Taşıma:** `.env`'de anahtar bulunursa Lotus açılırken onu Credential Manager'a yazar, geri okuyup aynı olduğunu doğrular ve ancak ondan sonra `.env`'deki satırı `# Anahtar Windows Credential Manager'da saklanıyor (Lotus/GEMINI_API_KEY)` yorumuyla değiştirir. Diğer satırlar aynen kalır. Yazma ya da doğrulama olmazsa `.env`'ye dokunulmaz, Lotus anahtarı eskisi gibi `.env`'den kullanır ve `lotus.log`'a (anahtarı yazmadan) uyarı bırakır.
 - **Okuma sırası:** ortam değişkeni (geliştirme ve testler için) → Credential Manager → `.env`.
 
+**Sorun bildirme** (⚙ ayarlarının altında):
+- **Sorun raporu oluştur:** Masaüstüne `Lotus_sorun_raporu_<tarih>.txt` yazar ve dosyayı Gezgin'de seçili gösterir. Göndermeden önce açıp bakabilirsin. Raporda Lotus/Windows sürümü, mod, beyin, ses tanıma ayarı ve ekran kartı denemesinin sonucu, hangi anahtarların kayıtlı olduğu (sadece var/yok), son hatalar ve `lotus.log`'un son 500 satırı bulunur. Konuşmalar, hafıza, şehir, kullanıcı ve bilgisayar adı, e-posta adresleri, arama sorguları ve anahtarlar rapora **girmez**: konuşma satırlarının yerinde `[konuşma gizlendi]` yazar. Raporu [GitHub Issues](https://github.com/emirwwc/Lotus/issues) sayfasında yeni bir konuya ekleyebilirsin.
+- **Kayıt klasörünü aç:** `lotus.log`, hafıza ve ayarların durduğu klasörü açar.
+- **`lotus.log` büyümez:** 2 MB'ı geçince eskisi `lotus.log.1` olur; en fazla 3 eski dosya tutulur. Anahtarlar log'a hiç yazılmaz.
+
 | Ayar | Varsayılan | Açıklama |
 |---|---|---|
 | `GEMINI_API_KEY` | (yok) | **Zorunlu.** [Google AI Studio](https://aistudio.google.com/apikey)'dan ücretsiz alınır. ⚙'den girilir, Credential Manager'da saklanır |
@@ -325,6 +330,13 @@ powershell -ExecutionPolicy Bypass -File paket\derle.ps1
 - **Yayınlama:** Zip dosyasını depoya ekleme. GitHub, 100 MB'tan büyük dosyaları kabul etmez. Zip'i GitHub **Releases** sayfasına yükle.
 
 ## Sık sorulan sorular
+<details>
+<summary><b>Sorun bildirirken raporda konuşmalarım olur mu?</b></summary>
+
+Hayır. ⚙ ayarlarındaki **Sorun raporu oluştur** ile hazırlanan raporda konuşmaların (senin ve Lotus'un söyledikleri, duyulan cümleler, onay kartlarının içeriği), hafızadaki bilgiler, şehrin, kullanıcı ve bilgisayar adın, e-posta adreslerin, arama sorguların ve API anahtarların bulunmaz. Konuşma satırlarının yerinde `[konuşma gizlendi]` yazar, dosya yollarındaki kullanıcı adı `[kullanıcı]` olur. Rapor masaüstüne düz metin olarak yazılır; göndermeden önce açıp kendin bakabilirsin.
+
+</details>
+
 <details>
 <summary><b>Lotus 'yeni modele geçtim' dedi, ne oldu?</b></summary>
 

@@ -17,14 +17,13 @@ import threading
 import time
 from types import SimpleNamespace
 
-from lotus import anahtarlar, config, durum, zaman
+from lotus import anahtarlar, config, durum, log_dosyasi, zaman
 
 LOG = config.VERI / "lotus.log"
 
-# pythonw ile açılınca konsol yok; çıktıları log dosyasına yaz
+# pythonw ile açılınca konsol yok; çıktıları log dosyasına yaz (boyut sınırlı, dönen dosya: lotus/log_dosyasi.py)
 if sys.stdout is None or sys.stderr is None:
-    _log = open(LOG, "a", encoding="utf-8", buffering=1)
-    sys.stdout = sys.stderr = _log
+    sys.stdout = sys.stderr = log_dosyasi.ac(LOG)
 # Konsola ve loga giden her şeyde (print, log, traceback) API anahtarları gizlenir
 sys.stdout, sys.stderr = anahtarlar.MaskeliAkis(sys.stdout), anahtarlar.MaskeliAkis(sys.stderr)
 _isleyici = logging.StreamHandler(sys.stdout)

@@ -93,6 +93,9 @@
   .ksil:hover { background: rgba(248, 113, 113, .12); color: var(--text); }
   .ksil.emin { background: rgba(248, 113, 113, .2); color: var(--text); }
   #kMesaj { min-height: 18px; font-size: 12.5px; }
+  .sorun { display: grid; gap: 8px; }
+  #kurulum .sorun .kucuk { word-break: normal; }
+  #kurulum a { color: var(--accent); }
   #kMesaj.iyi { color: var(--accent); }
   #kMesaj.kotu { color: var(--err); }
   .gizlilik {
@@ -338,6 +341,15 @@
       <p>• Ücretsiz kullanımda Google, konuşma metinlerini modellerini geliştirmek için kullanabilir ve inceleyebilir. Hassas bilgi paylaşma.</p>
       <p>• Yedek beyin (Groq) anahtarı girersen, Gemini'nin kotası dolduğunda komut metinlerin Groq'a gider.</p>
       <p>• Anahtarların sadece bu bilgisayarda, Windows Kimlik Bilgileri Yöneticisi'nde (Credential Manager) Windows hesabına bağlı şifreli olarak saklanır; ayar dosyasına yazılmaz, kimseyle paylaşılmaz. Bu hesapta çalışan programlar okuyabilir.</p>
+    </div>
+    <div class="sorun">
+      <label>SORUN BİLDİRME</label>
+      <div class="kdugmeler">
+        <button class="kd" id="kRapor" type="button">Sorun raporu oluştur</button>
+        <button class="kd" id="kKlasor" type="button">Kayıt klasörünü aç</button>
+      </div>
+      <p class="kucuk" id="kRaporMesaj">Rapor masaüstüne kaydedilir. İçinde konuşmaların, hafızan, şehrin, kullanıcı adın ve anahtarların olmaz; göndermeden önce açıp bakabilirsin. Raporu <a href="#" id="kSorunAdresi">sorun bildirme sayfasına</a> ekleyebilirsin.</p>
+      <p class="kucuk" id="kRaporSonuc"></p>
     </div>
     <p class="kucuk" id="kDosya"></p>
     <button class="kd" id="kKapat" type="button" style="display:none">Kapat</button>
@@ -855,6 +867,16 @@ $('kKapat').onclick = () => $('kurulum').classList.remove('acik');
 $('kAnahtarAl').onclick = () => api() && api().anahtar_sitesi();
 $('kGroqAl').onclick = () => api() && api().groq_sitesi();
 $('kYeniden').onclick = () => api() && api().yeniden_baslat();
+$('kRapor').onclick = async () => {
+  if (!api()) return;
+  const b = $('kRapor'), m = $('kRaporSonuc');
+  b.disabled = true; m.textContent = 'Rapor hazırlanıyor…';
+  const r = await api().sorun_raporu();
+  m.textContent = r.mesaj;  // metin olarak: rapor adı HTML yorumlanmaz
+  b.disabled = false;
+};
+$('kKlasor').onclick = () => api() && api().kayit_klasoru();
+$('kSorunAdresi').onclick = e => { e.preventDefault(); if (api()) api().sorun_sitesi(); };
 $('kAnahtar').addEventListener('keydown', e => { if (e.key === 'Enter') $('kKaydet').click(); });
 $('kKaydet').onclick = async () => {
   if (!api()) return;

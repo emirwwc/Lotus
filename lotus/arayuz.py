@@ -9,6 +9,12 @@ import threading
 import time
 
 
+def tek_satir(metin) -> str:
+    """Konuşma satırları log'a (pythonw'da stdout = lotus.log) TEK satır yazılsın: sorun raporu bir konuşma
+    satırını bütünüyle tanıyıp gizleyebilsin (çok satırlı bir cevabın devamı ayrı satırlara taşmasın)."""
+    return " ⏎ ".join(str(metin).splitlines()) if "\n" in str(metin) or "\r" in str(metin) else str(metin)
+
+
 class Arayuz:
     """Konsol arayüzü (yazı modu)."""
 
@@ -22,7 +28,7 @@ class Arayuz:
         pass
 
     def mesaj(self, kim: str, metin: str) -> None:
-        print(f"{kim}: {metin}")
+        print(f"{kim}: {tek_satir(metin)}")
 
     def bilgi(self, metin: str) -> None:
         print(f"  [{metin}]")
@@ -106,7 +112,7 @@ class HudArayuz(Arayuz):
         self._seviye = x
 
     def mesaj(self, kim: str, metin: str) -> None:
-        print(f"{kim}: {metin}")
+        print(f"{kim}: {tek_satir(metin)}")
         self._js(f"lotus.mesaj({json.dumps(kim)}, {json.dumps(metin)})")
 
     def bilgi(self, metin: str) -> None:
@@ -339,6 +345,34 @@ class Api:
         """Ayarlardaki 'Anahtarı sil' düğmesi (tur: "gemini" ya da "groq")."""
         from . import kurulum
         return kurulum.anahtar_sil(tur)
+
+    # ---- sorun bildirme
+    def sorun_raporu(self):
+        """Ayarlardaki 'Sorun raporu oluştur': konuşmalardan ve kişisel bilgilerden temizlenmiş raporu masaüstüne
+        yazar, Gezgin'de seçili gösterir. {'ok', 'mesaj', 'dosya'} döndürür."""
+        from . import sorun_raporu
+        try:
+            yol = sorun_raporu.raporla()
+        except Exception as e:  # noqa: BLE001
+            logging.exception("Sorun raporu oluşturulamadı")
+            return {"ok": False, "mesaj": f"Rapor oluşturulamadı ({type(e).__name__}).", "dosya": ""}
+        return {"ok": True, "dosya": yol.name,
+                "mesaj": f"Rapor masaüstüne kaydedildi: {yol.name}. Göndermeden önce açıp bakabilirsin."}
+
+    def kayit_klasoru(self):
+        """Ayarlardaki 'Kayıt klasörünü aç': veri klasörünü (lotus.log, hafıza, ayarlar) Gezgin'de açar."""
+        from . import config
+        try:
+            os.startfile(str(config.VERI))
+            return True
+        except OSError:
+            return False
+
+    def sorun_sitesi(self):
+        """'Sorun bildir' bağlantısı: GitHub Issues (lotus/surum.py)."""
+        import webbrowser
+        from . import surum
+        webbrowser.open(surum.SORUN_ADRESI)
 
     def yeniden_baslat(self):
         """Ayarlar değişince Lotus'u kapatıp yeniden açar."""

@@ -128,7 +128,7 @@ def dosyaya_bagla(yol) -> None:
     """main.py: zaman satırları sadece log dosyasına yazılsın (konsolda görünmesin)."""
     if any(getattr(h, "_lotus_zaman", False) for h in log.handlers):
         return
-    h = logging.FileHandler(yol, encoding="utf-8", delay=True)
-    h.setFormatter(logging.Formatter("%(asctime)s INFO %(message)s"))
+    from . import log_dosyasi  # stdout ile aynı dönen akış: dosyayı tek tutamak tutar, döndürme güvenli
+    h = log_dosyasi.isleyici(yol, logging.Formatter("%(asctime)s INFO %(message)s"))
     h._lotus_zaman = True
     log.addHandler(h)
