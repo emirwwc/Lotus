@@ -154,6 +154,17 @@ flowchart LR
   - `GROQ_API_KEY` yoksa Groq hiç devreye girmez, Lotus eskisi gibi çalışır.
 - **HUD:** [pywebview](https://pywebview.flowrl.com/) ile tek bir HTML sayfası (`ui/index.html`). Araçlar `lotus/kartlar.py` üzerinden bilgi kartı gönderir; dış kaynaklı metinler kartlarda asla HTML olarak yorumlanmaz.
 - **Canlı altyazı:** Sen konuşurken küçük Whisper modeli yaklaşık her saniye ara metin çıkarır. Odadaki her konuşma ekrana düşmesin diye altyazı sadece "Lotus" duyulduğunda ya da Lotus seni dinlerken görünür.
+- **Model emekliliği koruması:** Google ya da Groq, Lotus'un kullandığı bir modeli (Live, klasik ya da Groq) kapatırsa Lotus susmaz, kendiliğinden yeni bir modele geçer. Senin bir şey yapman gerekmez.
+  - **Nasıl anlar:** Model "bulunamadı / desteklenmiyor / kaldırıldı" hatası verirse, kota, ağ ve anahtar hatalarından ayrı ele alınır. O anki soru her zamanki yedek akışla cevaplanır (Live → klasik → Groq).
+  - **Yeni modeli nasıl seçer:** Arka planda sağlayıcının model listesine bakılır. Sıra şöyle:
+    1. Kapanan modelle aynı aileden en yeni sürüm (ör. flash-lite → daha yeni bir flash-lite).
+    2. Yoksa aynı türden en yeni kararlı model.
+    3. Deneme (preview, exp) modelleri en sonda.
+  - **Doğrulama:** Her aday önce kısa bir deneme isteğiyle doğrulanır (araç çağırma dahil). Live'da ses (ör. Zephyr) yeni modelde yoksa varsayılan sese düşülür.
+  - **Kayıt:** Seçim `veri\modeller.json`'a yazılır, `.env`'ye dokunulmaz. `.env`'de modeli kendin değiştirirsen her zaman senin seçimin geçerli olur.
+  - **Bildirim:** HUD'da bir kez söylenir ("Eski modelim kapanmış, yeni modele geçtim: …"), `lotus.log`'a da yazılır.
+  - **Uygun model bulunamazsa:** O model bir gün boyunca hiç denenmez, Lotus yedek akışla devam eder. Ertesi gün yeniden bakar.
+  - **Açılışta:** Kullanılan model listede yoksa önce denenir. Gerçekten kapanmışsa ilk sorudan önce değiştirilir.
 
 ## Gizlilik ve güvenlik
 - **Mikrofon (varsayılan, `SADECE_ISIMLE=1`):** Ses kaydı Google'a gönderilmez. Konuşma bilgisayarında yazıya dökülür ve Gemini'ye sadece şu metinler gider:
@@ -227,6 +238,7 @@ Lotus/
 │   ├── canli.py            # Gemini Live oturumu
 │   ├── beyin.py            # klasik mod + sistem talimatı
 │   ├── yedek.py            # yedek beyin (Groq) ve Live → klasik → Groq yönlendirmesi
+│   ├── model_koruma.py     # kapanan (emekliye ayrılan) Gemini/Groq modelinin yerine yenisini bulma
 │   ├── agiz.py             # Edge TTS ile konuşma
 │   ├── arayuz.py           # Python <-> HUD köprüsü
 │   ├── onay.py             # onay kapısı
@@ -313,6 +325,16 @@ powershell -ExecutionPolicy Bypass -File paket\derle.ps1
 - **Yayınlama:** Zip dosyasını depoya ekleme. GitHub, 100 MB'tan büyük dosyaları kabul etmez. Zip'i GitHub **Releases** sayfasına yükle.
 
 ## Sık sorulan sorular
+<details>
+<summary><b>Lotus 'yeni modele geçtim' dedi, ne oldu?</b></summary>
+
+Google ya da Groq, Lotus'un kullandığı yapay zekâ modelini kapatmış (modeller zamanla emekliye ayrılır). Lotus bunu fark edip kendiliğinden yeni bir modele geçti. Senin bir şey yapman gerekmiyor; bu mesaj bir kez gösterilir.
+
+- **Seçim nerede:** `veri\modeller.json`'da durur (hazır sürümde `%APPDATA%\Lotus\veri`). Hangi modelden hangisine geçildiği `lotus.log`'da da yazar.
+- **Başka bir model istersen:** `.env`'de `LIVE_MODEL`, `GEMINI_MODEL` ya da `GROQ_MODEL` ayarını değiştir. Senin ayarın her zaman önceliklidir.
+- **Uygun model bulunamazsa:** Lotus bunu söyler ve yedek akışla (Live yerine klasik mod, Gemini yerine Groq) devam eder. Günde bir kez yeniden bakar.
+</details>
+
 <details>
 <summary><b>"Lotus" diyorum ama duymuyor.</b></summary>
 

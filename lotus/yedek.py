@@ -33,6 +33,7 @@ from dataclasses import dataclass
 import httpx
 
 from . import config, durum, zaman
+from .model_koruma import groq_hata_turu
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 AZAMI_ARAC_TURU = 5  # Gemini'deki maximum_remote_calls ile aynı
@@ -64,6 +65,7 @@ KOTA_MESAJI = "İki beynimin de kotası doldu, biraz sonra tekrar dene."
 AG_MESAJI = "İnternete bağlanamıyorum. Bağlantını kontrol edip tekrar dene."
 GENEL_MESAJ = "Şu an iki beynime de ulaşamadım, biraz sonra tekrar dene."
 YEDEK_KOTA_MESAJI = "Yedek beynimin kotası doldu, biraz sonra tekrar dene."  # BEYIN=groq iken
+MODEL_YOK_MESAJI = "Kullandığım yapay zekâ modeli kapanmış, yenisini arıyorum. Biraz sonra tekrar dene."
 YEDEK_ANA_MESAJI = "Yedek beynimin kotası doldu, ana beynime de ulaşamadım. Biraz sonra tekrar dene."
 
 
@@ -293,7 +295,7 @@ class GroqBeyin:
                  post=None, uyku=None):
         """post: httpx.post yerine (testlerde sahte cevap için). uyku: time.sleep yerine (testlerde sahte)."""
         self.anahtar = anahtar if anahtar is not None else config.GROQ_API_KEY
-        self.model = model or config.GROQ_MODEL
+        self._model = model  # None: config.GROQ_MODEL (model koruması değiştirebilir)
         self.hafiza = hafiza
         self.gecmis = gecmis
         self.araclar = {f.__name__: f for f in araclar}
@@ -307,6 +309,10 @@ class GroqBeyin:
         self._post = post or httpx.post
         self._uyku = uyku or time.sleep
         self.son_tahminler = []  # her isteğin tahmini jetonu (testler ve log için)
+
+    @property
+    def model(self) -> str:
+        return self._model or config.GROQ_MODEL
 
     def sec(self, metin: str) -> list:
         """Bu komut için gönderilecek araç şemaları: çekirdek + en uygun EK_ARAC tanesi."""
@@ -384,6 +390,8 @@ class GroqBeyin:
             raise YedekHatasi("anahtar", f"{kod} {hata}")
         if kod == 413:  # istek, dakikalık jeton sınırından büyük
             raise YedekHatasi("boyut", f"{kod} {hata}")
+        if groq_hata_turu(kod, hata) == "model":  # model kapatılmış / yok (lotus/model_koruma.py)
+            raise YedekHatasi("model", f"{kod} {hata}")
         if kod == 400 and semalar and "tool" in hata.lower():
             # model geçersiz bir araç çağrısı üretti: araçsız bir kez daha dene, en azından cevap versin
             logging.warning("Groq geçersiz araç çağrısı üretti, araçsız tekrar deneniyor: %s", hata[:200])
@@ -473,12 +481,14 @@ class Sonuc:
 class Yonlendirici:
     def __init__(self, live=None, klasik=None, groq=None, bekleme: Bekleme | None = None,
                  yedek_goster=None, bilgi=None, gemini_mesaji=None, komut_kaydi: KomutKaydi | None = None,
-                 mod: str | None = None):
+                 mod: str | None = None, koruma=None):
         """live(metin): Live oturumu (cevabı kendisi söyler), olmazsa hata fırlatır. klasik(metin) -> cevap,
         olmazsa hata fırlatır. groq(metin) -> cevap ya da YedekHatasi; None ise yedek yok (bugünkü davranış).
         yedek_goster(bool): HUD'daki "Yedek beyin: Groq" yazısı. gemini_mesaji(hata): Groq yokken söylenecek mesaj.
         komut_kaydi: araçları saran iki kez çalışma koruması (her komutta sıfırlanır).
-        mod: "otomatik" | "groq" (Gemini hiç denenmez) | "gemini" (Groq hiç kullanılmaz); varsayılan config.BEYIN."""
+        mod: "otomatik" | "groq" (Gemini hiç denenmez) | "gemini" (Groq hiç kullanılmaz); varsayılan config.BEYIN.
+        koruma: model emekliliği koruması (lotus/model_koruma.py): model kapandıysa yeni model aranır; kapanmış ve
+        yenisi bulunamamışsa o beyin hiç denenmez (doğrudan yedek akış)."""
         mod = (mod or config.BEYIN or "otomatik").strip().lower()
         if mod not in ("otomatik", "groq", "gemini"):
             logging.warning("Bilinmeyen BEYIN ayarı %r, otomatik kullanılıyor", mod)
@@ -491,6 +501,7 @@ class Yonlendirici:
         if mod == "gemini":
             groq = None
         self.mod = mod
+        self.koruma = koruma
         self.komut_kaydi = komut_kaydi
         self.live, self.klasik, self.groq = live, klasik, groq
         self.bekleme = bekleme or Bekleme()
@@ -508,10 +519,20 @@ class Yonlendirici:
             self._yedekte = acik
             self._yedek_goster(acik)
 
+    def _kullanilamaz(self, tur: str) -> bool:
+        return self.koruma is not None and self.koruma.kullanilamaz(tur)
+
+    def _model_hatasi(self, tur: str, e: BaseException) -> None:
+        if self.koruma is not None:
+            try:
+                self.koruma.model_hatasi(tur, e)
+            except Exception:  # noqa: BLE001  koruma asla cevap akışını bozmasın
+                logging.exception("model koruması")
+
     def live_denenecek(self) -> bool:
         """Bir sonraki komut Live ile denenecek mi? (önceden bağlanma kararı için; calistir ile aynı koşullar)"""
         yedek_var = self.groq is not None
-        return (self.mod != "groq" and self.live is not None
+        return (self.mod != "groq" and self.live is not None and not self._kullanilamaz("live")
                 and not (yedek_var and (self.bekleme.beklemede() or self.bekleme.beklemede("live"))))
 
     def calistir(self, metin: str) -> Sonuc:
@@ -520,7 +541,8 @@ class Yonlendirici:
         yedek_var = self.groq is not None
         gemini_hatalari = []
         if self.mod != "groq" and not (yedek_var and self.bekleme.beklemede()):
-            if self.live is not None and not (yedek_var and self.bekleme.beklemede("live")):
+            if (self.live is not None and not self._kullanilamaz("live")
+                    and not (yedek_var and self.bekleme.beklemede("live"))):
                 try:
                     self._yedek(False)
                     self.live(metin)
@@ -529,9 +551,10 @@ class Yonlendirici:
                     logging.warning("Canlı bağlantı kurulamadı: %s: %s", type(e).__name__, e)
                     self._bilgi(f"Canlı bağlantı kurulamadı, klasik moda geçildi ({type(e).__name__})")
                     gemini_hatalari.append(e)
+                    self._model_hatasi("live", e)
                     if yedek_var and kota_hatasi_mi(e):
                         self.bekleme.kota_doldu("live")
-            if self.klasik is not None:
+            if self.klasik is not None and not self._kullanilamaz("klasik"):
                 try:
                     self._yedek(False)
                     cevap = self.klasik(metin)
@@ -539,10 +562,13 @@ class Yonlendirici:
                 except Exception as e:
                     logging.warning("Gemini klasik başarısız: %s: %s", type(e).__name__, e)
                     gemini_hatalari.append(e)
+                    self._model_hatasi("klasik", e)
                     if yedek_var and kota_hatasi_mi(e):
                         self.bekleme.kota_doldu("gemini")
-        if not yedek_var:
+        if not yedek_var or self._kullanilamaz("groq"):
             self._yedek(False)
+            if not gemini_hatalari and self._kullanilamaz("klasik"):
+                return Sonuc("hata", MODEL_YOK_MESAJI)
             return Sonuc("hata", self._gemini_mesaji(gemini_hatalari[-1]) if gemini_hatalari else GENEL_MESAJ)
         try:
             self._yedek(True)
@@ -551,6 +577,7 @@ class Yonlendirici:
             return Sonuc("groq", self.groq(metin, onceki) if onceki else self.groq(metin))
         except Exception as e:
             logging.warning("Groq da başarısız: %s", e)
+            self._model_hatasi("groq", e)
             return Sonuc("hata", self._mesaj(gemini_hatalari, e))
 
     def _mesaj(self, gemini_hatalari: list, groq_hatasi: BaseException) -> str:

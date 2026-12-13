@@ -115,8 +115,9 @@ class Beyin:
 
     def _yeni_sohbet(self) -> None:
         sistem = sistem_metni(self.hafiza, self.gecmis)
+        self._model = config.GEMINI_MODEL
         self.sohbet = self.client.chats.create(
-            model=config.GEMINI_MODEL,
+            model=self._model,
             config=types.GenerateContentConfig(
                 system_instruction=sistem,
                 tools=self.araclar,
@@ -127,7 +128,8 @@ class Beyin:
 
     def sor_ham(self, metin: str) -> str:
         """Cevap metni; hata olursa fırlatır (yedek beyne geçiş kararı için: lotus/yedek.py)."""
-        if len(self.sohbet.get_history()) > AZAMI_GECMIS:
+        # model koruması yeni modele geçtiyse (config.GEMINI_MODEL değişti) sohbet yeni modelle kurulur
+        if len(self.sohbet.get_history()) > AZAMI_GECMIS or getattr(self, "_model", config.GEMINI_MODEL) != config.GEMINI_MODEL:
             self._yeni_sohbet()
         zaman.isaret("gonderildi")
         yanit = self.sohbet.send_message(metin)  # araç çağrıları (AFC) da bunun içinde çalışır

@@ -124,8 +124,10 @@ class Canli:
         return types.LiveConnectConfig(
             response_modalities=["AUDIO"],
             system_instruction=sistem_metni(self.hafiza, self.gecmis),
+            # LIVE_SES boşsa modelin varsayılan sesi (model koruması: seçilen ses yeni modelde yoksa)
             speech_config=types.SpeechConfig(voice_config=types.VoiceConfig(
-                prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=config.LIVE_SES))),
+                prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=config.LIVE_SES))) if config.LIVE_SES
+            else None,
             tools=[types.Tool(function_declarations=self.bildirimler)],
             input_audio_transcription=types.AudioTranscriptionConfig(),
             output_audio_transcription=types.AudioTranscriptionConfig(),

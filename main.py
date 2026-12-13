@@ -13,6 +13,7 @@ import os
 import queue
 import subprocess
 import sys
+import threading
 import time
 from types import SimpleNamespace
 
@@ -37,6 +38,7 @@ from lotus.araclar import araclari_olustur  # noqa: E402
 from lotus.arayuz import Api, Arayuz, HudArayuz  # noqa: E402
 from lotus.beyin import Beyin, hata_mesaji  # noqa: E402
 from lotus.hafiza import Hafiza  # noqa: E402
+from lotus import model_koruma  # noqa: E402
 from lotus.onay import KonsolOnay, Onay  # noqa: E402
 from lotus.yardimci import kapanis_mi, sistem_mesaji  # noqa: E402
 from lotus.yedek import Bekleme, GroqBeyin, KomutKaydi, Yonlendirici  # noqa: E402
@@ -82,12 +84,19 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
     return araclar, SimpleNamespace(zamanlayici=zamanlayici, takilma=takilma, uzun=uzun, deprem=deprem)
 
 
-def yonlendirici_kur(araclar, hafiza, gecmis, beyin, live=None, arayuz=None, komut_kaydi=None) -> Yonlendirici:
-    """Gemini Live → Gemini klasik → (GROQ_API_KEY varsa) Groq. araclar: komut_kaydi ile sarılmış araçlar."""
+def yonlendirici_kur(araclar, hafiza, gecmis, beyin, live=None, arayuz=None, komut_kaydi=None,
+                     koruma=None) -> Yonlendirici:
+    """Gemini Live → Gemini klasik → (GROQ_API_KEY varsa) Groq. araclar: komut_kaydi ile sarılmış araçlar.
+    koruma: model emekliliği koruması (lotus/model_koruma.py); verilmezse kurulur ve açılış kontrolü arka planda
+    başlar (kullanılan model kapanmışsa ilk sorudan önce fark edilsin)."""
+    if koruma is None:
+        koruma = model_koruma.kur(arayuz)
+        koruma.baslangicta_uygula()  # daha önce geçilen model (veri/modeller.json; .env her zaman öncelikli)
+        threading.Thread(target=koruma.acilis_kontrolu, daemon=True, name="model-kontrol").start()
     groq = GroqBeyin(araclar, hafiza, gecmis).sor if config.GROQ_API_KEY else None
     return Yonlendirici(live=live, klasik=beyin.sor_ham, groq=groq, bekleme=Bekleme(),
                         yedek_goster=getattr(arayuz, "yedek", None), bilgi=getattr(arayuz, "bilgi", None),
-                        gemini_mesaji=hata_mesaji, komut_kaydi=komut_kaydi)
+                        gemini_mesaji=hata_mesaji, komut_kaydi=komut_kaydi, koruma=koruma)
 
 
 def korumali_araclar(araclar):
@@ -131,7 +140,6 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
     arayuz.hazir.wait(15)
     if not anahtar_var_mi():
         # İlk açılış: HUD'da kurulum ekranı. Anahtar denenip kaydedilene kadar bekle.
-        import threading
         from lotus import kurulum
         api._kurulum_bitti = threading.Event()
         arayuz._js(f"lotus.kurulum('ilk', {json.dumps(kurulum.bilgi())})")
