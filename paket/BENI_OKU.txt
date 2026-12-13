@@ -1,6 +1,10 @@
 LOTUS - Türkçe sesli asistan
 Geliştirici: Emir Çelik
 
+UYARI: Resmî sürümler yalnızca https://github.com/emirwwc/Lotus/releases adresinde yayımlanır.
+Başka sitelerden indirilen Lotus dosyaları değiştirilmiş ya da zararlı olabilir. İndirdiğin zip'in SHA-256
+özetini sürüm notlarındakiyle karşılaştırabilirsin (PowerShell: Get-FileHash Lotus-1.1.0.zip).
+
 KURULUM
 1. Bu klasörü istediğin bir yere çıkar (ör. Belgeler\Lotus). Klasördeki dosyaları ayırma.
 2. Lotus.exe'yi çalıştır.

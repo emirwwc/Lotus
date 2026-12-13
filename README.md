@@ -89,6 +89,8 @@ Lotus, bilgisayarında arka planda bekleyen ve **"Lotus"** diye seslendiğinde u
 
 ## Kurulum
 
+> ⚠️ **Resmî sürümler yalnızca [github.com/emirwwc/Lotus](https://github.com/emirwwc/Lotus/releases) adresinde yayımlanır.** Başka sitelerden indirilen Lotus dosyaları değiştirilmiş ya da zararlı olabilir. İndirdiğin zip'in SHA-256 özetini sürüm notlarındakiyle karşılaştırabilirsin.
+
 ### Seçenek 1: Hazır sürüm (önerilen)
 1. [Releases](../../releases) sayfasından son `Lotus-x.y.z.zip` dosyasını indir ve bir klasöre çıkar.
 2. `Lotus.exe`'yi çalıştır.
@@ -360,6 +362,19 @@ powershell -ExecutionPolicy Bypass -File paket\derle.ps1
 - **Yayınlama:** Zip dosyasını depoya ekleme. GitHub, 100 MB'tan büyük dosyaları kabul etmez. Zip'i GitHub **Releases** sayfasına yükle.
 
 ## Sık sorulan sorular
+<details>
+<summary><b>İndirdiğim dosyanın resmî olduğunu nasıl anlarım?</b></summary>
+
+Resmî sürümler yalnızca [GitHub Releases](https://github.com/emirwwc/Lotus/releases) sayfasında yayımlanır. Her sürümün notlarında zip dosyasının **SHA-256 özeti** yazar. İndirdiğin dosyanın özetini PowerShell'de şöyle hesapla (komutu zip'in bulunduğu klasörde çalıştır):
+
+```powershell
+Get-FileHash Lotus-1.1.0.zip
+```
+
+Çıkan `Hash` değeri, Releases sayfasındaki özetle **harfi harfine aynı** olmalı (büyük/küçük harf fark etmez). Farklıysa dosya değiştirilmiş ya da bozuk inmiştir; açma, resmî sayfadan yeniden indir.
+
+</details>
+
 <details>
 <summary><b>Sorun bildirirken raporda konuşmalarım olur mu?</b></summary>
 
