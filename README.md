@@ -9,7 +9,8 @@ Adını söyle, konuş, gerisini o halletsin.
 ![Python](https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white)
 ![Gemini](https://img.shields.io/badge/beyin-Gemini%20Live-8E75B2?logo=googlegemini&logoColor=white)
 ![Dil](https://img.shields.io/badge/dil-T%C3%BCrk%C3%A7e-E30A17)
-![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.0.0-5eead4)
+[![Testler](https://github.com/emirwwc/Lotus/actions/workflows/test.yml/badge.svg)](https://github.com/emirwwc/Lotus/actions/workflows/test.yml)
+[![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.1.0-5eead4)](https://github.com/emirwwc/Lotus/releases)
 ![Lisans](https://img.shields.io/badge/lisans-t%C3%BCm%20haklar%C4%B1%20sakl%C4%B1-lightgrey)
 
 <img src="docs/hud.png" alt="Lotus HUD" width="340">
