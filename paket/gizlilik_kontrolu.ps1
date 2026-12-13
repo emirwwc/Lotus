@@ -8,9 +8,14 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
+$kokTam = (Resolve-Path $Klasor).Path.TrimEnd("\")
 $yasak = Get-ChildItem $Klasor -Recurse -Force | Where-Object {
+    $goreli = $_.FullName.Substring($kokTam.Length).TrimStart("\")
     $_.Name -eq ".env" -or $_.FullName -match "\\veri(\\|$)" -or $_.FullName -match "\\ses_ornekleri(\\|$)" -or
-    $_.Name -in @("hafiza.json", "ozetler.json", "kisilik.json", "kelimeler.json", "lotus.log")
+    $_.FullName -match "\\(kur_arsivi|konusmalar)(\\|$)" -or $goreli -match "^tests(\\|$)" -or
+    $_.Name -match "^lotus\.log(\.\d+)?$" -or $_.Name -match "\.yedek(-.*)?$" -or $_.Name -like "Lotus_sorun_raporu_*" -or
+    $_.Name -in @("hafiza.json", "ozetler.json", "kisilik.json", "kelimeler.json", "gpu_denemesi.json",
+                  "modeller.json", "hud.json", "hatirlaticilar.json", "notlar.json")
 }
 if ($yasak) { $yasak | ForEach-Object { Write-Host "YASAK DOSYA: $($_.FullName)" }; throw "Pakette kişisel dosya var, dağıtma!" }
 if ($Anahtar) {

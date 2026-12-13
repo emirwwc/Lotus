@@ -7,6 +7,8 @@ KURULUM
    Windows "Bilgisayarınız korundu" derse: "Ek bilgi" > "Yine de çalıştır".
 3. Açılan ekranda "Anahtar al" düğmesine bas, Google hesabınla ücretsiz bir Gemini API anahtarı oluştur,
    kutuya yapıştırıp "Kaydet"e bas.
+   Önce denemek istersen "Şimdilik anahtarsız dene"ye bas: saat, hava, döviz kuru, deprem, hatırlatıcı,
+   not ve hesap gibi komutlar anahtarsız çalışır. Anahtarı sonra ⚙ (Ayarlar) düğmesinden ekleyebilirsin.
 4. İLK AÇILIŞTA ses tanıma modeli internetten indirilir (yaklaşık 500 MB). Bağlantına göre birkaç dakika
    sürebilir; bu sırada "Ses tanıma modeli yükleniyor" yazar. Sonraki açılışlar hızlıdır.
 
@@ -15,6 +17,8 @@ KULLANIM
 - Kısayol: CTRL+ALT+L
 - Anahtarı veya şehri değiştirmek için üstteki ⚙ (Ayarlar) düğmesi.
 - Lotus'a "Windows açılınca başla" dersen bilgisayar açılışında kendiliğinden başlar.
+- Bir sorun olursa: ⚙ > "Sorun raporu oluştur". Rapor masaüstüne kaydedilir; içinde konuşmaların, hafızan
+  ve anahtarların olmaz. Göndermeden önce açıp bakabilirsin.
 
 GİZLİLİK
 - Ayarların, hafızan ve konuşma geçmişin sadece bu bilgisayarda, %APPDATA%\Lotus klasöründe tutulur.
@@ -27,3 +31,21 @@ Windows 10/11 (64 bit), mikrofon, internet bağlantısı.
 LİSANS
 © 2026 Emir Çelik. Tüm hakları saklıdır. Kişisel ve ticari olmayan amaçlarla ücretsiz kullanılabilir.
 İzinsiz kopyalanması, değiştirilerek dağıtılması, satılması ya da geliştirici bilgilerinin kaldırılması yasaktır.
+
+##### GELISTIRICI: WINDOWS SANDBOX DENEMESI #####
+(Bu bölüm pakete girmez: derle.ps1 "BENİ OKU.txt"yi bu satırdan önce keser.)
+
+Yayın adayını temiz bir Windows'ta denemek için:
+1. Windows Sandbox açık olmalı (bir kez): Windows Özellikleri > "Windows Sandbox" işaretle, yeniden başlat.
+   (Windows 10/11 Pro, Enterprise ya da Education gerekir.)
+2. Paketi derle: powershell -ExecutionPolicy Bypass -File paket\derle.ps1   (dist\Lotus oluşur)
+3. paket\sandbox_deneme.wsb dosyasına çift tıkla.
+   - dist\Lotus Sandbox'ta C:\LotusSaltOkunur olarak SALT OKUNUR bağlanır.
+   - Açılışta masaüstüne yazılabilir bir "Lotus" kopyası gelir (kullanıcının zipten çıkardığı gibi);
+     Lotus.exe "internetten indirildi" diye işaretlenir, SmartScreen uyarısı gerçekteki gibi çıkar.
+     Kopyalama yarım dakika kadar sürebilir; masaüstünde Lotus klasörü belirince başla.
+   - Mikrofon ve ağ açık, ekran kartı kapalı. Sandbox ilk açılışta mikrofon izni isteyebilir.
+   - Proje D:\Projeler\Lotus dışındaysa .wsb içindeki HostFolder yolunu değiştir.
+4. Kontrolleri paket\sandbox_deneme_listesi.md sırasıyla yap.
+5. Sandbox kapatılınca içindeki her şey (anahtarlar, %APPDATA%\Lotus, indirilen modeller) silinir;
+   senin bilgisayarına hiçbir şey yazılmaz.

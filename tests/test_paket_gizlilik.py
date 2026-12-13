@@ -40,6 +40,15 @@ def test_temiz_paket_gecer(paket):
     r"_internal\hafiza.json",
     r"_internal\lotus.log",
     r"_internal\ses_ornekleri\a.wav",
+    r"_internal\lotus.log.2",          # döndürülmüş log
+    r"_internal\gpu_denemesi.json",
+    r"_internal\modeller.json",
+    r"_internal\hud.json",
+    r"_internal\kur_arsivi\2026-12-12.json",
+    r"_internal\konusmalar\2026-12-12.jsonl",
+    r"_internal\hafiza.json.yedek",
+    r"Lotus_sorun_raporu_2026-12-13_1405.txt",
+    r"tests\test_sorun_raporu.py",     # projenin testleri
 ])
 def test_kisisel_dosya_varsa_durur(paket, goreli):
     yol = paket / goreli
@@ -48,6 +57,14 @@ def test_kisisel_dosya_varsa_durur(paket, goreli):
     sonuc = _calistir(paket)
     assert sonuc.returncode != 0
     assert "YASAK DOSYA" in sonuc.stdout
+
+
+def test_kutuphane_icindeki_tests_klasoru_yasak_degil(paket):
+    """Sadece paketin kökündeki tests\\ (projenin testleri) yasak; bir kütüphanenin kendi tests klasörü değil."""
+    yol = paket / "_internal" / "birkutuphane" / "tests" / "veri_yok.py"
+    yol.parent.mkdir(parents=True)
+    yol.write_text("x = 1", encoding="utf-8")
+    assert _calistir(paket).returncode == 0
 
 
 def test_api_anahtari_herhangi_bir_dosyadaysa_durur(paket):

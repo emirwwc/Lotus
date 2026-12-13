@@ -22,6 +22,7 @@ Adını söyle, konuş, gerisini o halletsin.
 
 ## İçindekiler
 - [Lotus nedir?](#lotus-nedir)
+- [Neler yeni?](#neler-yeni)
 - [Neler yapabilir?](#neler-yapabilir)
 - [Kurulum](#kurulum)
 - [Kullanım](#kullanım)
@@ -42,6 +43,14 @@ Lotus, bilgisayarında arka planda bekleyen ve **"Lotus"** diye seslendiğinde u
 - 🎭 **Kişilik:** Esprili, alaycı, dramatik ya da ciddi olabilir. Her gün başka bir ruh halinde uyanır, bazen de sana kendiliğinden takılır.
 - 🛡️ **Onay kapısı:** Ekranına bakmak, dosya okumak ya da klavyeni kullanmak gibi riskli her işten önce izin ister.
 - 💸 **Ücretsiz:** Gemini'nin ücretsiz API anahtarıyla çalışır.
+
+## Neler yeni?
+**1.1.0** ([tüm değişiklikler](CHANGELOG.md)):
+- Anahtarsız deneme: kurulumda "Şimdilik anahtarsız dene" ile saat, hava, kur, deprem, hatırlatıcı, not ve hesap gibi komutlar anahtar olmadan çalışır.
+- Yalnız Groq anahtarıyla kullanım, Gemini'nin hakkı dolunca yedek beyin (Groq).
+- Deprem bildirimi, bilgi kartları ve canlı altyazı.
+- Ayarlarda "Sorun raporu oluştur": konuşmaların ve kişisel bilgilerin rapora girmez.
+- Daha hızlı cevap, Merkez Bankası kurları, kapanan modelin yerine kendiliğinden yenisi, anahtarlar Windows Kimlik Bilgileri Yöneticisi'nde.
 
 ## Neler yapabilir?
 | Alan | Örnek komutlar |

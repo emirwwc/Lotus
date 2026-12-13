@@ -1,0 +1,27 @@
+<!--
+  Lotus yayın adayını temiz bir Windows'ta denemek için Windows Sandbox yapılandırması.
+  Kullanım: paket\BENI_OKU.txt -> "GELISTIRICI: WINDOWS SANDBOX DENEMESI".
+  - dist\Lotus Sandbox'a SALT OKUNUR bağlanır (C:\LotusSaltOkunur); Sandbox içinden asıl pakete yazılamaz.
+  - Açılışta masaüstüne yazılabilir bir kopya alınır (kullanıcının zipten çıkardığı klasör gibi) ve Lotus.exe'ye
+    "internetten indirildi" işareti (Zone.Identifier, ZoneId=3) eklenir: SmartScreen uyarısı gerçekteki gibi çıksın.
+  - Mikrofon açık, ağ açık, ekran kartı kapalı (ekran kartsız, temiz bir kullanıcı bilgisayarı).
+  - HostFolder mutlak yol olmalı; proje başka bir yerdeyse aşağıdaki yolu değiştir.
+-->
+<Configuration>
+  <VGpu>Disable</VGpu>
+  <Networking>Enable</Networking>
+  <AudioInput>Enable</AudioInput>
+  <VideoInput>Disable</VideoInput>
+  <ClipboardRedirection>Enable</ClipboardRedirection>
+  <PrinterRedirection>Disable</PrinterRedirection>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>D:\Projeler\Lotus\dist\Lotus</HostFolder>
+      <SandboxFolder>C:\LotusSaltOkunur</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <Command>powershell -NoProfile -ExecutionPolicy Bypass -Command "$h = Join-Path $env:USERPROFILE 'Desktop\Lotus'; Copy-Item -Recurse -Force 'C:\LotusSaltOkunur' $h; Get-ChildItem $h -Recurse -File | ForEach-Object { $_.IsReadOnly = $false }; Set-Content -LiteralPath (Join-Path $h 'Lotus.exe') -Stream Zone.Identifier -Value '[ZoneTransfer]','ZoneId=3'"</Command>
+  </LogonCommand>
+</Configuration>

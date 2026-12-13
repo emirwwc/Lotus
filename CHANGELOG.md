@@ -1,0 +1,31 @@
+# Değişiklikler
+
+## 1.1.0
+
+### Yeni
+- **Anahtarsız deneme:** Lotus'u anahtar almadan deneyebilirsin. Kurulum ekranında "Şimdilik anahtarsız dene"ye bas. Saat, hava durumu, döviz kuru, son depremler, hatırlatıcı ve alarm, not, hesap, ses ve müzik kontrolü gibi komutlar yapay zekâ olmadan çalışır. Anahtarı sonra ekleyince Lotus yeniden başlamadan tam güce geçer.
+- **Yalnız Groq ile kullanım:** Gemini anahtarın yoksa yalnız bir Groq anahtarıyla da Lotus'u kullanabilirsin.
+- **Yedek beyin (Groq):** Gemini'nin günlük kullanım hakkı dolunca, istersen Groq'la konuşmaya devam edebilirsin.
+- **Deprem bildirimi:** Türkiye'de büyük bir deprem olunca ya da şehrinin yakınında bir deprem olunca Lotus haber verir. "Son depremler" diye de sorabilirsin.
+- **Sorun bildirme:** Ayarlarda "Sorun raporu oluştur" düğmesi. Rapor masaüstüne kaydedilir; içinde konuşmaların, hafızan, şehrin, adın ve anahtarların olmaz.
+- **Bilgi kartları ve canlı altyazı:** Hava, kur, hatırlatıcı, deprem gibi cevaplar ekranda kart olarak da görünür. "Lotus" dediğinde söylediklerin ekranda yazıya dökülür.
+- **Video ve sekmeler:** "Şu videoyu aç" dediğinde videonun kendisi açılır. Tarayıcı sekmelerini listeleyip kapatabilirsin.
+
+### İyileştirmeler
+- **Daha hızlı cevap:** Lotus seni duyar duymaz bağlantıyı hazırlar. Cümlen bittikten sonra daha az bekler.
+- **Döviz kurları Merkez Bankası'ndan:** TL kurları artık Türkiye Cumhuriyet Merkez Bankası'ndan gelir. "Alış" ya da "efektif" diyerek istediğin kuru sorabilirsin.
+- **Kendiliğinden model değişimi:** Google ya da Groq bir yapay zekâ modelini kapatırsa Lotus susmaz, kendiliğinden yenisine geçer.
+- **Anahtarlar daha güvende:** API anahtarların artık Windows'un şifreli Kimlik Bilgileri Yöneticisi'nde saklanır.
+- **Daha az işlemci kullanımı:** Oyun oynarken bilgisayarı daha az yorar.
+- **Daha doğru ses komutları:** "Sesi aç" dediğinde ses gerçekten açılır.
+- **Kayıt dosyası büyümez:** Lotus'un kayıt dosyası diskte yer kaplayacak kadar büyümez.
+
+### Gizlilik ve düzeltmeler
+- Şifre, PIN, kimlik, kart ve IBAN numaraları hafızaya ve özetlere alınmaz.
+- Sesli onayda karışık ya da kararsız cevaplar "hayır" sayılır.
+- Hesap makinesi çok büyük ya da hatalı hesaplarda çökmez.
+- Türkçe "İ/ı" harfleriyle ilgili tanıma hataları düzeltildi.
+- Kompakt moda geçerken pencerenin donması düzeltildi.
+
+## 1.0.0
+- İlk sürüm: Türkçe sesli Windows asistanı.

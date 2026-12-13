@@ -18,7 +18,9 @@ $anahtar = (& $py -c "import sys; sys.path.insert(0, '.'); from pathlib import P
 # NVIDIA ekran kartı kütüphaneleri (cuDNN/cuBLAS) pakete girmiş mi? Girdiyse derleme durur (exe işlemciyle çalışır).
 & (Join-Path $PSScriptRoot "nvidia_kontrolu.ps1") -Klasor dist\Lotus
 
-Copy-Item paket\BENI_OKU.txt "dist\Lotus\BENİ OKU.txt"
+# BENI_OKU.txt'nin sonundaki geliştirici bölümü (Sandbox denemesi) pakete girmez
+$beniOku = (Get-Content paket\BENI_OKU.txt -Raw -Encoding UTF8) -split '(?m)^##### GELISTIRICI'
+Set-Content "dist\Lotus\BENİ OKU.txt" $beniOku[0].TrimEnd() -Encoding UTF8
 Copy-Item LICENSE dist\Lotus\LICENSE.txt
 $zip = "dist\Lotus-$surum.zip"
 if (Test-Path $zip) { Remove-Item $zip }
