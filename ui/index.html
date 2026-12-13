@@ -45,6 +45,7 @@
   }
   .rozet.acik { display: inline-block; }
   .rozet.yedek { letter-spacing: .04em; font-weight: 600; }
+  .rozet.deneme { letter-spacing: .04em; font-weight: 600; cursor: pointer; }
 
   #gostergeler { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 8px 16px 0; }
   .g { min-width: 0; }
@@ -94,6 +95,7 @@
   .ksil.emin { background: rgba(248, 113, 113, .2); color: var(--text); }
   #kMesaj { min-height: 18px; font-size: 12.5px; }
   .sorun { display: grid; gap: 8px; }
+  .katla { display: grid; gap: 6px; }
   #kurulum .sorun .kucuk { word-break: normal; }
   #kurulum a { color: var(--accent); }
   #kMesaj.iyi { color: var(--accent); }
@@ -265,6 +267,7 @@
   <header class="pywebview-drag-region">
     <span class="brand" id="marka">LOTUS</span>
     <span class="rozet" id="rozetOyun" title="Oyun modu: kısa cevaplar">OYUN</span>
+    <span class="rozet deneme" id="rozetDeneme" role="button" tabindex="0" title="Yapay zekâ anahtarı yok: sadece saat, hava, kur, hatırlatıcı, not, hesap gibi yerel komutlar. Anahtar eklemek için tıkla.">Deneme modu</span>
     <span class="rozet yedek" id="rozetYedek" title="Gemini'nin kotası dolu ya da ulaşılamıyor; cevapları yedek beyin (Groq) veriyor">Yedek beyin: Groq</span>
     <span class="clock" id="saat"></span>
     <button class="ib" id="btnMik" title="Mikrofonu kapat / aç">
@@ -315,7 +318,7 @@
 
   <section id="kurulum">
     <h2 id="kBaslik">Lotus'a hoş geldin</h2>
-    <p id="kGiris">Lotus'un konuşabilmesi için ücretsiz bir <b>Gemini API anahtarı</b> gerekiyor. Bir kez yapman yeterli:</p>
+    <p id="kGiris">Lotus'un her şeyi anlayabilmesi için ücretsiz bir <b>Gemini API anahtarı</b> gerekiyor (ya da tek başına bir <b>Groq</b> anahtarı). Bir kez yapman yeterli:</p>
     <ol id="kAdimlar">
       <li><b>Anahtar al</b> düğmesine bas, Google hesabınla giriş yap.</li>
       <li><b>Create API key</b> (API anahtarı oluştur) de ve anahtarı kopyala.</li>
@@ -335,6 +338,10 @@
       <button class="kd ana" id="kKaydet" type="button">Kaydet</button>
     </div>
     <div id="kMesaj"></div>
+    <div class="katla" id="kAtlaKutu">
+      <button class="kd" id="kAtla" type="button">Şimdilik anahtarsız dene</button>
+      <p class="kucuk">Anahtarsız deneme modunda saat ve tarih, hava durumu, döviz kuru, son depremler, hatırlatıcı ve alarm, not, hesap ve birim çevirme, ses ve müzik kontrolü, uygulama açma çalışır. Anahtarı sonra ⚙ ayarlarından ekleyebilirsin.</p>
+    </div>
     <button class="kd" id="kYeniden" type="button" style="display:none">Lotus'u yeniden başlat</button>
     <div class="gizlilik">
       <p>• Gemini API'yi kullanmak için <b>18 yaşından büyük</b> olmalısın.</p>
@@ -461,7 +468,14 @@ window.lotus = {
     ayarla('gAg', 'cAg', '↓' + hiz(o.indir), Math.min(100, Math.log10(kb + 1) / 5 * 100));
   },
   oyun(acik) { $('rozetOyun').classList.toggle('acik', acik); },
-  yedek(acik) { $('rozetYedek').classList.toggle('acik', !!acik); },
+  yedek(acik, tek) {
+    const r = $('rozetYedek');
+    r.textContent = tek ? 'Beyin: Groq' : 'Yedek beyin: Groq';
+    r.title = tek ? 'Gemini anahtarı yok; cevapları Groq veriyor. Gemini anahtarı eklemek için ⚙ ayarları.'
+                  : "Gemini'nin kotası dolu ya da ulaşılamıyor; cevapları yedek beyin (Groq) veriyor";
+    r.classList.toggle('acik', !!acik);
+  },
+  deneme(acik) { $('rozetDeneme').classList.toggle('acik', !!acik); },
   hakkinda(metin) { $('marka').title = metin; },
   kurulum(mod, bilgi) { kurulumAc(mod, bilgi); },
   kurulumKapat() { $('kurulum').classList.remove('acik'); },
@@ -816,7 +830,8 @@ function kurulumAc(mod, bilgi) {
     ? 'Değiştirmek için yenisini yapıştır' : 'Anahtarı buraya yapıştır';
   $('kGroq').value = '';
   $('kGroq').placeholder = (bilgi && bilgi.groq_var)
-    ? 'Değiştirmek için yenisini yapıştır' : 'Gemini kotası dolunca kullanılır (gsk_…)';
+    ? 'Değiştirmek için yenisini yapıştır'
+    : (bilgi && bilgi.anahtar_var ? 'Gemini kotası dolunca kullanılır (gsk_…)' : 'Gemini yoksa tek başına beyin olur (gsk_…)');
   anahtarDurumu('kGeminiDurum', bilgi && bilgi.gemini, !ilk);
   anahtarDurumu('kGroqDurum', bilgi && bilgi.groq, true);
   $('kSehir').value = (bilgi && bilgi.sehir) || '';
@@ -824,6 +839,8 @@ function kurulumAc(mod, bilgi) {
   $('kMesaj').textContent = ''; $('kMesaj').className = '';
   $('kYeniden').style.display = 'none';
   $('kKapat').style.display = ilk ? 'none' : '';
+  $('kAtlaKutu').style.display = ilk ? '' : 'none';
+  $('kAtla').disabled = false;
   $('kKaydet').disabled = false;
   $('kurulum').classList.add('acik');
   setTimeout(() => $('kAnahtar').focus(), 50);
@@ -864,6 +881,18 @@ $('btnAyar').onclick = async () => {
   kurulumAc('ayar', api() ? await api().ayar_bilgisi() : null);
 };
 $('kKapat').onclick = () => $('kurulum').classList.remove('acik');
+const denemeAyar = async () => {
+  if ($('kurulum').classList.contains('acik')) return;
+  kurulumAc('ayar', api() ? await api().ayar_bilgisi() : null);
+};
+$('rozetDeneme').onclick = denemeAyar;
+$('rozetDeneme').addEventListener('keydown', e => { if (e.key === 'Enter') denemeAyar(); });
+$('kAtla').onclick = async () => {
+  if (!api()) return;
+  $('kAtla').disabled = true; $('kKaydet').disabled = true;
+  const r = await api().kurulum_atla();
+  const m = $('kMesaj'); m.className = 'iyi'; m.textContent = r.mesaj;
+};
 $('kAnahtarAl').onclick = () => api() && api().anahtar_sitesi();
 $('kGroqAl').onclick = () => api() && api().groq_sitesi();
 $('kYeniden').onclick = () => api() && api().yeniden_baslat();

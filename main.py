@@ -40,6 +40,7 @@ from lotus.hafiza import Hafiza  # noqa: E402
 from lotus import model_koruma  # noqa: E402
 from lotus.onay import KonsolOnay, Onay  # noqa: E402
 from lotus.yardimci import kapanis_mi, sistem_mesaji  # noqa: E402
+from lotus.deneme_modu import DenemeYonlendirici  # noqa: E402
 from lotus.yedek import Bekleme, GroqBeyin, KomutKaydi, Yonlendirici  # noqa: E402
 from lotus.uzun_hafiza import KayitliGecmis, UzunHafiza  # noqa: E402
 from lotus.yetenekler import bakim, ekran, gunluk, hesap, internet, kontrol, spotify  # noqa: E402
@@ -55,7 +56,24 @@ SADECE_AD = "(Kullanıcı sadece adını seslendi. 'Efendim?' gibi çok kısa bi
 
 
 def anahtar_var_mi() -> bool:
+    """Gemini anahtarı var mı?"""
     return bool(config.GEMINI_API_KEY) and not config.GEMINI_API_KEY.startswith("BURAYA")
+
+
+def beyin_modu() -> str:
+    """"gemini": Gemini (Live/klasik, Groq anahtarı varsa yedek). "groq": sadece Groq anahtarı var, Groq tek beyin.
+    "deneme": hiç anahtar yok; kural tabanlı yerel anlayıcı (lotus/deneme_modu.py), hiçbir yapay zekâya gidilmez."""
+    if anahtar_var_mi():
+        return "gemini"
+    return "groq" if config.GROQ_API_KEY else "deneme"
+
+
+def deneme_secildi() -> bool:
+    """İlk kurulumda "Şimdilik anahtarsız dene" seçildi mi (veri/hud.json)?"""
+    import lotus.arayuz as arayuz_modulu
+    if arayuz_modulu.HUD_AYAR is None:
+        arayuz_modulu.HUD_AYAR = config.VERI / "hud.json"
+    return bool(arayuz_modulu.hud_ayarlari().get("deneme_secildi"))
 
 
 def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musait=None, deprem_bildir=None):
@@ -98,6 +116,18 @@ def yonlendirici_kur(araclar, hafiza, gecmis, beyin, live=None, arayuz=None, kom
                         gemini_mesaji=hata_mesaji, komut_kaydi=komut_kaydi, koruma=koruma)
 
 
+def groq_yonlendirici(araclar, hafiza, gecmis, arayuz=None, komut_kaydi=None, koruma=None) -> Yonlendirici:
+    """Sadece Groq anahtarı varken: Groq tek beyin (Gemini hiç denenmez, Gemini istemcisi kurulmaz)."""
+    if koruma is None:
+        koruma = model_koruma.kur(arayuz)  # Gemini anahtarı yok: yalnız Groq modeli korunur
+        koruma.baslangicta_uygula()
+        threading.Thread(target=koruma.acilis_kontrolu, daemon=True, name="model-kontrol").start()
+    return Yonlendirici(live=None, klasik=None, groq=GroqBeyin(araclar, hafiza, gecmis).sor, mod="groq",
+                        bekleme=Bekleme(), yedek_goster=getattr(arayuz, "yedek", None),
+                        bilgi=getattr(arayuz, "bilgi", None), gemini_mesaji=hata_mesaji, komut_kaydi=komut_kaydi,
+                        koruma=koruma)
+
+
 def korumali_araclar(araclar):
     """İki kez çalışma koruması: bütün beyinler (Live, klasik, Groq) aynı sarılmış araçları kullanır."""
     kayit = KomutKaydi()
@@ -114,9 +144,16 @@ def yazi_modu(sessiz: bool) -> None:
     if internet.TCMB is not None:
         internet.TCMB.arka_planda_baslat()  # bugünün kurunu önceden indir: kur sorusu TCMB'yi beklemesin
     araclar, komut_kaydi = korumali_araclar(araclar)
-    beyin = Beyin(araclar, hafiza)
     gecmis = []
-    yon = yonlendirici_kur(araclar, hafiza, gecmis, beyin, arayuz=arayuz, komut_kaydi=komut_kaydi)
+    mod = beyin_modu()
+    if mod == "gemini":
+        yon = yonlendirici_kur(araclar, hafiza, gecmis, Beyin(araclar, hafiza), arayuz=arayuz,
+                               komut_kaydi=komut_kaydi)
+    elif mod == "groq":
+        yon = groq_yonlendirici(araclar, hafiza, gecmis, arayuz=arayuz, komut_kaydi=komut_kaydi)
+    else:
+        yon = DenemeYonlendirici(araclar, komut_kaydi)
+        arayuz.deneme(True)
     print("Yazı modu. Çıkmak için 'çık' yaz.\n")
     while True:
         try:
@@ -129,7 +166,8 @@ def yazi_modu(sessiz: bool) -> None:
             break
         cevap = yon.calistir(metin).cevap
         gecmis += [("Sen", metin), ("Lotus", cevap)]
-        agiz.soyle(cevap)
+        if cevap:
+            agiz.soyle(cevap)
 
 
 def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
@@ -137,8 +175,8 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
     from lotus.kulak import Kulak, uyandirma_ayikla
 
     arayuz.hazir.wait(15)
-    if not anahtar_var_mi():
-        # İlk açılış: HUD'da kurulum ekranı. Anahtar denenip kaydedilene kadar bekle.
+    if beyin_modu() == "deneme" and not deneme_secildi():
+        # İlk açılış: HUD'da kurulum ekranı. Anahtar kaydedilene ya da "Şimdilik anahtarsız dene" seçilene kadar bekle.
         from lotus import kurulum
         api._kurulum_bitti = threading.Event()
         arayuz._js(f"lotus.kurulum('ilk', {json.dumps(kurulum.bilgi())})")
@@ -167,7 +205,6 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
             takil=lambda d: api._kuyruk.put(("takilma", d)), musait=lambda: musait(),
             deprem_bildir=lambda m: api._kuyruk.put(("deprem", m)))
         araclar, komut_kaydi = korumali_araclar(araclar)
-        beyin = Beyin(araclar, hafiza, gecmis)
         kulak = Kulak(agiz, arayuz)
         api._kulak = kulak
         # Canlı altyazı: odadaki her konuşma değil, sadece "Lotus" geçen ya da Lotus'un dinlediği konuşma
@@ -175,17 +212,32 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                                      if time.time() < takip_bitis or uyandirma_ayikla(m, tolerans=2) is not None
                                      else None)
         kulak.altyazi_genis = lambda: time.time() < takip_bitis  # Lotus dinliyorken altyazı tam pencereyle
-        if config.MOD == "live":
-            from lotus.canli import Canli
-            canli = Canli(arayuz, kulak, araclar, hafiza, gecmis, onay=onay, yeni_komut=komut_kaydi.basla)
-        yon = yonlendirici_kur(araclar, hafiza, gecmis, beyin, arayuz=arayuz, komut_kaydi=komut_kaydi,
-                               live=(lambda ilk: canli.sohbet(ilk, yazili_al)) if canli else None)
+
+        def beyinleri_kur(mod: str):
+            """(canli, yon) — mod: beyin_modu(). Deneme ve sadece Groq modunda Gemini istemcisi hiç kurulmaz."""
+            if mod == "deneme":
+                return None, DenemeYonlendirici(araclar, komut_kaydi)
+            if mod == "groq":
+                return None, groq_yonlendirici(araclar, hafiza, gecmis, arayuz=arayuz, komut_kaydi=komut_kaydi)
+            c = None
+            if config.MOD == "live":
+                from lotus.canli import Canli
+                c = Canli(arayuz, kulak, araclar, hafiza, gecmis, onay=onay, yeni_komut=komut_kaydi.basla)
+            y = yonlendirici_kur(araclar, hafiza, gecmis, Beyin(araclar, hafiza, gecmis), arayuz=arayuz,
+                                 komut_kaydi=komut_kaydi, live=(lambda ilk: c.sohbet(ilk, yazili_al)) if c else None)
+            return c, y
+
+        mod = beyin_modu()
+        canli, yon = beyinleri_kur(mod)
+        api._mod = mod
+        arayuz.deneme(mod == "deneme")
         kulak.basla()
         sistem.basla()
         servis.zamanlayici.basla()
         if internet.TCMB is not None:
             internet.TCMB.arka_planda_baslat()  # bugünün kurunu önceden indir: kur sorusu TCMB'yi beklemesin
-        servis.takilma.basla()
+        if mod != "deneme":
+            servis.takilma.basla()  # deneme modunda kendiliğinden takılma yok (yapay zekâ gerekir)
         servis.uzun.basla()
         servis.deprem.basla()
     except Exception as e:
@@ -242,6 +294,10 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
             if komut[0] == "hatirlatma" and not canli:
                 agiz.soyle(f"Hatırlatma: {komut[1]}")
                 return "yok"
+            if api._mod == "deneme":  # yapay zekâ yok: deprem bildirimi aynen söylenir, takılma yapılmaz
+                if komut[0] == "deprem" and komut[1]:
+                    agiz.soyle(komut[1])
+                return "yok"
             metin, kullanici = sistem_mesaji(komut), None
             if not metin or (komut[0] == "takilma" and durum.gemini_beklemede()):
                 return "yok"  # kendiliğinden takılmalar yedek beynin kotasını harcamasın
@@ -254,6 +310,9 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         if sonuc.yol == "live":
             return "live"
         cevap = sonuc.cevap
+        if sonuc.yol == "deneme" and not cevap:  # "sus": hiçbir şey söyleme
+            sus()
+            return "deneme"
         if sonuc.yol == "hata" and isinstance(komut, tuple):
             if komut[0] not in ("hatirlatma", "deprem"):
                 return "yok"  # kullanıcı bir şey sormadı: kendiliğinden hata mesajı söyleme
@@ -290,7 +349,8 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         return yazili_al()
 
     arayuz.durum("bekliyor")
-    arayuz.bilgi(f"“Lotus” diye seslen ya da {config.KISAYOL.upper()}" + (" · Canlı mod" if canli else ""))
+    arayuz.bilgi(f"“Lotus” diye seslen ya da {config.KISAYOL.upper()}"
+                 + (" · Canlı mod" if canli else " · Deneme modu" if mod == "deneme" else ""))
     if not canli and not arka_plan:
         agiz.soyle("Lotus çevrimiçi.")
 
@@ -304,6 +364,27 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                     takip_bitis = time.time() + config.ISTISNA_SURESI
                     arayuz.durum("dinliyor")
                     agiz.bip()
+                    continue
+                if veri == ("anahtar_eklendi",):  # ⚙ ayarlarından anahtar eklendi: yeniden başlatmadan geç
+                    yeni = beyin_modu()
+                    if yeni != mod:
+                        arayuz.yedek(False)  # eski "Beyin: Groq" rozeti kalmasın; yeni yönlendirici gerekirse açar
+                        try:
+                            canli_, yon_ = beyinleri_kur(yeni)
+                        except Exception:
+                            logging.exception("Normal moda geçilemedi")
+                            arayuz.bilgi("Yeni anahtarla başlatılamadı; Lotus'u yeniden başlat.")
+                            continue
+                        canli, yon = canli_, yon_
+                        if canli is not None:
+                            kulak.uyandirma_duyuldu = on_baglan
+                        if mod == "deneme":
+                            servis.takilma.basla()
+                        mod = api._mod = yeni
+                        arayuz.deneme(False)
+                        arayuz.bilgi(f"“Lotus” diye seslen ya da {config.KISAYOL.upper()}"
+                                     + (" · Canlı mod" if canli else ""))
+                        agiz.soyle("Anahtar eklendi. Artık her şeyi sorabilirsin.")
                     continue
                 zaman.basla(kaynak="yazi" if isinstance(veri, str) else str(veri[0]))
                 komut = veri
@@ -390,8 +471,8 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
 def hud_modu(arka_plan: bool) -> None:
     import webview
 
-    # Anahtar yoksa pencere yine açılır; asistan() önce HUD'da kurulum ekranını gösterir.
-    if arka_plan and not anahtar_var_mi():
+    # Hiç anahtar yoksa (ve deneme modu seçilmediyse) pencere yine açılır; asistan() önce kurulum ekranını gösterir.
+    if arka_plan and beyin_modu() == "deneme" and not deneme_secildi():
         arka_plan = False  # kurulum ekranı görünsün
 
     import lotus.arayuz as arayuz_modulu
@@ -417,9 +498,8 @@ def main() -> int:
     except Exception:
         pass
     if "--yazi" in args:
-        if not anahtar_var_mi():
-            print("Gemini API anahtarı yok. HUD açıp ⚙ Ayarlar'dan gir (anahtar Windows Credential Manager'a kaydedilir).")
-            return 1
+        if beyin_modu() == "deneme":
+            print("API anahtarı yok: deneme modu (sadece yerel komutlar). Anahtarı HUD'da ⚙ Ayarlar'dan ekleyebilirsin.")
         yazi_modu(sessiz="--sessiz" in args)
     else:
         # aynı anda iki Lotus açılmasın. "--yeniden": ayarlar değişti, eski pencerenin kapanmasını bekle.

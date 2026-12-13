@@ -179,15 +179,24 @@ def araclar(tcmb=None) -> list:
     """tcmb: tcmb.Tcmb yerine (testlerde sahte veriyle)."""
     global TCMB
     tcmb = TCMB = tcmb or tcmb_mod.Tcmb()
-    istemci = genai.Client(api_key=config.GEMINI_API_KEY)
+    istemci_ = []  # Gemini istemcisi ilk kullanımda kurulur: anahtarsız/Groq'la çalışırken hiç kurulmaz
     google_acik = [True]
 
+    def istemci():
+        if not istemci_:
+            istemci_.append(genai.Client(api_key=config.GEMINI_API_KEY))
+        return istemci_[0]
+
+    def gemini_yok() -> bool:
+        """Gemini kullanılamaz: yedek beyin (Groq) cevap veriyor ya da Gemini anahtarı hiç yok."""
+        return durum.yedek_aktif or not config.GEMINI_API_KEY
+
     def _yaz(soru: str, kaynak_metni: str) -> str:
-        if durum.yedek_aktif:  # Gemini'siz: kaynakları (kısaltılmış) cevabı yazacak olan Groq'a ver
+        if gemini_yok():  # Gemini'siz: kaynakları (kısaltılmış) cevabı yazacak olan Groq'a ver
             kaynak = " ".join(kaynak_metni.split())
             return ("Bu kaynaklara dayanarak 1-3 cümleyle cevap ver, uydurma; sayı/skor varsa tarihini söyle:\n"
                     + (kaynak[:YEDEK_KAYNAK_SINIRI] + ("…" if len(kaynak) > YEDEK_KAYNAK_SINIRI else "")))
-        yanit = istemci.models.generate_content(
+        yanit = istemci().models.generate_content(
             model=config.GEMINI_MODEL,
             contents=(f"Bugünün tarihi: {datetime.now():%d.%m.%Y %H:%M}. Kullanıcının sorusu: {soru}\n\n"
                       "Aşağıdaki güncel kaynaklara dayanarak cevapla. " + CEVAP_KURALI + "\n\n" + kaynak_metni),
@@ -195,7 +204,7 @@ def araclar(tcmb=None) -> list:
         return (yanit.text or "").strip()
 
     def _google(soru: str):
-        yanit = istemci.models.generate_content(
+        yanit = istemci().models.generate_content(
             model=config.ARAMA_MODEL,
             contents=f"Bugünün tarihi: {datetime.now():%d.%m.%Y %H:%M}. Soru: {soru}\nGoogle'da ara. {CEVAP_KURALI}",
             config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())], temperature=0.3))
@@ -242,7 +251,7 @@ def araclar(tcmb=None) -> list:
         anahtar_kelimeler: arama motoruna yazılacak 2-5 kelime (ör. 'Galatasaray maç skoru')."""
         anahtar = anahtar_kelimeler.strip() or soru
         metin, kaynaklar = "", []
-        if google_acik[0] and not durum.yedek_aktif:
+        if google_acik[0] and not gemini_yok():
             try:
                 metin, kaynaklar = _google(soru)
             except Exception as e:
@@ -267,7 +276,7 @@ def araclar(tcmb=None) -> list:
         if not metin:
             return Hata("Aramada bir sonuç bulunamadı.")
         ozet = metin
-        if durum.yedek_aktif:  # metin kaynakların kendisi; kartta okunur bir özet olsun
+        if gemini_yok():  # metin kaynakların kendisi; kartta okunur bir özet olsun
             ozet = "Kaynaklar yedek beyne (Groq) verildi; cevap sesli okunuyor."
         kartlar.goster("arama", soru=soru, ozet=ozet,
                        kaynaklar=[{"ad": a, "url": u} for a, u in kaynaklar[:4] if u.startswith("http")])

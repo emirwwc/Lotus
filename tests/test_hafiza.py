@@ -227,6 +227,8 @@ def sahte_gemini(monkeypatch):
         monkeypatch.setitem(sys.modules, "google.genai", g.modul)
         monkeypatch.setitem(sys.modules, "google.genai.types", g.tipler)
         g.modul.types = g.tipler
+        from lotus import config
+        monkeypatch.setattr(config, "GEMINI_API_KEY", "sahte-test-anahtari")  # anahtarsız özet hiç denenmez
         return g
     return kur
 

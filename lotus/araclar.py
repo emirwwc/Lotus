@@ -285,10 +285,17 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         _tus_bas(VK_SES_ARTIR, round(yuzde / 2))
         return f"Ses yüzde {yuzde} yapıldı."
 
-    def sessize_al_veya_ac() -> str:
-        """Bilgisayarın sesini kapatır; kapalıysa geri açar."""
+    def sessize_al() -> str:
+        """Bilgisayarın sesini kapatır (sessize alır). SADECE 'sessize al / sesi kapat' için; sesi açmak ya da
+        yükseltmek için sesi_yukselt kullan."""
         _tus_bas(VK_SESSIZ)
-        return "Ses durumu değiştirildi (sessiz/açık)."
+        return "Ses kapatıldı (sessiz)."
+
+    def sesi_yukselt(adim: int) -> str:
+        """Sesi açar / yükseltir; ses sessizdeyse sessizi de kaldırır (Windows ses açma tuşu). adim: kaç basış
+        (her biri yüzde 2): 'sesi aç' için 1, 'sesi yükselt / artır' için 5."""
+        _tus_bas(VK_SES_ARTIR, max(1, min(50, int(adim))))
+        return "Ses açıldı." if int(adim) <= 1 else "Ses yükseltildi."
 
     def medya_kontrol(komut: str) -> str:
         """Çalan müziği/videoyu kontrol eder. komut: 'oynat_duraklat', 'sonraki', 'onceki' veya 'durdur'."""
@@ -437,7 +444,7 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         "uygulama_kapat": lambda ad: f"Lotus '{ad}' uygulamasını kapatsın mı?",
     }
     araclar = [saat_ve_tarih, hava_durumu, uygulama_ac, uygulama_kapat, klasor_ac, ses_seviyesi_ayarla,
-               sessize_al_veya_ac, medya_kontrol, web_ara, youtube_ac, ekran_goruntusu_al,
+               sessize_al, sesi_yukselt, medya_kontrol, web_ara, youtube_ac, ekran_goruntusu_al,
                bilgisayari_tani, dosya_ara, klasor_listele, dosya_oku,
                hafizaya_kaydet, hafizadan_sil, *(ek or [])]
     varsayilan = lambda f: (lambda *a, **k: f"Lotus '{f.__name__}' aracını kullansın mı?")

@@ -84,7 +84,27 @@ Lotus, bilgisayarında arka planda bekleyen ve **"Lotus"** diye seslendiğinde u
 1. [Releases](../../releases) sayfasından son `Lotus-x.y.z.zip` dosyasını indir ve bir klasöre çıkar.
 2. `Lotus.exe`'yi çalıştır.
    > Windows "Bilgisayarınız korundu" derse: **Ek bilgi › Yine de çalıştır**. Uygulama imzasız olduğu için bu uyarı normal.
-3. Açılan kurulum ekranında **Anahtar al**'a bas, Google hesabınla ücretsiz bir Gemini API anahtarı oluştur, kutuya yapıştır ve **Kaydet**'e bas. Lotus anahtarı dener, çalışıyorsa hemen açılır.
+3. Açılan kurulum ekranında **Anahtar al**'a bas, Google hesabınla ücretsiz bir Gemini API anahtarı oluştur, kutuya yapıştır ve **Kaydet**'e bas. Lotus anahtarı dener, çalışıyorsa hemen açılır. Gemini yerine yalnız bir **Groq** anahtarı da girebilirsin; o zaman Groq tek başına beyin olur.
+
+#### Anahtarsız deneme modu
+Anahtar almadan önce Lotus'u denemek istersen kurulum ekranında **Şimdilik anahtarsız dene**'ye bas. Deneme modunda yapay zekâ yoktur, hiçbir şey Gemini'ye ya da Groq'a gönderilmez. Ses tanıma ve "Lotus" diye uyandırma aynen çalışır (bilgisayarında çalışırlar). Komutları kural tabanlı, yerel bir anlayıcı karşılar ve kısa, sabit cümlelerle cevap verir:
+
+| Yapabildikleri | Örnek |
+|---|---|
+| Saat ve tarih | "saat kaç", "saati söyler misin", "bugün ayın kaçı" |
+| Hava durumu | "hava nasıl", "İzmir'de hava nasıl", "yarın yağmur yağacak mı" |
+| Döviz kuru (TCMB) | "dolar ne kadar", "dolar kaç lira", "100 euro kaç lira" |
+| Son depremler | "son depremler", "az önce deprem mi oldu" |
+| Hatırlatıcı ve alarm | "10 dakika sonra çamaşırları hatırlat", "on dakika sonra hatırlat", "yarın sabah 7'de alarm kur", "hatırlatıcılarım neler" |
+| Not | "not al süt alınacak", "notlarımı oku" |
+| Hesap ve birim çevirme | "25 artı 17", "2350'nin yüzde 18'i", "5 km kaç mil" |
+| Ses ve müzik | "sesi yüzde 40 yap", "sesi aç", "sesi yükselt", "sessize al", "müziği durdur", "sonraki şarkı" |
+| Uygulama, görünüm | "chrome'u aç", "kompakt moda geç", "sus" |
+
+- Yazıyla söylenen sayılar da anlaşılır ("yirmi beş dakika sonra", "yedi buçukta").
+- Anlamadığı bir şey için oturum başına en fazla iki kez "Bunu anlamam için yapay zekâ anahtarı gerekiyor. ⚙ ayarlarından ücretsiz ekleyebilirsin." der, sonra kısaca "Bunu deneme modunda yapamıyorum" der.
+- HUD'da **Deneme modu** yazar; tıklayınca ayarlar açılır. Bilgi kartları, onay kapısı, hatırlatmalar ve deprem bildirimi normal çalışır. Kendiliğinden takılmalar kapalıdır.
+- ⚙ ayarlarından bir anahtar ekleyince Lotus yeniden başlatmadan normal moda geçer.
 
 <div align="center">
 <img src="docs/kurulum.png" alt="İlk kurulum ekranı" width="300">&nbsp;&nbsp;
@@ -144,7 +164,7 @@ flowchart LR
 - **Kulak:** [faster-whisper](https://github.com/SYSTRAN/faster-whisper) bilgisayarında çalışır. Önce küçük `tiny` modelle cümlede "Lotus" var mı diye bakılır (yanlış duyulmalara toleranslı). Varsa cümle daha isabetli `small` modelle yazıya dökülür.
 - **Beyin:** [Gemini Live](https://ai.google.dev/gemini-api/docs/live) (`gemini-3.8-live`, ses: Zephyr). Hangi aracın ne zaman kullanılacağına model karar verir.
 - **Yedek mod:** Live'a bağlanılamazsa klasik moda geçer: `gemini-3.5-flash-lite` + Microsoft Edge sesi (Emel). Her komutta önce yine Live denenir.
-- **Yedek beyin (Groq, isteğe bağlı):** `GROQ_API_KEY` girildiyse, Gemini klasik de cevap veremeyince komut [Groq](https://console.groq.com/docs/models)'a (`openai/gpt-oss-120b`) gider ve cevap Edge sesiyle okunur. HUD'da "Yedek beyin: Groq" yazar.
+- **Yedek beyin (Groq, isteğe bağlı):** `GROQ_API_KEY` girildiyse, Gemini klasik de cevap veremeyince komut [Groq](https://console.groq.com/docs/models)'a (`openai/gpt-oss-120b`) gider ve cevap Edge sesiyle okunur. HUD'da "Yedek beyin: Groq" yazar. Gemini anahtarı hiç yoksa Groq tek beyindir ve HUD'da "Beyin: Groq" yazar.
   - **Kota beklemesi:** Gemini kota/hız sınırı hatası (429) verirse `YEDEK_BEKLEME_DK` (10) dakika boyunca Gemini hiç denenmez, doğrudan Groq kullanılır. Süre dolunca Gemini yeniden denenir. Sadece Live'ın kotası dolduysa o süre boyunca yalnızca Live atlanır.
   - **Ağ hatası** gibi kota dışı hatalarda bekleme başlamaz. İnternet yoksa ikisi de denenip "bağlantını kontrol et" denir. İkisinin de kotası doluysa Lotus bunu kısaca söyler.
   - **Araçlar:** Groq aynı araçları ve aynı onay kapısını kullanır, sistem talimatı ve hafıza da aynıdır. Groq'un dakikalık jeton sınırı küçük olduğu için (gpt-oss-120b'de 8000) istekler küçük tutulur: kısa bir sistem talimatı (kişilik ve güvenlik kuralları aynı), kısaltılmış hafıza ve son konuşmalar, 2 çekirdek araç + komuta en uygun 6 araç (kısa açıklamalarla), kısaltılmış araç sonuçları. Hedef: araçsız istek ~1500, araçlı istek en fazla ~2500 jeton (tahmini). Her isteğin tahmini jetonu `lotus.log`'a yazılır.
@@ -199,6 +219,7 @@ Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)
 - **Tavily:** ayarlar ekranında alanı yok; `.env`'ye `TAVILY_API_KEY=...` yaz, Lotus'u aç. Lotus onu da taşır.
 - **Taşıma:** `.env`'de anahtar bulunursa Lotus açılırken onu Credential Manager'a yazar, geri okuyup aynı olduğunu doğrular ve ancak ondan sonra `.env`'deki satırı `# Anahtar Windows Credential Manager'da saklanıyor (Lotus/GEMINI_API_KEY)` yorumuyla değiştirir. Diğer satırlar aynen kalır. Yazma ya da doğrulama olmazsa `.env`'ye dokunulmaz, Lotus anahtarı eskisi gibi `.env`'den kullanır ve `lotus.log`'a (anahtarı yazmadan) uyarı bırakır.
 - **Okuma sırası:** ortam değişkeni (geliştirme ve testler için) → Credential Manager → `.env`.
+- **Deneme modundan çıkmak:** ⚙ → Gemini ya da Groq anahtarını yapıştır → **Kaydet**. Yeniden başlatmak gerekmez.
 
 **Sorun bildirme** (⚙ ayarlarının altında):
 - **Sorun raporu oluştur:** Masaüstüne `Lotus_sorun_raporu_<tarih>.txt` yazar ve dosyayı Gezgin'de seçili gösterir. Göndermeden önce açıp bakabilirsin. Raporda Lotus/Windows sürümü, mod, beyin, ses tanıma ayarı ve ekran kartı denemesinin sonucu, hangi anahtarların kayıtlı olduğu (sadece var/yok), son hatalar ve `lotus.log`'un son 500 satırı bulunur. Konuşmalar, hafıza, şehir, kullanıcı ve bilgisayar adı, e-posta adresleri, arama sorguları ve anahtarlar rapora **girmez**: konuşma satırlarının yerinde `[konuşma gizlendi]` yazar. Raporu [GitHub Issues](https://github.com/emirwwc/Lotus/issues) sayfasında yeni bir konuya ekleyebilirsin.
@@ -207,7 +228,7 @@ Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)
 
 | Ayar | Varsayılan | Açıklama |
 |---|---|---|
-| `GEMINI_API_KEY` | (yok) | **Zorunlu.** [Google AI Studio](https://aistudio.google.com/apikey)'dan ücretsiz alınır. ⚙'den girilir, Credential Manager'da saklanır |
+| `GEMINI_API_KEY` | (yok) | Önerilen. [Google AI Studio](https://aistudio.google.com/apikey)'dan ücretsiz alınır. ⚙'den girilir, Credential Manager'da saklanır. Yoksa ve `GROQ_API_KEY` varsa Groq tek beyin olur; hiçbiri yoksa [anahtarsız deneme modu](#anahtarsız-deneme-modu) |
 | `LOTUS_MOD` | `live` | `klasik` yapılırsa Live kullanılmaz |
 | `LIVE_SES` | `Zephyr` | Live sesi (Kore, Aoede, Leda, Despina, Sulafat…) |
 | `LOTUS_SES` | `tr-TR-EmelNeural` | Klasik moddaki Edge sesi |
@@ -226,7 +247,7 @@ Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)
 | `ONAY_GEREKEN` / `ONAY_ONCE` | yukarıdaki listeler | Onay isteyen araçlar (virgülle ayrılmış) |
 | `OTOMATIK_OYUN_MODU` | `1` | Tam ekran oyunda oyun modu |
 | `TAVILY_API_KEY` | (boş) | İsteğe bağlı, daha iyi internet araması için. Credential Manager'da saklanır |
-| `GROQ_API_KEY` | (boş) | İsteğe bağlı yedek beyin. [console.groq.com](https://console.groq.com/keys)'dan alınır (`gsk_` ile başlar). ⚙'den girilir, Credential Manager'da saklanır. Yoksa Groq hiç kullanılmaz |
+| `GROQ_API_KEY` | (boş) | İsteğe bağlı yedek beyin. [console.groq.com](https://console.groq.com/keys)'dan alınır (`gsk_` ile başlar). ⚙'den girilir, Credential Manager'da saklanır. Gemini anahtarı yoksa tek beyin olur. Yoksa Groq hiç kullanılmaz |
 | `GROQ_MODEL` | `openai/gpt-oss-120b` | Yedek beyin modeli. Araç çağırmayı desteklemeli ([liste](https://console.groq.com/docs/tool-use)) |
 | `YEDEK_BEKLEME_DK` | `10` | Gemini kotası dolunca kaç dakika Gemini denenmeden doğrudan Groq kullanılsın |
 | `BEYIN` | `otomatik` | Deneme ve sorun giderme için. `groq`: Gemini hiç denenmeden doğrudan Groq kullanılır (HUD'da "Yedek beyin: Groq" yazar, `GROQ_API_KEY` gerekir). `gemini`: Groq hiç kullanılmaz |
@@ -334,6 +355,13 @@ powershell -ExecutionPolicy Bypass -File paket\derle.ps1
 <summary><b>Sorun bildirirken raporda konuşmalarım olur mu?</b></summary>
 
 Hayır. ⚙ ayarlarındaki **Sorun raporu oluştur** ile hazırlanan raporda konuşmaların (senin ve Lotus'un söyledikleri, duyulan cümleler, onay kartlarının içeriği), hafızadaki bilgiler, şehrin, kullanıcı ve bilgisayar adın, e-posta adreslerin, arama sorguların ve API anahtarların bulunmaz. Konuşma satırlarının yerinde `[konuşma gizlendi]` yazar, dosya yollarındaki kullanıcı adı `[kullanıcı]` olur. Rapor masaüstüne düz metin olarak yazılır; göndermeden önce açıp kendin bakabilirsin.
+
+</details>
+
+<details>
+<summary><b>Anahtarım yok, Lotus'u kullanabilir miyim?</b></summary>
+
+Evet, kurulum ekranında **Şimdilik anahtarsız dene**'ye bas. Saat, hava, döviz kuru, deprem, hatırlatıcı, alarm, not, hesap, ses ve müzik kontrolü gibi komutlar yapay zekâ olmadan çalışır ([liste](#anahtarsız-deneme-modu)). Sohbet etmek, soru sormak ve internette aramak için ⚙ ayarlarından ücretsiz bir Gemini (ya da Groq) anahtarı ekle; Lotus yeniden başlamadan normal moda geçer.
 
 </details>
 

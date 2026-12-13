@@ -126,7 +126,7 @@ class UzunHafiza:
         """Yeni satırı olan ve sohbeti durulmuş günleri özetler. Özetlenen günleri döndürür.
         Özet sadece Gemini ile çıkarılır: Gemini kotası dolu (yedek beyin beklemesi) ise hiç denenmez, kota
         yenilenince sonraki turda yapılır; yedek beyne (Groq) geçmez."""
-        if durum.gemini_beklemede():
+        if durum.gemini_beklemede() or not config.GEMINI_API_KEY:  # anahtarsız deneme / sadece Groq: özet yok
             return []
         yapilan = []
         for yol in sorted(KLASOR.glob("*.jsonl"))[-14:]:

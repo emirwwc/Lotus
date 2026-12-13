@@ -504,8 +504,10 @@ class Yonlendirici:
         self.koruma = koruma
         self.komut_kaydi = komut_kaydi
         self.live, self.klasik, self.groq = live, klasik, groq
+        # Gemini hiç yok (sadece Groq anahtarı): Groq yedek değil, tek beyin. HUD "Beyin: Groq" yazar.
+        self.yalniz_groq = groq is not None and live is None and klasik is None
         self.bekleme = bekleme or Bekleme()
-        self._yedek_goster = yedek_goster or (lambda acik: None)
+        self._yedek_goster = yedek_goster or (lambda acik, tek=False: None)
         self._bilgi = bilgi or (lambda m: None)
         self._gemini_mesaji = gemini_mesaji or (lambda e: "Bağlantıda bir sorun oldu.")
         self._yedekte = False  # HUD yazısı başta gizli
@@ -517,7 +519,10 @@ class Yonlendirici:
         durum.yedek_aktif = acik
         if acik != self._yedekte:
             self._yedekte = acik
-            self._yedek_goster(acik)
+            if self.yalniz_groq:
+                self._yedek_goster(acik, tek=True)
+            else:
+                self._yedek_goster(acik)
 
     def _kullanilamaz(self, tur: str) -> bool:
         return self.koruma is not None and self.koruma.kullanilamaz(tur)
@@ -572,7 +577,8 @@ class Yonlendirici:
             return Sonuc("hata", self._gemini_mesaji(gemini_hatalari[-1]) if gemini_hatalari else GENEL_MESAJ)
         try:
             self._yedek(True)
-            self._bilgi("Yedek beyin: Groq")
+            if not self.yalniz_groq:
+                self._bilgi("Yedek beyin: Groq")
             onceki = self.komut_kaydi.ozet() if self.komut_kaydi is not None else ""
             return Sonuc("groq", self.groq(metin, onceki) if onceki else self.groq(metin))
         except Exception as e:

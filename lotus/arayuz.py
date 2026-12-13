@@ -9,6 +9,7 @@ import threading
 import time
 
 
+
 def tek_satir(metin) -> str:
     """Konuşma satırları log'a (pythonw'da stdout = lotus.log) TEK satır yazılsın: sorun raporu bir konuşma
     satırını bütünüyle tanıyıp gizleyebilsin (çok satırlı bir cevabın devamı ayrı satırlara taşmasın)."""
@@ -45,8 +46,12 @@ class Arayuz:
     def oyun(self, acik: bool) -> None:
         print(f"  [oyun modu {'açık' if acik else 'kapalı'}]")
 
-    def yedek(self, acik: bool) -> None:
-        print(f"  [{'yedek beyin: Groq' if acik else 'ana beyin: Gemini'}]")
+    def yedek(self, acik: bool, tek: bool = False) -> None:
+        print(f"  [{rozet_metni(acik, tek).lower() if acik else 'ana beyin: Gemini'}]")
+
+    def deneme(self, acik: bool) -> None:
+        if acik:
+            print("  [deneme modu: anahtar yok, sadece yerel komutlar]")
 
     def ifade(self, ad: str, sure: float = 0) -> None:
         """Nilüfer animasyonunun ifadesi. sure > 0 ise o kadar saniye sonra kalıcı ifadeye döner."""
@@ -65,6 +70,32 @@ KOMPAKT_BOYUT = (260, 316)  # mantıksal piksel (ekran ölçeğiyle çarpılır)
 HUD_AYAR = None  # main.py'de config.VERI / "hud.json" olarak ayarlanır
 HWND_TOPMOST, HWND_NOTOPMOST = wintypes.HWND(-1), wintypes.HWND(-2)
 SWP_NOACTIVATE, SWP_SHOWWINDOW = 0x0010, 0x0040
+
+
+def rozet_metni(acik: bool, tek: bool = False) -> str:
+    """HUD'daki beyin rozeti: otomatik modda Gemini kotası dolunca "Yedek beyin: Groq"; yalnız Groq anahtarı
+    varken "Beyin: Groq"."""
+    return ("Beyin: Groq" if tek else "Yedek beyin: Groq") if acik else ""
+
+
+def hud_ayarlari() -> dict:
+    """veri/hud.json (kompakt görünüm, anahtarsız deneme seçimi)."""
+    try:
+        d = json.loads(HUD_AYAR.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def hud_ayari_yaz(ad: str, deger) -> None:
+    if HUD_AYAR is None:
+        return
+    ayarlar = hud_ayarlari()
+    ayarlar[ad] = deger
+    try:
+        HUD_AYAR.write_text(json.dumps(ayarlar), encoding="utf-8")
+    except OSError:
+        pass
 
 
 class _MONITORINFO(ctypes.Structure):
@@ -135,10 +166,15 @@ class HudArayuz(Arayuz):
         print(f"  [oyun modu {'açık' if acik else 'kapalı'}]")
         self._js(f"lotus.oyun({json.dumps(acik)})")
 
-    def yedek(self, acik: bool) -> None:
-        """Groq kullanılırken HUD'da "Yedek beyin: Groq" yazısı; Gemini'ye dönünce kaybolur."""
-        print(f"  [{'yedek beyin: Groq' if acik else 'ana beyin: Gemini'}]")
-        self._js(f"lotus.yedek({json.dumps(bool(acik))})")
+    def yedek(self, acik: bool, tek: bool = False) -> None:
+        """Groq kullanılırken HUD'da "Yedek beyin: Groq" yazısı; Gemini'ye dönünce kaybolur.
+        tek: Gemini anahtarı yok, Groq tek beyin: "Beyin: Groq"."""
+        print(f"  [{rozet_metni(acik, tek).lower() if acik else 'ana beyin: Gemini'}]")
+        self._js(f"lotus.yedek({json.dumps(bool(acik))}, {json.dumps(bool(tek))})")
+
+    def deneme(self, acik: bool) -> None:
+        """Anahtarsız deneme modunda HUD'da "Deneme modu" yazısı (tıklanınca ayarlar açılır)."""
+        self._js(f"lotus.deneme({json.dumps(bool(acik))})")
 
     def ifade(self, ad: str, sure: float = 0) -> None:
         self._js(f"lotus.ifade({json.dumps(ad)}, {float(sure)})")
@@ -210,7 +246,9 @@ class HudArayuz(Arayuz):
         if HUD_AYAR is None:
             return
         try:
-            HUD_AYAR.write_text(json.dumps({"kompakt": self.kompakt}), encoding="utf-8")
+            ayarlar = hud_ayarlari()
+            ayarlar["kompakt"] = self.kompakt
+            HUD_AYAR.write_text(json.dumps(ayarlar), encoding="utf-8")
         except OSError:
             pass
 
@@ -242,6 +280,7 @@ class Api:
         self._sus = None
         self._kurulum_bitti = None  # ilk kurulumda anahtar kaydedilince set edilir
         self._arayuz = None  # HudArayuz (kompakt mod için)
+        self._mod = None  # "gemini" | "groq" | "deneme" (main.asistan ayarlar)
 
     def sus(self):
         """HUD'daki sustur düğmesi."""
@@ -305,7 +344,15 @@ class Api:
 
     def ayar_bilgisi(self):
         from . import kurulum
-        return kurulum.bilgi()
+        return {**kurulum.bilgi(), "mod": self._mod}
+
+    def kurulum_atla(self):
+        """İlk kurulumdaki 'Şimdilik anahtarsız dene': anahtar olmadan deneme modunda başla. Seçim hatırlanır
+        (sonraki açılışlarda kurulum ekranı yeniden gelmez; anahtar ⚙ ayarlarından her zaman eklenebilir)."""
+        hud_ayari_yaz("deneme_secildi", True)
+        if self._kurulum_bitti is not None:
+            self._kurulum_bitti.set()
+        return {"ok": True, "mesaj": "Deneme modunda başlatılıyor…"}
 
     def ayar_kaydet(self, anahtar, sehir, groq_anahtar=""):
         """Anahtarları (girildiyse) dener, geçerliyse kaydeder. {'ok', 'mesaj', 'yeniden'} döndürür.
@@ -324,8 +371,10 @@ class Api:
                 return {"ok": False, "mesaj": mesaj, "yeniden": False}
         else:
             from . import config
-            if not config.GEMINI_API_KEY:
-                return {"ok": False, "mesaj": "Önce anahtarı kutuya yapıştır.", "yeniden": False}
+            ilk_kurulum = self._kurulum_bitti is not None and not self._kurulum_bitti.is_set()
+            if not (config.GEMINI_API_KEY or config.GROQ_API_KEY or groq_anahtar) and ilk_kurulum:
+                return {"ok": False, "yeniden": False,
+                        "mesaj": "Önce bir anahtar yapıştır ya da “Şimdilik anahtarsız dene”yi seç."}
             mesaj = "Ayarlar kaydedildi."
         from .anahtarlar import AnahtarHatasi, maskele
         try:
@@ -339,7 +388,12 @@ class Api:
         ilk = self._kurulum_bitti is not None and not self._kurulum_bitti.is_set()
         if ilk:
             self._kurulum_bitti.set()  # ilk kurulum: Lotus hemen başlasın
-        return {"ok": True, "mesaj": mesaj + (" Lotus başlatılıyor…" if ilk else ""), "yeniden": not ilk}
+            return {"ok": True, "mesaj": mesaj + " Lotus başlatılıyor…", "yeniden": False}
+        if (anahtar or groq_anahtar) and self._mod in ("deneme", "groq") and not (self._mod == "groq" and not anahtar):
+            # deneme / sadece Groq modundayken anahtar eklendi: yeniden başlatmadan normal moda geçilir
+            self._kuyruk.put(("anahtar_eklendi",))
+            return {"ok": True, "mesaj": mesaj + " Normal moda geçiliyor…", "yeniden": False}
+        return {"ok": True, "mesaj": mesaj, "yeniden": True}
 
     def anahtar_sil(self, tur):
         """Ayarlardaki 'Anahtarı sil' düğmesi (tur: "gemini" ya da "groq")."""
