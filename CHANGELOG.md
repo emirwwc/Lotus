@@ -4,6 +4,11 @@
 
 ### Yeni
 - **Anlık duygular ve gözler:** Nilüferin ortasında artık küçük gözler var; göz kırpar, etrafa bakar. Lotus konuşmanın gidişine göre birkaç saniyeliğine sevinir, utanır, şaşırır, üzülür, heyecanlanır ya da endişelenir. Başka bir asistanla kıyaslarsan şakacı bir kıskançlık, kaba bir sözde kısa bir küslük gösterir, ama istediğin işi yine yapar. Deprem ve kötü haberlerde şaka yapmaz, ciddi kalır.
+- **Her seferinde farklı:** Lotus duygulu cevaplarında hazır cümleleri tekrarlamaz; daha önce söylediklerini hatırlar ve her seferinde o ana özgü yeni bir şey söyler.
+
+### Düzeltmeler
+- **Olumsuz sözler doğru anlaşılır:** "Seni sevmiyorum" ya da "sıkıcısın" gibi sözler artık sevgi sözü sanılmaz; Lotus kısa ve şakacı bir alınganlık gösterir, sonra işine devam eder.
+- **YouTube videosunu kapatma:** "Videoyu kapat" dediğinde Lotus açtığı videoyu, başlığı değişmiş olsa da tam ekranda ya da çok sekme açıkken de bulup kapatır. Senin açtığın diğer YouTube sekmelerine dokunmaz. Kapatamazsa "kapattım" demez, nedenini söyler.
 
 ## 1.1.0
 
