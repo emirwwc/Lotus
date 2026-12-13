@@ -14,6 +14,7 @@ from lotus import config, gpu
 
 KOK = Path(__file__).resolve().parent.parent
 MODELLER = ["small", "tiny"]
+GERCEK_KULLANIM = gpu.gpu_kullanimi  # fikstür sahtesiyle değiştirmeden önceki gerçek fonksiyon
 
 
 def _basarili(*_a, **_k):
@@ -40,6 +41,7 @@ def _sabit_ortam(monkeypatch):
     """Parmak izi gerçek sürücüye/kütüphanelere bakmasın; DLL klasörü eklenmesin."""
     monkeypatch.setattr(gpu, "surucu_surumu", lambda: "600.00")
     monkeypatch.setattr(gpu, "dll_yollarini_ekle", lambda: [])
+    monkeypatch.setattr(gpu, "gpu_kullanimi", lambda: None)  # gerçek ekran kartı kullanımı okunmasın
 
 
 # ---------------------------------------------------------------- ayarlar
@@ -321,3 +323,175 @@ def test_readme_gpu_bolumu_ve_ayar():
     assert "### NVIDIA ekran kartı" in readme and "requirements-gpu.txt" in readme
     assert "| `WHISPER_DEVICE` | `otomatik` |" in readme
     assert "WHISPER_DEVICE=otomatik" in (KOK / ".env.example").read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------- ısınma ve hız denetimi
+
+
+def test_isinma_olcumden_once_her_iki_cihazda():
+    kaynak = (KOK / "lotus" / "gpu.py").read_text(encoding="utf-8")
+    alt = kaynak[kaynak.index("def _alt_surec"):kaynak.index("def karar")]
+    assert gpu.GPU_TUR[0] >= 1 and gpu.CPU_TUR[0] >= 1  # ısınma çalıştırması var
+    assert "olc(cpu_model, CPU_TUR)" in alt and "olc(gpu_model, GPU_TUR)" in alt
+    i_isinma, i_olcum = alt.index("for _ in range(isinma)"), alt.index("for _ in range(olcum)")
+    assert i_isinma < i_olcum and alt.index("perf_counter", i_isinma) > i_olcum  # ısınma süreye girmez
+
+
+def test_alt_surec_isinma_cagrilarini_olcmez(monkeypatch, capsys):
+    """Sahte Whisper: ilk çağrılar çok yavaş (ısınma). Ölçülen süreye ısınma girmemeli."""
+    import types
+    cagrilar = {"cpu": 0, "cuda": 0}
+
+    class SahteModel:
+        def __init__(self, ad, device, **k):
+            self.cihaz = device
+
+        def transcribe(self, ses, **k):
+            cagrilar[self.cihaz] += 1
+            time.sleep(0.3 if cagrilar[self.cihaz] == 1 else 0.0)  # ilk çalıştırma: ısınma
+            return iter([types.SimpleNamespace(text="merhaba ben lotus")]), None
+    fw = types.ModuleType("faster_whisper")
+    fw.WhisperModel = SahteModel
+    monkeypatch.setitem(sys.modules, "faster_whisper", fw)
+    monkeypatch.setattr(gpu, "_vram_mb", lambda: None)
+    gpu._alt_surec(["small"], "-")
+    sonuc = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    m = sonuc["modeller"]["small"]
+    assert m["gpu_ms"] < 100 and m["cpu_ms"] < 100 and m["ok"] is True
+    assert cagrilar == {"cpu": sum(gpu.CPU_TUR), "cuda": sum(gpu.GPU_TUR)}
+
+
+@pytest.mark.parametrize("cpu_ms, gpu_ms, ok", [
+    (1912, 3956, False),   # gerçekte görülen: ısınmasız ölçüm, ekran kartı 2 kat yavaş
+    (2242, 572, True),
+    (364, 179, True),
+    (1000, 1200, True),    # biraz yavaş: sınırın içinde
+    (1000, 1300, False),
+])
+def test_karar_hizi_da_denetler(cpu_ms, gpu_ms, ok):
+    k = gpu.karar("Merhaba Emir, ben Lotus.", "Merhaba Emir, ben Lotus.", cpu_ms, gpu_ms)
+    assert k["ok"] is ok and k["yavas"] is (not ok)
+    if not ok:
+        assert "yavaş" in k["neden"]
+
+
+def test_karar_yanlis_metin_hizli_olsa_da_reddedilir():
+    k = gpu.karar("Merhaba Emir, ben Lotus.", "!!!!", 2000, 500)
+    assert k["ok"] is False and k["yavas"] is False and "farklı" in k["neden"]
+
+
+def test_yavas_sonucu_yarin_yeniden_denenir(tmp_path):
+    yavas = {"ok": False, "modeller": {
+        "small": gpu.karar("ben lotus", "ben lotus", 1912, 3956), "tiny": gpu.karar("ben lotus", "ben lotus", 364, 179)}}
+    d = Sayac(yavas)
+    simdi = 1_000_000.0
+    secim = gpu.secim_yap(
+        MODELLER, ayar="otomatik", onbellek=tmp_path / "g.json", paket=False, cihaz_sayisi=lambda: 1,
+        kutuphane=True, dene_=d, simdi=simdi)
+    assert secim["small"].cihaz == "cpu" and "yavaş" in secim["small"].neden and secim["tiny"].cihaz == "cuda"
+    kwargs = dict(ayar="otomatik", onbellek=tmp_path / "g.json", paket=False, cihaz_sayisi=lambda: 1,
+                  kutuphane=True, dene_=d)
+    gpu.secim_yap(MODELLER, simdi=simdi + 3600, **kwargs)
+    assert d.cagri == 1  # aynı gün tekrar denenmez
+    gpu.secim_yap(MODELLER, simdi=simdi + gpu.YAVAS_YENIDEN_DENE + 1, **kwargs)
+    assert d.cagri == 2  # ertesi gün yeniden
+
+
+def test_yanlis_metin_kalici_onbellek(tmp_path):
+    kotu = {"ok": False, "modeller": {m: gpu.karar("ben lotus", "xx", 2000, 500) for m in MODELLER}}
+    d = Sayac(kotu)
+    kwargs = dict(ayar="otomatik", onbellek=tmp_path / "g.json", paket=False, cihaz_sayisi=lambda: 1,
+                  kutuphane=True, dene_=d)
+    gpu.secim_yap(MODELLER, simdi=0, **kwargs)
+    gpu.secim_yap(MODELLER, simdi=10 * 24 * 3600, **kwargs)
+    assert d.cagri == 1
+
+
+def test_deneme_yontemi_degisince_eski_onbellek_gecersiz(tmp_path, monkeypatch):
+    d = Sayac()
+    _sec(tmp_path, dene_=d)
+    monkeypatch.setattr(gpu, "DENEME_SURUMU", gpu.DENEME_SURUMU + 1)
+    _sec(tmp_path, dene_=d)
+    assert d.cagri == 2
+
+
+# ---------------------------------------------------------------- zaman aşımı / hata: yüke göre yeniden deneme
+
+
+def _takilan(komut, **k):
+    raise subprocess.TimeoutExpired(komut, k["timeout"])
+
+
+@pytest.mark.parametrize("kullanim, yogun", [(77, True), (51, True), (50, False), (10, False), (None, False)])
+def test_zaman_asiminda_kullanim_kaydedilir(monkeypatch, kullanim, yogun):
+    monkeypatch.setattr(gpu, "ornek_ses_yolu", lambda: "")
+    sonuc = gpu.dene(MODELLER, calistir=_takilan, kullanim=lambda: kullanim)
+    assert sonuc["ok"] is False and sonuc["kullanim"] == kullanim and sonuc["yogun"] is yogun
+
+
+def test_kullanim_deneme_baslamadan_olculur(monkeypatch):
+    """Kendi denememizin yükü karışmasın: kullanım alt süreç başlamadan okunur."""
+    monkeypatch.setattr(gpu, "ornek_ses_yolu", lambda: "")
+    sira = []
+    gpu.dene(MODELLER, calistir=lambda komut, **k: sira.append("alt_surec") or _takilan(komut, **k),
+             kullanim=lambda: sira.append("kullanim") or 90)
+    assert sira == ["kullanim", "alt_surec"]
+
+
+def _sec_zaman(tmp_path, d, simdi):
+    return gpu.secim_yap(MODELLER, ayar="otomatik", onbellek=tmp_path / "g.json", paket=False,
+                         cihaz_sayisi=lambda: 1, kutuphane=True, dene_=d, simdi=simdi)
+
+
+def _zaman_asimi(kullanim):
+    return lambda m: gpu.dene(m, calistir=_takilan, kullanim=lambda: kullanim)
+
+
+@pytest.mark.parametrize("kullanim, bekleme", [(80, gpu.YOGUN_YENIDEN_DENE), (20, gpu.BOS_YENIDEN_DENE),
+                                               (None, gpu.BOS_YENIDEN_DENE)])
+def test_zaman_asimi_yogunken_ertesi_gun_bostayken_7_gun(tmp_path, monkeypatch, kullanim, bekleme):
+    monkeypatch.setattr(gpu, "ornek_ses_yolu", lambda: "")
+    sayac = []
+    d = lambda m: sayac.append(1) or _zaman_asimi(kullanim)(m)  # noqa: E731
+    t0 = 1_000_000.0
+    secim = _sec_zaman(tmp_path, d, t0)
+    assert all(s.cihaz == "cpu" for s in secim.values())
+    _sec_zaman(tmp_path, d, t0 + bekleme - 60)
+    assert len(sayac) == 1  # süre dolmadan yeniden denenmez (her açılışta 30 sn beklenmez)
+    _sec_zaman(tmp_path, d, t0 + bekleme + 1)
+    assert len(sayac) == 2
+
+
+def test_yogun_esigi_ve_sureler():
+    assert gpu.YOGUN_ESIGI == 50
+    assert gpu.YOGUN_YENIDEN_DENE == 24 * 3600 and gpu.BOS_YENIDEN_DENE == 7 * 24 * 3600
+
+
+def test_hata_da_kalici_degil(monkeypatch):
+    monkeypatch.setattr(gpu, "ornek_ses_yolu", lambda: "")
+    hatali = lambda komut, **k: subprocess.CompletedProcess(komut, 1, stdout="", stderr="cuDNN failed")  # noqa
+    for kullanim, beklenen in ((90, gpu.YOGUN_YENIDEN_DENE), (5, gpu.BOS_YENIDEN_DENE)):
+        sonuc = gpu.dene(MODELLER, calistir=hatali, kullanim=lambda k=kullanim: k)
+        assert gpu.yeniden_deneme_suresi(sonuc) == beklenen
+    yok = lambda komut, **k: (_ for _ in ()).throw(FileNotFoundError())  # noqa: E731
+    assert gpu.yeniden_deneme_suresi(gpu.dene(MODELLER, calistir=yok, kullanim=lambda: 0)) == gpu.BOS_YENIDEN_DENE
+
+
+def test_kalici_ret_sadece_yanlis_metin():
+    yanlis = {"ok": False, "modeller": {m: gpu.karar("ben lotus", "xx", 2000, 500) for m in MODELLER}}
+    assert gpu.yeniden_deneme_suresi(yanlis) is None
+    assert gpu.yeniden_deneme_suresi(_basarili()) is None  # başarılı: yeniden deneme gerekmez
+    yavas = {"ok": False, "modeller": {"small": gpu.karar("ben lotus", "ben lotus", 1000, 3000), "tiny": {"ok": True}}}
+    assert gpu.yeniden_deneme_suresi(yavas) == gpu.YAVAS_YENIDEN_DENE
+
+
+def test_gpu_kullanimi_okunamazsa_none(monkeypatch):
+    import builtins
+    gercek = builtins.__import__
+
+    def bozuk(ad, *a, **k):
+        if ad == "pynvml":
+            raise ImportError("yok")
+        return gercek(ad, *a, **k)
+    monkeypatch.setattr(builtins, "__import__", bozuk)
+    assert GERCEK_KULLANIM() is None  # ekran kartı/sürücü yok: çökmez, "bilinmiyor" (boşta sayılır)

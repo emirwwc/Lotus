@@ -288,8 +288,12 @@ Hassas bilgi süzgeci eklenmeden önce yazılmış kayıtlar (`hafiza.json`, `oz
 .venv\Scripts\pip install -r requirements-gpu.txt   # NVIDIA cuBLAS + cuDNN, ~2 GB
 ```
 
-- `WHISPER_DEVICE=otomatik` (varsayılan) iken Lotus ekran kartını ilk açılışta **ayrı bir alt süreçte**, en fazla 30 saniyelik bir süre sınırıyla dener. Örnek sesi işlemcidekiyle aynı metne döküyorsa ekran kartını kullanır. Takılırsa ya da hata verirse alt süreci kapatır ve işlemciyle açılır.
-- Sonuç `veri\gpu_denemesi.json` dosyasına yazılır. Kütüphaneler, sürücü ya da modeller değişmedikçe tekrar denenmez; yeniden denetmek için bu dosyayı sil.
+- `WHISPER_DEVICE=otomatik` (varsayılan) iken Lotus ekran kartını ilk açılışta **ayrı bir alt süreçte**, en fazla 30 saniyelik bir süre sınırıyla dener. Süre, iki cihazda da ısınma çalıştırmasından sonra ölçülür.
+  - **Ekran kartı ne zaman kullanılır:** Örnek sesi işlemcidekiyle aynı metne döküyorsa ve işlemciden belirgin yavaş değilse.
+  - **Yavaş çıkarsa:** İşlemci kullanılır ve deneme ertesi gün tekrarlanır. Deneme sırasında ekran kartını bir oyun kullanıyor olabilir.
+  - **Takılırsa ya da hata verirse:** Alt süreç kapatılır ve Lotus işlemciyle açılır. Ekran kartı o sırada başka programlarca yoğun kullanılıyorduysa (%50 üstü, ör. oyun) deneme ertesi gün, boştaysa 7 gün sonra tekrarlanır.
+  - **Kalıcı ret:** Sadece ekran kartı yanlış metin çıkarırsa.
+- Sonuç `veri\gpu_denemesi.json` dosyasına yazılır. Yukarıdaki yeniden deneme durumları dışında, kütüphaneler, sürücü ya da modeller değişmedikçe tekrar denenmez. Hemen yeniden denetmek için bu dosyayı sil.
 - Ekran kartı ya da kütüphaneler yoksa deneme hiç yapılmaz, açılış gecikmez.
 - Ekran kartında `int8_float16` hesap türü kullanılır. GTX 16xx serisinde `float16` işlemciden bile yavaş.
 - Hangi cihazın seçildiği `lotus.log`'a yazılır ("Whisper cihazı: small=cuda ...").
