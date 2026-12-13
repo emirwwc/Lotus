@@ -134,7 +134,8 @@ def araclar() -> list:
 
     def pencere_kapat(baslik_parcasi: str) -> str:
         """Bir pencereyi normal şekilde kapatır (kaydedilmemiş iş varsa uygulama sorar).
-        baslik_parcasi boşsa kullanıcının çalıştığı pencere."""
+        baslik_parcasi boşsa kullanıcının çalıştığı pencere. Tarayıcıda bir video ya da sekme için KULLANMA
+        (bütün tarayıcı kapanır): video için video_kapat, sekme için sekme_kapat."""
         h = _bul(baslik_parcasi)
         if not h:
             return Hata("Pencere bulunamadı.")

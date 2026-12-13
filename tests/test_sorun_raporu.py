@@ -285,6 +285,11 @@ _LOG_GUVENLI = {
     ("yedek.py", "Groq isteği: tahmini %d jeton (araç: %d, çıktı sınırı: %d), gerçek girdi: %s"): "sayılar",
     ("yedek.py", "Groq dakikalık sınırda, %.1f sn bekleyip bir kez daha deneniyor"): "süre",
     ("zaman.py", "%s"): "tur zaman çizelgesi (kaynak, milisaniyeler, yol)",
+    ("spotify.py", "[sekme] kapatma: yol=%s | neden=%s | hedef etkin sekmeydi=%s | önceki etkin sekme=%d"):
+        "sabit yol/neden adları, var/yok, sayı",
+    ("spotify.py", "[sekme] seçtikten sonra da düğmeye basılamadı: %s (sekme etkin=%s)"): "sabit neden adı, var/yok",
+    ("spotify.py", "[sekme] video kapat: sekme=%d | 'YouTube' geçen=%d | tanınan YouTube=%d | yol=%s | "
+                   "kayıtlı kimlik=%s"): "sayılar, sabit yol adı (kimlik/baslik/tek/belirsiz/yok), var/yok",
     ("spotify.py", "[sekme] pencere=%d (tam ekran=%s, büyük=%s) | sekme=%d | 'YouTube' geçen=%d | hedef=%d | "
                    "kapanan=%d | sonra kalan YouTube=%d | iş parçacığı=%s"): "sayılar ve evet/hayır listeleri",
 }

@@ -20,6 +20,8 @@ from .. import kartlar
 from ..onay import RED_MESAJI, Hata
 
 u = ctypes.windll.user32
+sekme_log = logging.getLogger("lotus.sekme")
+sekme_log.setLevel(logging.INFO)  # kapatma tanısı lotus.log'a yazılsın (sekme başlıkları yazılmaz)
 
 
 def _spotify_basliklari() -> list:
@@ -116,7 +118,7 @@ def _on_pencere_basligi() -> str:
 # ---- Lotus'un açtığı son videoyu kontrol etme (aynı sekmede başka video, duraklat, kapat).
 # Güvenlik: tuşlar SADECE öndeki pencerenin başlığında "YouTube" ve o videonun adı varken gönderilir;
 # başka bir programa ya da sekmeye yanlışlıkla tuş gitmez.
-_son_video = {"baslik": None}
+_son_video = {"baslik": None, "kimlik": None}  # kimlik: Lotus'un açtığı sekmenin UIA RuntimeId'si
 
 
 def _normal(metin: str) -> str:
@@ -199,15 +201,15 @@ def _uia():
         for ad in ("UIAutomationClient", "UIAutomationTypes"):
             clr.AddReference(f"{ad}, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35")
         from System.Windows.Automation import (AutomationElement, ControlType, InvokePattern, PropertyCondition,
-                                               SelectionItemPattern, TreeScope)
+                                               SelectionItemPattern, TreeScope, TreeWalker)
         _UIA.update(A=AutomationElement, C=ControlType, I=InvokePattern, P=PropertyCondition, T=TreeScope,
-                    SI=SelectionItemPattern)
+                    SI=SelectionItemPattern, W=TreeWalker)
     return _UIA
 
 
 # Tarayıcının sekme adının SONUNA eklediği durum ekleri (Chrome ses çalarken "... - YouTube - Ses çalıyor" der).
 _DURUM_EKI = re.compile(
-    r"(\s+-\s+((Bellek kullanımı|Memory usage)(\s+-\s+[\d.,]+\s*[KMG]B)?|"
+    r"(\s+-\s+(((Yüksek\s+)?bellek kullanımı|(High\s+)?memory usage)(\s+-\s+[\d.,]+\s*[KMG]B)?|"
     r"(Ses çalıyor|Sesi kapatıldı|Ses kapatıldı|Sekmenin sesi kapatıldı|Audio playing|Audio muted|Tab muted|"
     r"Kamera|Mikrofon|Camera|Microphone|Yükleniyor|Loading|Kilitlendi|Crashed|Ağ hatası|Network error)[^-]*))+$",
     re.I)
@@ -218,9 +220,17 @@ def _sekme_adi(ad: str) -> str:
     return _DURUM_EKI.sub("", ad or "").strip()
 
 
+def _ad_sonu(ad: str) -> str:
+    """Tanı kaydı için sekme adının yalnızca tarayıcı eki kısmı (" - YouTube" sonrası); başlık yazılmaz."""
+    i = ad.rfind(" - YouTube")
+    return ad[i + 3:][:60] if i >= 0 else f"(YouTube ile bitmeyen ad, {len(ad)} karakter)"
+
+
 def _youtube_mu(ad: str) -> bool:
-    """'Başlık - YouTube' ya da sonunda bilinmeyen bir durum eki olsa bile '... - YouTube - <ek>'."""
-    return bool(re.search(r"\s-\sYouTube(\s+-\s+[^-]{1,40})?$", ad))
+    """'Başlık - YouTube', ana sayfa 'YouTube' / '(3) YouTube', ya da sonunda bilinmeyen durum ekleri olsa bile
+    '... - YouTube - <ek> - <ek>' (ör. tarayıcının yeni bir dilde eklediği 'Yüksek bellek kullanımı - 1,0 GB')."""
+    ad = re.sub(r"^\(\d+\+?\)\s*", "", _sekme_adi(ad or ""))  # bildirim sayısı: "(3) ..."
+    return bool(re.search(r"(^|\s-\s)YouTube(\s+-\s+.{1,60})?$", ad))
 
 
 def tarayici_sekmeleri() -> list:
@@ -252,12 +262,62 @@ def youtube_sekmeleri() -> list:
 
 
 def _kapat_dugmesi(sekme):
+    """Sekmenin kapat düğmesi; her çağrıda sekme öğesinden YENİDEN aranır (tarayıcı sekme seçilince düğmeyi yeniden
+    oluşturabilir). Ses çalan sekmedeki "Sekmenin sesini kapat" düğmesi seçilmez."""
     x = _uia()
     A, C, P, T = x["A"], x["C"], x["P"], x["T"]
-    for dugme in sekme.FindAll(T.Descendants, P(A.ControlTypeProperty, C.Button)):
-        if dugme.GetCurrentPropertyValue(A.IsInvokePatternAvailableProperty):
-            return dugme
-    return None
+    adaylar = [d for d in sekme.FindAll(T.Descendants, P(A.ControlTypeProperty, C.Button))
+               if d.GetCurrentPropertyValue(A.IsInvokePatternAvailableProperty)]
+    sesli = re.compile(r"ses|sound|audio|mute", re.I)
+    for d in adaylar:
+        ad = d.Current.Name or ""
+        if re.search(r"kapat|close", ad, re.I) and not sesli.search(ad):
+            return d
+    adaylar = [d for d in adaylar if not sesli.search(d.Current.Name or "")]
+    return adaylar[-1] if adaylar else None  # adı okunamazsa: kapat düğmesi sekmenin son düğmesidir
+
+
+def _etkin_mi(dugme) -> bool:
+    return bool(dugme.GetCurrentPropertyValue(_uia()["A"].IsEnabledProperty))
+
+
+def _bas(dugme) -> None:
+    dugme.GetCurrentPattern(_uia()["I"].Pattern).Invoke()
+
+
+def _sec(sekme) -> None:
+    """Sekmeyi etkin sekme yapar (tuş göndermez, pencereyi öne getirmez)."""
+    sekme.GetCurrentPattern(_uia()["SI"].Pattern).Select()
+
+
+def _sekme_penceresi(sekme) -> int:
+    """Sekmenin bulunduğu tarayıcı üst penceresi (hwnd); bulunamazsa ya da tarayıcı penceresi değilse 0."""
+    try:
+        w, e = _uia()["W"].RawViewWalker, sekme
+        for _ in range(60):
+            e = w.GetParent(e)
+            if e is None:
+                return 0
+            h = int(e.Current.NativeWindowHandle)
+            if h:
+                kok = u.GetAncestor(h, 2)  # GA_ROOT
+                return kok if kok in _tarayici_pencereleri() else 0
+    except Exception as e:
+        sekme_log.warning("[sekme] sekmenin penceresi bulunamadı: %s", type(e).__name__)
+    return 0
+
+
+_TARAYICI_ADLARI = {"chrome.exe": "Chrome", "msedge.exe": "Edge", "brave.exe": "Brave", "opera.exe": "Opera",
+                    "vivaldi.exe": "Vivaldi"}
+
+
+def _tarayici_adi(sekme) -> str:
+    try:
+        pid = wintypes.DWORD()
+        u.GetWindowThreadProcessId(_sekme_penceresi(sekme), ctypes.byref(pid))
+        return _TARAYICI_ADLARI.get(psutil.Process(pid.value).name().lower(), "Tarayıcı")
+    except Exception:
+        return "Tarayıcı"
 
 
 def _secili_mi(sekme) -> bool:
@@ -267,30 +327,96 @@ def _secili_mi(sekme) -> bool:
         return False
 
 
-def _sekme_kapat(sekme) -> bool:
-    """Sekmenin "Kapat" düğmesine basar. Düğme yoksa ya da basılamazsa (çok sekme açıkken daralan sekmelerde
-    tarayıcı düğmeyi gizler/devre dışı bırakır) sekme önce seçilir (pencere öne gelmez) ve bir kez daha denenir."""
+def _kimlik(sekme):
+    """Sekmenin UIA RuntimeId'si: sekme açık kaldıkça (başlık, video, otomatik oynatma değişse de) aynı kalır."""
+    try:
+        return tuple(sekme.GetRuntimeId())
+    except Exception:
+        return None
+
+
+class Kapatma:
+    """Bir sekmeyi kapatma denemesinin sonucu. yol: dugme / secip_yeniden / ctrl_w. neden (başarısızsa):
+    devre_disi, dugme_yok, secilemedi, one_gelmedi, hata."""
+
+    def __init__(self, tamam: bool, yol: str = "", neden: str = ""):
+        self.tamam, self.yol, self.neden = tamam, yol, neden
+
+    def __bool__(self) -> bool:
+        return self.tamam
+
+    def __repr__(self) -> str:
+        return f"Kapatma({self.tamam}, {self.yol!r}, {self.neden!r})"
+
+
+YENIDEN_BUL = 4  # seçtikten sonra kapat düğmesini kaç kez yeniden arasın (~150 ms aralıkla)
+
+
+def _dugmeye_bas(sekme) -> str:
+    """Kapat düğmesini (yeniden) bulup etkinse basar. Döner: "" (basıldı), "devre_disi", "dugme_yok", "hata"."""
+    try:
+        d = _kapat_dugmesi(sekme)
+        if d is None:
+            return "dugme_yok"
+        if not _etkin_mi(d):
+            return "devre_disi"
+        _bas(d)
+        return ""
+    except Exception as e:
+        sekme_log.warning("[sekme] kapat düğmesi: %s", type(e).__name__)
+        return "devre_disi" if "NotEnabled" in type(e).__name__ else "hata"
+
+
+def _sekme_kapat(sekme, son_care: bool = False) -> Kapatma:
+    """Sekmeyi kapatır; tuş göndermeden ve pencereyi öne getirmeden denenir:
+    a) kapat düğmesi etkinse bas; b) değilse (çok sekme açıkken tarayıcı daralan sekmelerde yalnız etkin sekmenin
+    düğmesini etkin tutar) sekmeyi seç, kısa aralıklarla düğmeyi YENİDEN bulup etkinse bas.
+    c) son_care (yalnız kullanıcı açıkça kapatmak istediğinde): sekme etkin ve tarayıcı penceresi gerçekten öndeyken
+    Ctrl+W; pencere öne gelmezse tuş gönderilmez. Sonra kullanıcının önceki penceresi öne alınır."""
     import time
-    x = _uia()
-    for deneme in range(2):
-        dugme = None
+    neden = _dugmeye_bas(sekme)
+    if not neden:
+        return Kapatma(True, "dugme")
+    try:
+        _sec(sekme)
+    except Exception as e:
+        sekme_log.warning("[sekme] sekme seçilemedi: %s", type(e).__name__)
+    for _ in range(YENIDEN_BUL):
+        time.sleep(0.15)
+        neden = _dugmeye_bas(sekme)
+        if not neden:
+            return Kapatma(True, "secip_yeniden")
+    sekme_log.warning("[sekme] seçtikten sonra da düğmeye basılamadı: %s (sekme etkin=%s)", neden, _secili_mi(sekme))
+    if not son_care:
+        return Kapatma(False, neden=neden)
+    return _ctrl_w_ile_kapat(sekme, neden)
+
+
+def _ctrl_w_ile_kapat(sekme, neden: str) -> Kapatma:
+    """Son çare: tarayıcı penceresi öndeyken ve hedef sekme etkin sekmeyken Ctrl+W (yalnız o sekme kapanır)."""
+    import time
+    import keyboard
+    h = _sekme_penceresi(sekme)
+    if not h:
+        return Kapatma(False, neden=neden)
+    if not _secili_mi(sekme):
         try:
-            dugme = _kapat_dugmesi(sekme)
-            if dugme is not None:
-                dugme.GetCurrentPattern(x["I"].Pattern).Invoke()
-                return True
-        except Exception as e:
-            logging.warning("[sekme] Kapat düğmesi denemesi %d başarısız: %s", deneme + 1, type(e).__name__)
-        if deneme == 0:
-            if dugme is None:
-                logging.warning("[sekme] Kapat düğmesi bulunamadı, sekme seçilip yeniden denenecek")
-            try:
-                sekme.GetCurrentPattern(x["SI"].Pattern).Select()
-                time.sleep(0.25)
-            except Exception as e:
-                logging.warning("[sekme] sekme seçilemedi: %s", type(e).__name__)
-                return False
-    return False
+            _sec(sekme)
+            time.sleep(0.2)
+        except Exception:
+            pass
+        if not _secili_mi(sekme):
+            return Kapatma(False, neden="secilemedi")
+    onceki = u.GetForegroundWindow()
+    if not _one_getir(h) or u.GetForegroundWindow() != h:
+        return Kapatma(False, neden="one_gelmedi")
+    if not _secili_mi(sekme) or u.GetForegroundWindow() != h:  # tuştan hemen önce bir kez daha
+        return Kapatma(False, neden="secilemedi")
+    keyboard.send("ctrl+w")
+    time.sleep(0.3)
+    if onceki and onceki != h:
+        _one_getir(onceki)  # kullanıcının çalıştığı pencereye geri dön
+    return Kapatma(True, "ctrl_w")
 
 
 def _tarayici_pencereleri() -> list:
@@ -357,20 +483,32 @@ def _sekmeleri_hazirla() -> list:
     return tarayici_sekmeleri()
 
 
-def _sekmeleri_kapat(hedef: list, tum_sekmeler: list) -> int:
-    """hedef sekmeleri kapatır; kullanıcının baktığı sekme kapanmadıysa sonunda ona geri döner."""
+_son_kapatmalar = []  # son _sekmeleri_kapat çağrısındaki Kapatma sonuçları (araç cevabında nedeni söylemek için)
+
+
+def _sekmeleri_kapat(hedef: list, tum_sekmeler: list, son_care: bool = False) -> int:
+    """hedef sekmeleri kapatır; kullanıcının baktığı sekme kapanmadıysa sonunda ona geri döner.
+    son_care: kullanıcı bu sekmeleri açıkça kapatmak istedi (gerekirse Ctrl+W, bkz. _sekme_kapat)."""
     import time
     hedef_id = {id(s) for _, s in hedef}
     etkinler = [s for _, s in tum_sekmeler if id(s) not in hedef_id and _secili_mi(s)]
     say = 0
+    _son_kapatmalar.clear()
     for _, s in hedef:
-        if _sekme_kapat(s):
+        hedef_etkindi = _secili_mi(s)
+        sonuc = _sekme_kapat(s, son_care=son_care)
+        if not isinstance(sonuc, Kapatma):
+            sonuc = Kapatma(bool(sonuc), "dugme" if sonuc else "", "" if sonuc else "hata")
+        _son_kapatmalar.append(sonuc)
+        sekme_log.info("[sekme] kapatma: yol=%s | neden=%s | hedef etkin sekmeydi=%s | önceki etkin sekme=%d",
+                       sonuc.yol or "-", sonuc.neden or "-", hedef_etkindi, len(etkinler))
+        if sonuc:
             say += 1
             time.sleep(0.15)
     for s in etkinler:  # yedek yol başka sekmeyi etkin yaptıysa eski sekmeye dön
         try:
             if not _secili_mi(s):
-                s.GetCurrentPattern(_uia()["SI"].Pattern).Select()
+                _sec(s)
         except Exception:
             pass
     return say
@@ -380,28 +518,135 @@ def youtube_sekmelerini_kapat(sadece: str | None = None) -> int:
     """YouTube sekmelerini kapatır (sadece verilirse yalnızca o videonun sekmesini). Kapatılan sayıyı döndürür."""
     tum = _sekmeleri_hazirla()
     hedef = [(ad, s) for ad, s in tum if _youtube_mu(ad) and (not sadece or _video_basligi_mi(ad, sadece))]
-    kapanan = _sekmeleri_kapat(hedef, tum) if hedef else 0
+    kapanan = _sekmeleri_kapat(hedef, tum, son_care=True) if hedef else 0
     # Tanı kaydı (sekme adları yazılmaz, sadece sayılar)
     import time
     time.sleep(0.5)
     pencereler = _tarayici_pencereleri()
-    logging.info("[sekme] pencere=%d (tam ekran=%s, büyük=%s) | sekme=%d | 'YouTube' geçen=%d | hedef=%d | "
+    sekme_log.info("[sekme] pencere=%d (tam ekran=%s, büyük=%s) | sekme=%d | 'YouTube' geçen=%d | hedef=%d | "
                     "kapanan=%d | sonra kalan YouTube=%d | iş parçacığı=%s", len(pencereler),
                     [_tam_ekran_mi(h) for h in pencereler], [bool(u.IsZoomed(h)) for h in pencereler], len(tum),
                     sum("youtube" in ad.lower() for ad, _ in tum), len(hedef), kapanan, len(youtube_sekmeleri()),
                     __import__("threading").current_thread().name)
     for ad, _ in tum:
         if "youtube" in ad.lower() and not _youtube_mu(ad):
-            logging.warning("[sekme] eşleşmeyen YouTube adı sonu: %r", ad[-25:])
+            sekme_log.warning("[sekme] eşleşmeyen YouTube adı sonu: %r", _ad_sonu(ad))
     return kapanan
 
 
+def _yeni_sekmeyi_kaydet(once: set, baslik: str, sure: float = 12.0, aralik: float = 0.5) -> None:
+    """Lotus'un az önce açtığı sekmeyi bulur ve kimliğini kaydeder (sonra başlığı değişse de tanınsın).
+    once: açmadan önceki sekme kimlikleri. Birden çok yeni sekme varsa YouTube / video başlığı olanı seçilir."""
+    import time
+    bitis = time.monotonic() + sure
+    while time.monotonic() < bitis:
+        if _son_video["baslik"] != baslik:  # bu arada başka video açıldı
+            return
+        yeni = [(ad, s) for ad, s in tarayici_sekmeleri() if _kimlik(s) is not None and _kimlik(s) not in once]
+        if len(yeni) > 1:
+            yeni = [(ad, s) for ad, s in yeni if _youtube_mu(ad)] or yeni
+            yeni = [(ad, s) for ad, s in yeni if _video_basligi_mi(ad, baslik)] or yeni
+        if len(yeni) == 1:
+            _son_video["kimlik"] = _kimlik(yeni[0][1])
+            sekme_log.info("[sekme] Lotus'un açtığı video sekmesi kaydedildi")
+            return
+        time.sleep(aralik)
+    sekme_log.warning("[sekme] açılan video sekmesi bulunamadı (yeni sekme yok ya da tarayıcı Chromium değil); "
+                      "kapatırken başlığa bakılacak")
+
+
+def _hedef_video_sekmesi(tum: list) -> tuple:
+    """'Videoyu kapat' için kapatılacak sekme: (liste, yol). Sırayla: Lotus'un açtığı sekmenin kimliği, açtığı
+    videonun başlığı (tek eşleşme), tek açık YouTube sekmesi. Birden çok aday varsa hiçbiri ('belirsiz'):
+    kullanıcının kendi YouTube sekmeleri tahminle kapatılmaz."""
+    kimlik = _son_video.get("kimlik")
+    if kimlik:
+        bulunan = [(ad, s) for ad, s in tum if _kimlik(s) == kimlik]
+        if bulunan:
+            return bulunan[:1], "kimlik"
+    youtube = [(ad, s) for ad, s in tum if _youtube_mu(ad)]
+    if _son_video.get("baslik"):
+        eslesen = [(ad, s) for ad, s in youtube if _video_basligi_mi(ad, _son_video["baslik"])]
+        if len(eslesen) == 1:
+            return eslesen, "baslik"
+    if len(youtube) == 1:
+        return youtube, "tek"
+    return [], ("belirsiz" if youtube else "yok")
+
+
+def _hala_acik(hedef: list) -> list:
+    """Kapatılan sekmelerden hâlâ açık olanlar (kimliğe göre; kimlik okunamazsa adına göre)."""
+    import time
+    time.sleep(0.4)
+    simdi = tarayici_sekmeleri()
+    kimlikler = {_kimlik(s) for _, s in simdi} - {None}
+    adlar = [ad for ad, _ in simdi]
+    return [(ad, s) for ad, s in hedef if (_kimlik(s) in kimlikler if _kimlik(s) else ad in adlar)]
+
+
+def lotus_videosunu_kapat() -> tuple:
+    """Lotus'un açtığı video sekmesini kapatır (tam ekrandaysa önce çıkar). (başarılı mı, modele açıklama)."""
+    tum = _sekmeleri_hazirla()
+    hedef, yol = _hedef_video_sekmesi(tum)
+    youtube_gecen = sum("youtube" in ad.lower() for ad, _ in tum)
+    sekme_log.info("[sekme] video kapat: sekme=%d | 'YouTube' geçen=%d | tanınan YouTube=%d | yol=%s | "
+                   "kayıtlı kimlik=%s", len(tum), youtube_gecen, sum(_youtube_mu(ad) for ad, _ in tum), yol,
+                   bool(_son_video.get("kimlik")))
+    if not hedef:
+        if yol == "belirsiz":
+            n = sum(_youtube_mu(ad) for ad, _ in tum)
+            return False, (f"{n} YouTube sekmesi açık ve hangisinin benim açtığım video olduğunu bilemedim; HİÇBİRİNİ "
+                           "kapatmadım. Kullanıcıya hangisini kapatayım ya da hepsini mi diye sor; 'kapattım' deme.")
+        if youtube_gecen:
+            for ad, _ in tum:
+                if "youtube" in ad.lower():
+                    sekme_log.warning("[sekme] eşleşmeyen YouTube adı sonu: %r", _ad_sonu(ad))
+            return False, ("Başlığında YouTube geçen bir sekme var ama video sekmesi olarak tanıyamadım; kapatmadım. "
+                           "Kullanıcıya dürüstçe söyle, 'kapattım' deme.")
+        if not tum:
+            return False, ("Açık tarayıcı sekmelerini okuyamadım (tarayıcı kapalı ya da Chrome/Edge gibi Chromium "
+                           "tabanlı değil); videoyu kapatamadım. 'Kapattım' deme.")
+        return False, "Açık bir YouTube sekmesi yok; video zaten kapalı görünüyor."
+    kapanan = _sekmeleri_kapat(hedef, tum, son_care=True)
+    kalan = _hala_acik(hedef)
+    sekme_log.info("[sekme] video kapat: kapat düğmesi=%d | sonra hâlâ açık=%d", kapanan, len(kalan))
+    if kalan:
+        return False, ("Video sekmesini buldum ama " + kapatamama_nedeni(hedef[0][1]) + "; kapatamadım. "
+                       "Kullanıcıya bu nedeni olduğu gibi söyle, başka neden uydurma, 'kapattım' deme.")
+    _son_video.update(baslik=None, kimlik=None)
+    return True, "Video sekmesi kapatıldı (doğrulandı: sekme artık açık değil)."
+
+
+def kapatamama_nedeni(sekme) -> str:
+    """Son kapatma denemesinin nedeni, kullanıcıya söylenecek gibi (ör. "Chrome kapat düğmesini devre dışı bıraktı")."""
+    son = _son_kapatmalar[-1] if _son_kapatmalar else Kapatma(False, neden="hata")
+    t = _tarayici_adi(sekme)
+    if son.tamam:  # düğmeye basıldı / Ctrl+W gönderildi ama sekme kapanmadı
+        return f"{'Ctrl+W gönderdim' if son.yol == 'ctrl_w' else 'kapat düğmesine bastım'} ve sekme hâlâ açık"
+    return {
+        "devre_disi": f"{t} kapat düğmesini devre dışı bıraktı (çok sekme açık, sekme daralmış)",
+        "dugme_yok": f"{t} sekmesinde kapat düğmesini bulamadım",
+        "secilemedi": f"{t} kapat düğmesini devre dışı bıraktı ve sekmeyi etkin sekme yapamadım",
+        "one_gelmedi": f"{t} kapat düğmesini devre dışı bıraktı (çok sekme açık) ve {t} penceresini öne "
+                       "getiremediğim için Ctrl+W ile de kapatamadım",
+    }.get(son.neden, f"{t} sekmeyi kapatırken bir hata oluştu")
+
+
 def _videoyu_ac(url: str, baslik: str) -> str:
-    """Açık YouTube sekmelerini (önceki videolar) arka planda kapatır, sonra yeni videoyu açar."""
-    kapanan = youtube_sekmelerini_kapat()
+    """Lotus'un önceki video sekmesini kapatır (kullanıcının kendi YouTube sekmelerine dokunmaz), sonra yeni videoyu
+    açar ve açılan sekmeyi arka planda tanıyıp kaydeder."""
+    import threading
+    nasil = "önceki video sekmesi yoktu"
+    if _son_video.get("kimlik"):
+        tum = tarayici_sekmeleri()
+        onceki = [(ad, s) for ad, s in tum if _kimlik(s) == _son_video["kimlik"]]
+        if onceki and _sekmeleri_kapat(onceki, tum):
+            nasil = "önceki video sekmesi kapatıldı"
+    once = {_kimlik(s) for _, s in tarayici_sekmeleri()} - {None}
+    _son_video.update(baslik=baslik, kimlik=None)
     webbrowser.open(url)
-    _son_video["baslik"] = baslik
-    return f"önceki {kapanan} YouTube sekmesi kapatıldı" if kapanan else "açık başka YouTube sekmesi yoktu"
+    threading.Thread(target=_yeni_sekmeyi_kaydet, args=(once, baslik), daemon=True, name="video-sekmesi").start()
+    return nasil
 
 
 def _kucuk(metin: str) -> str:
@@ -435,10 +680,17 @@ def araclar(onay=None) -> list:
             liste = "\n".join(f"• {ad}" for ad, _ in hedef[:15]) + ("\n…" if len(hedef) > 15 else "")
             if not onay.iste(f"{len(hedef)} sekme kapatılsın mı?", liste):
                 return RED_MESAJI
-        say = _sekmeleri_kapat(hedef, sekmeler)
-        if not say:
-            return Hata("Sekmeleri bulup kapatamadım (tarayıcı izin vermedi).")
-        return f"{say}/{len(hedef)} sekme kapatıldı: " + ", ".join(ad[:50] for ad, _ in hedef)
+        _sekmeleri_kapat(hedef, sekmeler, son_care=True)
+        kalan = _hala_acik(hedef)  # kapandığı doğrulanmadan "kapatıldı" denmez
+        kapanan = [(ad, x) for ad, x in hedef if all(x is not k for _, k in kalan)]
+        if not kapanan:
+            return Hata("Sekmeleri buldum ama " + kapatamama_nedeni(kalan[0][1]) + "; kapatamadım. Bu nedeni "
+                        "olduğu gibi söyle, başka neden uydurma.")
+        metin = f"{len(kapanan)}/{len(hedef)} sekme kapatıldı: " + ", ".join(ad[:50] for ad, _ in kapanan)
+        if kalan:
+            metin += (f". {len(kalan)} sekmeyi kapatamadım (" + kapatamama_nedeni(kalan[0][1])
+                      + "); bunu da söyle.")
+        return metin
 
     def video_oynat(sorgu: str, rastgele: bool, tam_ekran: bool) -> str:
         """Bir videoyu HEMEN oynatır (arama sayfası değil, videonun kendisi): YouTube'da arar ve videoyu tarayıcıda
@@ -448,8 +700,9 @@ def araclar(onay=None) -> list:
         rastgele: kullanıcı 'rastgele' derse ya da konu sen seçtiysen True (en iyi sonuçlardan biri seçilir).
         tam_ekran: kullanıcı 'tam ekran' derse ya da 'elimi kıpırdatmadan / rahatça izlemek istiyorum' gibi bir şey
         söylerse True.
-        Açık YouTube sekmeleri (önceki videolar) otomatik kapatılır; 'bundan sıkıldım, başka video aç' denince
-        doğrudan bunu çağır, ayrıca durdurmaya/kapatmaya gerek yok. Video için ASLA pencere_kapat kullanma."""
+        Lotus'un önceden açtığı video sekmesi otomatik kapatılır (kullanıcının kendi YouTube sekmeleri kalır);
+        'bundan sıkıldım, başka video aç' denince doğrudan bunu çağır, ayrıca durdurmaya/kapatmaya gerek yok.
+        Video için ASLA pencere_kapat kullanma."""
         import random
         try:
             videolar = youtube_videolari(sorgu)
@@ -479,21 +732,22 @@ def araclar(onay=None) -> list:
         return "Videonun sekmesi bulunamadı; genel oynat/duraklat medya tuşu gönderildi."
 
     def video_kapat(hepsi: bool) -> str:
-        """YouTube video sekmelerini kapatır ('videoyu kapat', 'videoları kapat'). Tarayıcının YouTube dışındaki
-        sekmelerine dokunmaz. (pencere_kapat tüm tarayıcıyı kapatır, video için onu kullanma.)
-        hepsi: True ise açık TÜM YouTube sekmeleri; False ise sadece en son açtığın video (bulunamazsa hepsi)."""
-        son = _son_video["baslik"]
-        kapanan = 0 if hepsi or not son else youtube_sekmelerini_kapat(sadece=son)
-        if not kapanan:
+        """YouTube video sekmesini kapatır ('videoyu kapat', 'YouTube'u kapat'); tam ekrandaysa önce çıkar.
+        Tarayıcının diğer sekmelerine dokunmaz. (pencere_kapat tüm tarayıcıyı kapatır, video için onu kullanma.)
+        hepsi: kullanıcı açıkça 'tüm/bütün YouTube sekmelerini' derse True; yoksa False: senin açtığın video
+        (başlığı değişmiş olsa da), o yoksa tek açık YouTube sekmesi. Sonuç 'kapatıldı' demiyorsa kapatmadın."""
+        if hepsi:
             kapanan = youtube_sekmelerini_kapat()
-        _son_video["baslik"] = None
-        if not kapanan:
             kalan = youtube_sekmeleri()
+            _son_video.update(baslik=None, kimlik=None)
             if kalan:
-                return Hata(f"{len(kalan)} YouTube sekmesi açık ama KAPATAMADIM; kullanıcıya dürüstçe söyle, "
-                            "'kapattım' deme.")
-            return Hata("Açık bir YouTube sekmesi yok (zaten kapalı).")
-        return f"{kapanan} YouTube sekmesi kapatıldı."
+                return Hata(f"{kapanan} YouTube sekmesi kapatıldı ama {len(kalan)} tanesini KAPATAMADIM; "
+                            "kullanıcıya dürüstçe söyle.")
+            if not kapanan:
+                return Hata("Kapatılacak YouTube sekmesi bulamadım (açık değil ya da tanıyamadım); 'kapattım' deme.")
+            return f"{kapanan} YouTube sekmesi kapatıldı (doğrulandı)."
+        basarili, aciklama = lotus_videosunu_kapat()
+        return aciklama if basarili else Hata(aciklama)
 
     def sarki_cal(sorgu: str) -> str:
         """Bir şarkıyı / müziği HEMEN çalar: YouTube'da arar ve ilk videoyu tarayıcıda doğrudan oynatır.
