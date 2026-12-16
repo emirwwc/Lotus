@@ -17,6 +17,12 @@ import threading
 import time
 from types import SimpleNamespace
 
+if sys.argv[1:2] == ["--gpu-dene"]:
+    # Exe'de ekran kartı denemesi alt süreci (lotus/gpu.py): lotus.config hiç yüklenmez (anahtar/veri yan etkisi yok),
+    # tek-Lotus kilidine ve pencereye gelinmez. Kaynaktan çalışırken aynı deneme "python -m lotus.gpu --dene" ile olur.
+    from lotus import gpu as _gpu
+    os._exit(_gpu.alt_surec_ana(sys.argv[2:]))
+
 from lotus import anahtarlar, config, durum, log_dosyasi, zaman
 
 LOG = config.VERI / "lotus.log"
@@ -46,6 +52,7 @@ from lotus.uzun_hafiza import KayitliGecmis, UzunHafiza  # noqa: E402
 from lotus.yetenekler import bakim, ekran, gunluk, hesap, internet, kontrol, spotify  # noqa: E402
 from lotus.yetenekler.deprem import DepremTakip  # noqa: E402
 from lotus.guncelleme import Guncelleme  # noqa: E402
+from lotus.gpu_indir import GpuIndirici  # noqa: E402
 from lotus.yetenekler import duygu  # noqa: E402
 from lotus.yetenekler.duygu import Duygu  # noqa: E402
 from lotus.yetenekler.takilma import Takilma  # noqa: E402
@@ -81,13 +88,14 @@ def deneme_secildi() -> bool:
 
 def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musait=None, deprem_bildir=None):
     """Temel araçlar + yetenek modülleri. (araclar, servisler) döndürür; servisler: zamanlayici, takilma, uzun,
-    deprem, guncelleme. takil(durum): Lotus'un kendiliğinden konuşma isteği; musait(): Lotus şu an boşta mı;
+    deprem, guncelleme, gpu. takil(durum): Lotus'un kendiliğinden konuşma isteği; musait(): Lotus şu an boşta mı;
     deprem_bildir(metin): deprem bildirimini (aynı kuyruktan) sesli söyletir."""
     zamanlayici = Zamanlayici(hatirlat)
     notlar = Notlar()
     takilma = Takilma(takil or (lambda d: None), musait or (lambda: True))
     deprem = DepremTakip(deprem_bildir or (lambda m: None), musait or (lambda: True))
     guncelleme = Guncelleme()  # yeni sürüm bildirimi (bildir'i asistan() HUD'a bağlar)
+    gpu_indirici = GpuIndirici()  # ⚙ NVIDIA hızlandırması (aktif cihazı asistan() Kulak'a bağlar)
     uzun = UzunHafiza(hafiza)
     def hud_gorunumu(kompakt: bool) -> str:
         """Lotus penceresini (HUD) küçük/kompakt görünüme ya da tam görünüme alır. Kompakt görünümde pencere
@@ -100,12 +108,12 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
           + notlar.araclar() + spotify.araclar(onay) + kisilik.araclar()
           + Duygu(arayuz, kisilik.sakaya_acik, kisilik).araclar() + Ingilizce().araclar()
           + bakim.araclar(onay) + hesap.araclar() + takilma.araclar() + internet.araclar()
-          + uzun.araclar(onay) + deprem.araclar() + guncelleme.araclar())
+          + uzun.araclar(onay) + deprem.araclar() + guncelleme.araclar() + gpu_indirici.araclar())
     araclar = araclari_olustur(hafiza, onay, ek)
     ada_gore = {f.__name__: f for f in araclar}
     araclar += gunluk.araclar(ada_gore["saat_ve_tarih"], ada_gore["hava_durumu"], zamanlayici, notlar)
     return araclar, SimpleNamespace(zamanlayici=zamanlayici, takilma=takilma, uzun=uzun, deprem=deprem,
-                                    guncelleme=guncelleme)
+                                    guncelleme=guncelleme, gpu=gpu_indirici)
 
 
 def yonlendirici_kur(araclar, hafiza, gecmis, beyin, live=None, arayuz=None, komut_kaydi=None,
@@ -222,6 +230,9 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         araclar, komut_kaydi = korumali_araclar(araclar)
         kulak = Kulak(agiz, arayuz)
         api._kulak = kulak
+        servis.gpu.aktif = lambda: (kulak.cihazlar.get(config.WHISPER_MODEL, "cpu"),
+                                    kulak.cihaz_nedenleri.get(config.WHISPER_MODEL, ""))
+        api._gpu = servis.gpu
         # Canlı altyazı: odadaki her konuşma değil, sadece "Lotus" geçen ya da Lotus'un dinlediği konuşma
         kulak.ara_metin = lambda m: (arayuz.altyazi("sen", m)
                                      if time.time() < takip_bitis or uyandirma_ayikla(m, tolerans=2) is not None
@@ -518,6 +529,8 @@ def hud_modu(arka_plan: bool) -> None:
 
 def main() -> int:
     args = sys.argv[1:]
+    from lotus import gpu_indir
+    gpu_indir.acilis()  # ⚙'den indirilmiş NVIDIA DLL'leri: bekleyen kaldırma ya da DLL klasörünü ekleme
     try:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Lotus.Asistan")
     except Exception:

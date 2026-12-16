@@ -386,6 +386,10 @@ class Anlayici:
                      r"hangi komutlar)\b", s):
             return Niyet("yardim", {})
 
+        # ekran kartı (NVIDIA hızlandırması) durumu: sadece söyler, indirme başlatmaz
+        if re.search(r"\b(ekran kart\w*|nvidia\w*|gpu\w*|cuda)\b", s):
+            return Niyet("ekran_karti", {})
+
         # yeni sürüm ("güncelleme var mı", "yeni sürüm çıktı mı")
         if re.search(r"\b(guncelleme\w*|yeni (bir )?surum\w*|son surum\w*|guncel misin)\b", s):
             return Niyet("guncelleme", {})
@@ -674,6 +678,9 @@ class Anlayici:
             return (f"{_virgul(miktar)} {birim} {_virgul(miktar * oran)} {hedef_ad} ediyor"
                     + (f", {kaynak}." if kaynak else "."))
         return f"1 {birim} {m.group(2)} {hedef_ad}" + (f", {kaynak}." if kaynak else ".")
+
+    def _ekran_karti_cevabi(self) -> str:
+        return str(self._arac("ekran_karti_durumu"))
 
     def _guncelleme_cevabi(self) -> str:
         return str(self._arac("guncelleme_kontrol"))

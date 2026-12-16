@@ -100,6 +100,7 @@ class Kulak:
         modeller = [config.WHISPER_MODEL] + ([config.UYANDIRMA_MODELI] if config.UYANDIRMA_MODELI else [])
         secim = gpu.secim_yap(modeller)
         self.cihazlar = {m: s.cihaz for m, s in secim.items()}
+        self.cihaz_nedenleri = {m: s.neden for m, s in secim.items()}  # ⚙ ekran kartı durumu için
         logging.warning("Whisper cihazı: %s", ", ".join(f"{m}={s.cihaz} ({s.neden})" for m, s in secim.items()))
         s = secim[config.WHISPER_MODEL]
         # cpu_threads: modelin kullanabileceği çekirdek sayısı (oyun/diğer işler için işlemciye yer kalsın)

@@ -94,9 +94,11 @@
   .ksil:hover { background: rgba(248, 113, 113, .12); color: var(--text); }
   .ksil.emin { background: rgba(248, 113, 113, .2); color: var(--text); }
   #kMesaj { min-height: 18px; font-size: 12.5px; }
-  .sorun, .guncel { display: grid; gap: 8px; }
+  .sorun, .guncel, .gpu { display: grid; gap: 8px; }
+  .kgpu-cubuk { height: 4px; border-radius: 2px; background: rgba(94, 234, 212, .12); overflow: hidden; }
+  .kgpu-cubuk i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .8s linear; }
   .katla { display: grid; gap: 6px; }
-  #kurulum .sorun .kucuk, #kurulum .guncel .kucuk { word-break: normal; }
+  #kurulum .sorun .kucuk, #kurulum .guncel .kucuk, #kurulum .gpu .kucuk { word-break: normal; }
   #kurulum a { color: var(--accent); }
   #kMesaj.iyi { color: var(--accent); }
   #kMesaj.kotu { color: var(--err); }
@@ -362,6 +364,17 @@
     <div class="guncel" id="kGuncelKutu">
       <label class="ksecenek"><input type="checkbox" id="kGuncelleme" checked> Yeni sürümleri kontrol et</label>
       <p class="kucuk">Günde en fazla bir kez GitHub'daki son sürüme bakar; yeni sürüm varsa haber verir. Hiçbir şey indirmez, kimlik ya da istatistik göndermez.</p>
+    </div>
+    <div class="gpu" id="kGpuKutu">
+      <label>EKRAN KARTI HIZLANDIRMASI (NVIDIA)</label>
+      <p class="kucuk" id="kGpuDurum">Durum okunuyor…</p>
+      <div class="kgpu-cubuk" id="kGpuCubuk" style="display:none"><i></i></div>
+      <div class="kdugmeler">
+        <button class="kd" id="kGpuIndir" type="button" style="display:none">İndir</button>
+        <button class="kd" id="kGpuIptal" type="button" style="display:none">İptal</button>
+        <button class="kd" id="kGpuKaldir" type="button" style="display:none">Kaldır</button>
+      </div>
+      <p class="kucuk">Ses tanıma NVIDIA ekran kartında birkaç kat hızlanır. NVIDIA dosyaları NVIDIA lisansıyla PyPI'dan (files.pythonhosted.org) indirilir; sürümleri ve SHA-256 özetleri Lotus'ta sabittir, eşleşmezse kurulmaz. Yönetici izni gerekmez, kimlik gönderilmez. Lotus indirme sırasında çalışmaya devam eder.</p>
     </div>
     <div class="sorun">
       <label>SORUN BİLDİRME</label>
@@ -1013,7 +1026,11 @@ function kurulumAc(mod, bilgi) {
   $('kAtla').disabled = false;
   $('kKaydet').disabled = false;
   $('kGuncelleme').checked = !(bilgi && bilgi.guncelleme_kontrol === false);
+  $('kGpuKutu').style.display = ilk ? 'none' : '';
+  $('kGpuDurum').textContent = 'Durum okunuyor…';
   $('kurulum').classList.add('acik');
+  // gpuGuncelle "ayarlar açık mı" diye bakar: bu yüzden ancak 'acik' eklendikten SONRA çağrılmalı
+  if (!ilk) gpuGuncelle();
   setTimeout(() => $('kAnahtar').focus(), 50);
 }
 // Kayıtlı anahtarın kendisi HUD'a hiç gelmez: sadece kayıtlı olduğu ve son 4 hanesi
@@ -1077,6 +1094,56 @@ $('kRapor').onclick = async () => {
 };
 $('kKlasor').onclick = () => api() && api().kayit_klasoru();
 $('kGuncelleme').onchange = () => api() && api().guncelleme_ayari($('kGuncelleme').checked);
+// ---- ⚙ ekran kartı hızlandırması: durum Python'dan gelir, metinler yalnız textContent ile yazılır
+let gpuZamani = null;
+async function gpuGuncelle() {
+  clearTimeout(gpuZamani);
+  if (!$('kurulum').classList.contains('acik') || kurulumModu === 'ilk') return;
+  let d = null;
+  try {
+    if (api()) d = await api().gpu_durumu();
+  } catch (e) {
+    d = null;
+  }
+  if (!d || typeof d !== 'object') {  // "Durum okunuyor…" asla sonsuza dek kalmasın
+    $('kGpuDurum').textContent = 'Ekran kartı durumu okunamadı.';
+    ['kGpuIndir', 'kGpuIptal', 'kGpuKaldir', 'kGpuCubuk'].forEach(id => { $(id).style.display = 'none'; });
+    return;
+  }
+  $('kGpuDurum').textContent = d.mesaj || '';
+  const goster = (id, x) => { $(id).style.display = x ? '' : 'none'; };
+  goster('kGpuIndir', d.indir); goster('kGpuIptal', d.iptal); goster('kGpuKaldir', d.kaldir);
+  $('kGpuIndir').textContent = (d.kod === 'iptal' || d.kod === 'hata' ? 'Devam et' : 'İndir') + ` (~${d.indirme})`;
+  $('kGpuIndir').title = `İndirme ~${d.indirme} · diskte ~${d.disk} · gereken boş yer ~${d.gereken}`;
+  const yuzdeVar = typeof d.yuzde === 'number';
+  goster('kGpuCubuk', yuzdeVar);
+  $('kGpuCubuk').firstElementChild.style.width = (yuzdeVar ? Math.max(0, Math.min(100, d.yuzde)) : 0) + '%';
+  if (d.kod === 'yeniden_baslat') $('kYeniden').style.display = '';
+  if (['indiriliyor', 'aciliyor', 'deneniyor', 'hazir_degil'].includes(d.kod)) gpuZamani = setTimeout(gpuGuncelle, 1000);
+}
+$('kGpuIndir').onclick = async () => {
+  if (!api()) return;
+  $('kGpuIndir').disabled = true;
+  const r = await api().gpu_indir();
+  $('kGpuIndir').disabled = false;
+  $('kGpuDurum').textContent = r.mesaj || '';
+  setTimeout(gpuGuncelle, 300);
+};
+$('kGpuIptal').onclick = async () => { if (api()) { await api().gpu_iptal(); setTimeout(gpuGuncelle, 300); } };
+$('kGpuKaldir').onclick = async () => {
+  if (!api()) return;
+  const b = $('kGpuKaldir');
+  if (!b.classList.contains('emin')) {  // ilk basış: onay iste
+    b.classList.add('emin'); b.textContent = 'Emin misin? Kaldır';
+    setTimeout(() => { b.classList.remove('emin'); b.textContent = 'Kaldır'; }, 4000);
+    return;
+  }
+  b.classList.remove('emin'); b.textContent = 'Kaldır';
+  const r = await api().gpu_kaldir();
+  if (r.yeniden) $('kYeniden').style.display = '';
+  await gpuGuncelle();
+  if (r.mesaj) $('kGpuDurum').textContent = r.mesaj;
+};
 $('kSorunAdresi').onclick = e => { e.preventDefault(); if (api()) api().sorun_sitesi(); };
 $('kAnahtar').addEventListener('keydown', e => { if (e.key === 'Enter') $('kKaydet').click(); });
 $('kKaydet').onclick = async () => {

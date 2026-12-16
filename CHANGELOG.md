@@ -4,6 +4,7 @@
 
 ### Yeni
 - **Yeni sürüm bildirimi:** Lotus günde en fazla bir kez GitHub'daki son sürüme bakar. Yeni bir sürüm çıktıysa ekranda küçük bir kart gösterir ve bir kez kısaca söyler (oyun modunda ve deprem bildirimi varken yalnız kart). Kartta "Sayfayı aç", "Daha sonra" (3 gün sonra yeniden) ve "Bu sürümü atla" var. "Lotus, güncelleme var mı?" diye de sorabilirsin. Hiçbir şey kendiliğinden indirilmez ya da kurulmaz; istekte kimlik ya da istatistik gönderilmez. Ayarlardaki "Yeni sürümleri kontrol et" ile kapatabilirsin.
+- **Ekran kartı hızlandırması (NVIDIA):** NVIDIA ekran kartın varsa ⚙ Ayarlar'dan ses tanımayı hızlandıran NVIDIA dosyalarını (~1,3 GB indirme, diskte ~1,9 GB) indirebilirsin. NVIDIA dosyaları NVIDIA lisansıyla PyPI'dan indirilir; her dosya Lotus'ta yazılı SHA-256 özetiyle doğrulanır. İndirme arka planda sürer, iptal edilebilir ve kaldığı yerden devam eder. Ardından ekran kartı denenir; çalışırsa Lotus'u yeniden başlatınca ses tanıma ekran kartında çalışır, çalışmazsa Lotus işlemciyle devam eder ve nedenini söyler. "Kaldır" ile istediğin an silebilirsin.
 
 ## 1.1.1
 

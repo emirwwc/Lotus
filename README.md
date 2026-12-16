@@ -235,6 +235,14 @@ Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)
 - **Okuma sırası:** ortam değişkeni (geliştirme ve testler için) → Credential Manager → `.env`.
 - **Deneme modundan çıkmak:** ⚙ → Gemini ya da Groq anahtarını yapıştır → **Kaydet**. Yeniden başlatmak gerekmez.
 
+**Ekran kartı hızlandırması (NVIDIA)** (⚙ ayarlarında, yalnız NVIDIA ekran kartı varsa):
+- Ses tanıma NVIDIA ekran kartında birkaç kat hızlanır. Gereken NVIDIA dosyaları (cuBLAS, cuDNN, NVRTC) ~1,9 GB olduğu ve NVIDIA lisansına tabi olduğu için hazır sürüme gömülmez. **İndir** düğmesi bunları senin bilgisayarına indirir.
+- **NVIDIA dosyaları NVIDIA lisansıyla PyPI'dan indirilir:** Yalnız `files.pythonhosted.org` adresinden, sabit sürümler. Dosya adları, boyutları ve SHA-256 özetleri Lotus'un kodunda yazılıdır; eşleşmeyen dosya silinir ve kurulum durur. pip çalıştırılmaz, yönetici izni istenmez, kimlik gönderilmez.
+- İndirmeden önce boyut (~1,3 GB indirme, ~1,9 GB disk) ve boş yer gösterilir; yer yetmezse indirme başlamaz. İndirme arka planda, yüzdeyle sürer ve iptal edilebilir. Kesilirse **Devam et** kaldığı yerden sürdürür. Lotus bu sırada çalışmaya devam eder.
+- Wheel'lerden yalnız gereken DLL'ler `%LOCALAPPDATA%\Lotus\gpu\bin` klasörüne açılır, ardından ekran kartı [aşağıdaki gibi](#nvidia-ekran-kartı) ayrı bir süreçte denenir. Başarılıysa Lotus'u yeniden başlatınca ses tanıma ekran kartında çalışır. Başarısızsa Lotus işlemcide kalır ve nedeni ayarlarda yazar.
+- **Kaldır** klasörü siler ve işlemciye döner. Dosyalar o an kullanımdaysa Lotus yeniden başlayınca silinir.
+- "Lotus, ekran kartı kullanıyor musun?" diye sorabilirsin. Lotus durumu söyler ama indirmeyi sesli komutla başlatmaz.
+
 **Sorun bildirme** (⚙ ayarlarının altında):
 - **Sorun raporu oluştur:** Masaüstüne `Lotus_sorun_raporu_<tarih>.txt` yazar ve dosyayı Gezgin'de seçili gösterir. Göndermeden önce açıp bakabilirsin. Raporda Lotus/Windows sürümü, mod, beyin, ses tanıma ayarı ve ekran kartı denemesinin sonucu, hangi anahtarların kayıtlı olduğu (sadece var/yok), son hatalar ve `lotus.log`'un son 500 satırı bulunur. Konuşmalar, hafıza, şehir, kullanıcı ve bilgisayar adı, e-posta adresleri, arama sorguları ve anahtarlar rapora **girmez**: konuşma satırlarının yerinde `[konuşma gizlendi]` yazar. Raporu [GitHub Issues](https://github.com/emirwwc/Lotus/issues) sayfasında yeni bir konuya ekleyebilirsin.
 - **Kayıt klasörünü aç:** `lotus.log`, hafıza ve ayarların durduğu klasörü açar.
@@ -252,7 +260,7 @@ Ayarlar `.env` dosyasında tutulur (örnek için: [`.env.example`](.env.example)
 | `DEPREM_ESIK` | `4.5` | Türkiye'nin herhangi bir yerinde bu büyüklük ve üstü bildirilir |
 | `DEPREM_YAKIN_ESIK` / `DEPREM_YAKIN_KM` | `3.5` / `100` | Şehrine bu mesafe içindeki bu büyüklük ve üstü depremler de bildirilir |
 | `WHISPER_MODEL` / `UYANDIRMA_MODELI` | `small` / `tiny` | Ses tanıma modelleri |
-| `WHISPER_DEVICE` | `otomatik` | `otomatik`: NVIDIA ekran kartı ve kütüphaneleri ([aşağıda](#nvidia-ekran-kartı)) varsa denenir, olmazsa işlemci. `cuda`: zorla ekran kartı. `cpu`: her zaman işlemci. Hazır sürüm (exe) her zaman işlemci kullanır |
+| `WHISPER_DEVICE` | `otomatik` | `otomatik`: NVIDIA ekran kartı ve kütüphaneleri ([aşağıda](#nvidia-ekran-kartı)) varsa denenir, olmazsa işlemci. `cuda`: zorla ekran kartı. `cpu`: her zaman işlemci. Hazır sürüm (exe) ekran kartını yalnız ⚙'den NVIDIA dosyaları indirildiyse kullanır |
 | `SESSIZLIK_SN` | `0.7` | Bu kadar saniye sessizlik olunca cümle bitti sayılır. Cümlelerin bölünüyorsa artır |
 | `WHISPER_CEKIRDEK` / `UYANDIRMA_CEKIRDEK` | `4` / `2` | Ses tanıma modellerinin kullanabileceği işlemci çekirdeği. Düşürmek oyunlara yer açar, tanımayı biraz yavaşlatır |
 | `KISAYOL` | `ctrl+alt+l` | Sustur / dinle kısayolu |
@@ -334,7 +342,7 @@ Hassas bilgi süzgeci eklenmeden önce yazılmış kayıtlar (`hafiza.json`, `oz
 - **Yedekler:** `.yedek` dosyaları temizlenmemiş veriyi içerir. Sonucu kontrol ettikten sonra sil.
 
 ### NVIDIA ekran kartı
-İsteğe bağlı, sadece kaynak koddan çalışırken. Ses tanıma (Whisper) ekran kartında birkaç kat hızlanır. Örnek: GTX 1650'de 6 saniyelik bir cümle işlemcide ~2,2 sn, ekran kartında ~0,6 sn sürüyor.
+İsteğe bağlı. Hazır sürümde (exe) ⚙ ayarlarından indirilir ([yukarıda](#ayarlar)); kaynak koddan çalışırken aşağıdaki komutla kurulur. Ses tanıma (Whisper) ekran kartında birkaç kat hızlanır. Örnek: GTX 1650'de 6 saniyelik bir cümle işlemcide ~2,2 sn, ekran kartında ~0,6 sn sürüyor.
 
 ```
 .venv\Scripts\pip install -r requirements-gpu.txt   # NVIDIA cuBLAS + cuDNN, ~2 GB
@@ -349,7 +357,7 @@ Hassas bilgi süzgeci eklenmeden önce yazılmış kayıtlar (`hafiza.json`, `oz
 - Ekran kartı ya da kütüphaneler yoksa deneme hiç yapılmaz, açılış gecikmez.
 - Ekran kartında `int8_float16` hesap türü kullanılır. GTX 16xx serisinde `float16` işlemciden bile yavaş.
 - Hangi cihazın seçildiği `lotus.log`'a yazılır ("Whisper cihazı: small=cuda ...").
-- NVIDIA kütüphaneleri exe paketine girmez (`paket/lotus.spec`, `derle.ps1` denetler). Exe her zaman işlemciyle çalışır.
+- NVIDIA kütüphaneleri exe paketine girmez (`paket/lotus.spec`, `derle.ps1` denetler). Exe ekran kartını yalnız ⚙'den indirilen DLL'lerle (`%LOCALAPPDATA%\Lotus\gpu\bin`) kullanır; deneme alt süreci exe'de `Lotus.exe --gpu-dene` ile çalışır. Kaynaktan çalışırken NVIDIA paketleri `.venv`'de kuruluysa ayarlar "zaten kurulu" der, indirme önermez.
 
 ### `.exe` derleme
 ```powershell

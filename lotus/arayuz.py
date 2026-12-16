@@ -282,6 +282,7 @@ class Api:
         self._arayuz = None  # HudArayuz (kompakt mod için)
         self._mod = None  # "gemini" | "groq" | "deneme" (main.asistan ayarlar)
         self._guncelleme = None  # guncelleme.Guncelleme (main.asistan bağlar)
+        self._gpu = None  # gpu_indir.GpuIndirici (main.asistan bağlar)
 
     def sus(self):
         """HUD'daki sustur düğmesi."""
@@ -351,6 +352,22 @@ class Api:
         """Ayarlardaki 'Yeni sürümleri kontrol et' kutusu. Kapalıyken hiç istek atılmaz."""
         hud_ayari_yaz("guncelleme_kontrol", bool(acik))
         return {"ok": True}
+
+    # ---- ⚙ Ekran kartı hızlandırması (NVIDIA): indirme yalnız bu düğmelerle başlar, sesli komutla başlamaz
+    def gpu_durumu(self):
+        if self._gpu is None:
+            return {"kod": "hazir_degil", "mesaj": "Lotus henüz başlatılıyor…", "indir": False, "iptal": False,
+                    "kaldir": False}
+        return self._gpu.durum()
+
+    def gpu_indir(self):
+        return self._gpu.indir() if self._gpu is not None else {"ok": False, "mesaj": "Lotus henüz başlatılıyor…"}
+
+    def gpu_iptal(self):
+        return self._gpu.iptal() if self._gpu is not None else {"ok": False, "mesaj": ""}
+
+    def gpu_kaldir(self):
+        return self._gpu.kaldir() if self._gpu is not None else {"ok": False, "mesaj": "Lotus henüz başlatılıyor…"}
 
     def guncelleme_secim(self, etiket, secim):
         """Yeni sürüm kartındaki düğmeler: "ac" | "sonra" | "atla". Sayfa adresini Python kurar (sabit önek)."""
