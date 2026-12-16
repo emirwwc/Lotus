@@ -1,4 +1,4 @@
-# Lotus 1.1.0 · Windows Sandbox deneme listesi
+# Lotus · Windows Sandbox deneme listesi (1.1.0 ve sonrası)
 
 Hazırlık: `paket\BENI_OKU.txt` → "GELISTIRICI: WINDOWS SANDBOX DENEMESI". Sandbox'ı `paket\sandbox_deneme.wsb` ile aç, masaüstünde **Lotus** klasörü belirince başla. Sandbox'ın ekran kartı yok, temiz bir kullanıcı bilgisayarı gibidir.
 
@@ -60,6 +60,17 @@ Her komuttan önce "Lotus" de (ya da Ctrl+Alt+L'ye bas, bip sesinden sonra konu�
 | [ ] | "Lotus, euro ne kadar" | Merkez Bankası kuruyla cevap verir, kur kartı görünür. |
 | [ ] | "Lotus, bugün deprem oldu mu" | Cevap verir, deprem kartı (harita/büyüklük/uzaklık) görünür. |
 | [ ] | "Lotus, İzmir'de hava nasıl" | Cevap ve hava kartı. |
+
+### 6a. 1.1.1: gözler, anlık duygular, YouTube kapatma
+| | Söyle / yap | Beklenen |
+|---|---|---|
+| [ ] | Bekle | Nilüferin ortasında iki küçük göz var, ara sıra kırpıyor. Mikrofonu kapatınca gözler kapalı çizgi olur. |
+| [ ] | "Harikasın Lotus" | Birkaç saniye mutlu (^ ^ gözler, pembe yanak), sonra normal. |
+| [ ] | "Siri daha iyi" (iki kez) | Kısa, şakacı kıskançlık; ikinci cevap ilkinden farklı ve daha hafif. Sitem ya da baskı yok. |
+| [ ] | "Seni sevmiyorum" | Utangaç DEĞİL: kısa bir alınganlık (üzgün ya da küs), sonra normal. |
+| [ ] | "Bugün deprem oldu mu", hemen ardından "Siri daha iyi" | Deprem cevabı ciddi; hemen sonra kıskançlık gösterilmez. |
+| [ ] | "YouTube'da lo-fi aç", 10 sn sonra "videoyu kapat" | Edge'de video açılır, sonra o sekme kapanır; Lotus "kapattım" der. |
+| [ ] | Edge'de birkaç sekme açıp başka sekmeye geç, sonra "YouTube'da lo-fi aç" ve "videoyu kapat" | Yalnız Lotus'un açtığı video sekmesi kapanır, diğer sekmeler kalır. Kapatamazsa nedenini söyler. |
 
 ## 7. Sorun raporu
 | | Adım | Beklenen |
