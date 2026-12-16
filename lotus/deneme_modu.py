@@ -269,6 +269,16 @@ _DOVIZ_AD = {"dolar": "dolar", "usd": "dolar", "euro": "euro", "avro": "euro", "
              "eth": "ethereum", "dogecoin": "dogecoin", "solana": "solana"}
 _HEDEF_AD = {"lira": "TL", "tl": "TL", "turk lirasi": "TL", **{k: v for k, v in _DOVIZ_AD.items()}}
 _PARA = re.compile(r"\b(" + "|".join(sorted({*_DOVIZ_AD, "lira", "tl"}, key=len, reverse=True)) + r")\w*")
+# _PARA ekleri de yakalar (dolara, yenin); "yen"/"eth" ile başlayan sıradan kelimeler para birimi değildir:
+# yeni, yeniden, yenilik, yenge, yendi, yenmek, yener, ethernet. "yenin" (yenin kuru) ve "yene" yen sayılır;
+# önünde sayı varsa ("100 yeni kaç lira") "yeni" de yen sayılır.
+_PARA_DEGIL = re.compile(r"(yeni(?!n\b)\w*|yen(g|d|m|er)\w*|ethernet\w*)$")
+
+
+def _para_bul(s: str) -> list:
+    """Metindeki para birimi eşleşmeleri (_PARA), para birimi olmayan kelimeler ayıklanmış olarak."""
+    return [m for m in _PARA.finditer(s)
+            if not (_PARA_DEGIL.match(m.group(0)) and not re.search(r"\d\s*$", s[:m.start()]))]
 
 _BIRIM_ESANLAM = {
     "santim": "cm", "santimetre": "cm", "kilo": "kg", "kilogram": "kg", "gram": "g", "metre": "m",
@@ -413,9 +423,9 @@ class Anlayici:
             return b
 
         # döviz (hesaptan önce: "100 dolar kaç lira")
-        if _PARA.search(s) and re.search(
+        if _para_bul(s) and re.search(
                 r"\b(kac|ne kadar|kur\w*|fiyat\w*|olmus|oldu|para|ediyor|eder|satis|alis|bugun|simdi|nedir|"
-                r"yapar|degeri|kactan)\b", s) or re.fullmatch(r"(" + _PARA.pattern + r")\s*\??", s):
+                r"yapar|degeri|kactan)\b", s) or (re.fullmatch(r"(" + _PARA.pattern + r")\s*\??", s) and _para_bul(s)):
             d = self._doviz(s)
             if d:
                 return d
@@ -549,7 +559,7 @@ class Anlayici:
 
     @staticmethod
     def _doviz(s: str) -> Niyet | None:
-        bulunan = [(m.start(), sade(m.group(0))) for m in _PARA.finditer(s)]
+        bulunan = [(m.start(), sade(m.group(0))) for m in _para_bul(s)]
         adlar = []
         for _, kelime in bulunan:
             for anahtar in sorted({*_DOVIZ_AD, "lira", "tl"}, key=len, reverse=True):

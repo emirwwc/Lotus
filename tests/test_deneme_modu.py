@@ -645,3 +645,33 @@ def test_main_groq_yonlendirici_rozeti_tek_beyin_gosterir(monkeypatch):
     koruma = SimpleNamespace(kullanilamaz=lambda t: False, model_hatasi=lambda t, e: None)
     main.groq_yonlendirici([], Hafiza(), [], arayuz=sahte_arayuz, koruma=koruma)
     assert rozet == [(True, True)]
+
+
+# ---- "yeni" kelimesi yen sanılmasın: _PARA ekleri de yakaladığı için "yen"/"eth" ile başlayan sıradan kelimeler
+@pytest.mark.parametrize("metin, ad", [
+    ("yeni sürüm çıktı mı", "guncelleme"),
+    ("yeni bir not al: süt", "not_al"),
+    ("yeni?", None),
+    ("ethernet ne kadar hızlı", None),
+    ("Galatasaray dün yendi mi", None),
+    ("yengem ne kadar tatlı", None),
+])
+def test_yeni_yen_sanilmaz(metin, ad):
+    n = niyet(metin)
+    assert (n[0] if n else None) == ad
+
+
+@pytest.mark.parametrize("metin, birim, hedef, miktar", [
+    ("100 yen kaç lira", "yen", "TL", 100.0),
+    ("100 yeni kaç lira", "yen", "TL", 100.0),  # önünde sayı varsa "yeni" = yen'i
+    ("yen ne kadar", "yen", "TL", None),
+    ("yenin kuru ne", "yen", "TL", None),
+    ("yen?", "yen", "TL", None),
+    ("yeni dolar kuru ne kadar", "dolar", "TL", None),  # eskiden yen → dolar sanılıyordu
+    ("1 eth kaç dolar", "ethereum", "dolar", 1.0),
+    ("50 dolar kaç euro", "dolar", "euro", 50.0),
+])
+def test_yen_ve_diger_paralar_hala_anlasilir(metin, birim, hedef, miktar):
+    ad, d = niyet(metin)
+    assert ad == "doviz"
+    assert (d["birim"], d["hedef"], d["miktar"]) == (birim, hedef, miktar)
