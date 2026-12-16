@@ -1,5 +1,10 @@
 # Değişiklikler
 
+## Yayımlanmamış
+
+### Yeni
+- **Yeni sürüm bildirimi:** Lotus günde en fazla bir kez GitHub'daki son sürüme bakar. Yeni bir sürüm çıktıysa ekranda küçük bir kart gösterir ve bir kez kısaca söyler (oyun modunda ve deprem bildirimi varken yalnız kart). Kartta "Sayfayı aç", "Daha sonra" (3 gün sonra yeniden) ve "Bu sürümü atla" var. "Lotus, güncelleme var mı?" diye de sorabilirsin. Hiçbir şey kendiliğinden indirilmez ya da kurulmaz; istekte kimlik ya da istatistik gönderilmez. Ayarlardaki "Yeni sürümleri kontrol et" ile kapatabilirsin.
+
 ## 1.1.1
 
 ### Yeni

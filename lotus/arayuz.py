@@ -281,6 +281,7 @@ class Api:
         self._kurulum_bitti = None  # ilk kurulumda anahtar kaydedilince set edilir
         self._arayuz = None  # HudArayuz (kompakt mod için)
         self._mod = None  # "gemini" | "groq" | "deneme" (main.asistan ayarlar)
+        self._guncelleme = None  # guncelleme.Guncelleme (main.asistan bağlar)
 
     def sus(self):
         """HUD'daki sustur düğmesi."""
@@ -343,8 +344,19 @@ class Api:
         webbrowser.open(GROQ_ANAHTAR_SAYFASI)
 
     def ayar_bilgisi(self):
-        from . import kurulum
-        return {**kurulum.bilgi(), "mod": self._mod}
+        from . import guncelleme, kurulum
+        return {**kurulum.bilgi(), "mod": self._mod, "guncelleme_kontrol": guncelleme.ayar_acik()}
+
+    def guncelleme_ayari(self, acik):
+        """Ayarlardaki 'Yeni sürümleri kontrol et' kutusu. Kapalıyken hiç istek atılmaz."""
+        hud_ayari_yaz("guncelleme_kontrol", bool(acik))
+        return {"ok": True}
+
+    def guncelleme_secim(self, etiket, secim):
+        """Yeni sürüm kartındaki düğmeler: "ac" | "sonra" | "atla". Sayfa adresini Python kurar (sabit önek)."""
+        if self._guncelleme is None:
+            return False
+        return self._guncelleme.secim(str(etiket or ""), str(secim or ""))
 
     def kurulum_atla(self):
         """İlk kurulumdaki 'Şimdilik anahtarsız dene': anahtar olmadan deneme modunda başla. Seçim hatırlanır

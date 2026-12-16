@@ -376,6 +376,10 @@ class Anlayici:
                      r"hangi komutlar)\b", s):
             return Niyet("yardim", {})
 
+        # yeni sürüm ("güncelleme var mı", "yeni sürüm çıktı mı")
+        if re.search(r"\b(guncelleme\w*|yeni (bir )?surum\w*|son surum\w*|guncel misin)\b", s):
+            return Niyet("guncelleme", {})
+
         # kompakt / normal görünüm
         if re.search(r"\b(kompakt|kucuk mod|kucuk pencere|mini mod)\w*", s):
             return Niyet("kompakt", {"acik": not re.search(r"\b(cik|kapat|kapa|iptal|normal)\w*", s)})
@@ -660,6 +664,9 @@ class Anlayici:
             return (f"{_virgul(miktar)} {birim} {_virgul(miktar * oran)} {hedef_ad} ediyor"
                     + (f", {kaynak}." if kaynak else "."))
         return f"1 {birim} {m.group(2)} {hedef_ad}" + (f", {kaynak}." if kaynak else ".")
+
+    def _guncelleme_cevabi(self) -> str:
+        return str(self._arac("guncelleme_kontrol"))
 
     def _deprem_cevabi(self, saat: int) -> str:
         sonuc = self._arac("son_depremler", saat, 3.0)

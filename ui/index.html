@@ -94,9 +94,9 @@
   .ksil:hover { background: rgba(248, 113, 113, .12); color: var(--text); }
   .ksil.emin { background: rgba(248, 113, 113, .2); color: var(--text); }
   #kMesaj { min-height: 18px; font-size: 12.5px; }
-  .sorun { display: grid; gap: 8px; }
+  .sorun, .guncel { display: grid; gap: 8px; }
   .katla { display: grid; gap: 6px; }
-  #kurulum .sorun .kucuk { word-break: normal; }
+  #kurulum .sorun .kucuk, #kurulum .guncel .kucuk { word-break: normal; }
   #kurulum a { color: var(--accent); }
   #kMesaj.iyi { color: var(--accent); }
   #kMesaj.kotu { color: var(--err); }
@@ -243,6 +243,16 @@
   .dp-alt { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; color: var(--muted); font-size: 11px; }
   .kart-deprem.dp-orta { border-color: rgba(251, 191, 36, .45); }
   .kart-deprem.dp-buyuk { border-color: rgba(251, 146, 60, .65); }
+  /* yeni sürüm */
+  .kart-guncelleme { border-color: rgba(94, 234, 212, .45); }
+  .gn-baslik { font-weight: 600; font-size: 13.5px; color: #fff; }
+  .gn-ozet { margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .gn-dugmeler { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .gn-dugmeler .kdg { flex: 1; white-space: nowrap; }
+  .kart .gn-kapat { margin-left: auto; padding: 0 6px; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; }
+  /* ayarlar: onay kutusu satırı */
+  #kurulum .ksecenek { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text); margin: 0; letter-spacing: 0; cursor: pointer; }
+  #kurulum .ksecenek input { width: auto; flex: none; margin: 0; accent-color: var(--accent); }
 
   /* ---- kompakt mod: köşede, her zaman üstte duran küçük nilüfer */
   #btnKompakt .tam { display: none; }
@@ -348,6 +358,10 @@
       <p>• Ücretsiz kullanımda Google, konuşma metinlerini modellerini geliştirmek için kullanabilir ve inceleyebilir. Hassas bilgi paylaşma.</p>
       <p>• Yedek beyin (Groq) anahtarı girersen, Gemini'nin kotası dolduğunda komut metinlerin Groq'a gider.</p>
       <p>• Anahtarların sadece bu bilgisayarda, Windows Kimlik Bilgileri Yöneticisi'nde (Credential Manager) Windows hesabına bağlı şifreli olarak saklanır; ayar dosyasına yazılmaz, kimseyle paylaşılmaz. Bu hesapta çalışan programlar okuyabilir.</p>
+    </div>
+    <div class="guncel" id="kGuncelKutu">
+      <label class="ksecenek"><input type="checkbox" id="kGuncelleme" checked> Yeni sürümleri kontrol et</label>
+      <p class="kucuk">Günde en fazla bir kez GitHub'daki son sürüme bakar; yeni sürüm varsa haber verir. Hiçbir şey indirmez, kimlik ya da istatistik göndermez.</p>
     </div>
     <div class="sorun">
       <label>SORUN BİLDİRME</label>
@@ -679,6 +693,23 @@ const KARTLAR = {
     d.classList.add(b >= 5 ? 'dp-buyuk' : b >= 4 ? 'dp-orta' : 'dp-kucuk');
     return d;
   },
+  guncelleme(v) {
+    // Etiket/sürüm/özet dışarıdan (GitHub) gelir: yalnız yap() ile düz metin düğümü olarak yazılır, asla HTML olarak değil.
+    // "Sayfayı aç" adresi burada kurulmaz: Python sabit önek + doğrulanmış etiketle açar.
+    const etiket = String(v.etiket || '');
+    let d;
+    const sec = (secim, kapat) => () => { if (api()) api().guncelleme_secim(etiket, secim); if (kapat) d.remove(); };
+    const kapat = yap('button', 'gn-kapat', '✕'); kapat.type = 'button'; kapat.title = 'Kapat'; kapat.onclick = () => d.remove();
+    d = yap('div', null,
+      ust('⬆ Yeni sürüm', kapat),
+      yap('div', 'gn-baslik', `Lotus ${String(v.surum || '')} çıktı`),
+      v.ozet ? yap('div', 'gn-ozet soluk', String(v.ozet)) : null,
+      yap('div', 'gn-dugmeler',
+        dugme('Sayfayı aç ↗', 'GitHub sürüm sayfası (indirme oradan)', sec('ac', false)),
+        dugme('Daha sonra', '3 gün sonra yeniden hatırlat', sec('sonra', true)),
+        dugme('Bu sürümü atla', 'Bu sürüm için bir daha haber verme', sec('atla', true))));
+    return d;
+  },
   sayac(v) {
     const d = yap('div', null,
       ust(`⏰ ${v.tur}`, v.tekrar ? yap('span', null, '· ' + v.tekrar) : null),
@@ -981,6 +1012,7 @@ function kurulumAc(mod, bilgi) {
   $('kAtlaKutu').style.display = ilk ? '' : 'none';
   $('kAtla').disabled = false;
   $('kKaydet').disabled = false;
+  $('kGuncelleme').checked = !(bilgi && bilgi.guncelleme_kontrol === false);
   $('kurulum').classList.add('acik');
   setTimeout(() => $('kAnahtar').focus(), 50);
 }
@@ -1044,6 +1076,7 @@ $('kRapor').onclick = async () => {
   b.disabled = false;
 };
 $('kKlasor').onclick = () => api() && api().kayit_klasoru();
+$('kGuncelleme').onchange = () => api() && api().guncelleme_ayari($('kGuncelleme').checked);
 $('kSorunAdresi').onclick = e => { e.preventDefault(); if (api()) api().sorun_sitesi(); };
 $('kAnahtar').addEventListener('keydown', e => { if (e.key === 'Enter') $('kKaydet').click(); });
 $('kKaydet').onclick = async () => {

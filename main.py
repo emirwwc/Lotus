@@ -45,6 +45,7 @@ from lotus.yedek import Bekleme, GroqBeyin, KomutKaydi, Yonlendirici  # noqa: E4
 from lotus.uzun_hafiza import KayitliGecmis, UzunHafiza  # noqa: E402
 from lotus.yetenekler import bakim, ekran, gunluk, hesap, internet, kontrol, spotify  # noqa: E402
 from lotus.yetenekler.deprem import DepremTakip  # noqa: E402
+from lotus.guncelleme import Guncelleme  # noqa: E402
 from lotus.yetenekler import duygu  # noqa: E402
 from lotus.yetenekler.duygu import Duygu  # noqa: E402
 from lotus.yetenekler.takilma import Takilma  # noqa: E402
@@ -80,12 +81,13 @@ def deneme_secildi() -> bool:
 
 def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musait=None, deprem_bildir=None):
     """Temel araçlar + yetenek modülleri. (araclar, servisler) döndürür; servisler: zamanlayici, takilma, uzun,
-    deprem. takil(durum): Lotus'un kendiliğinden konuşma isteği; musait(): Lotus şu an boşta mı;
+    deprem, guncelleme. takil(durum): Lotus'un kendiliğinden konuşma isteği; musait(): Lotus şu an boşta mı;
     deprem_bildir(metin): deprem bildirimini (aynı kuyruktan) sesli söyletir."""
     zamanlayici = Zamanlayici(hatirlat)
     notlar = Notlar()
     takilma = Takilma(takil or (lambda d: None), musait or (lambda: True))
     deprem = DepremTakip(deprem_bildir or (lambda m: None), musait or (lambda: True))
+    guncelleme = Guncelleme()  # yeni sürüm bildirimi (bildir'i asistan() HUD'a bağlar)
     uzun = UzunHafiza(hafiza)
     def hud_gorunumu(kompakt: bool) -> str:
         """Lotus penceresini (HUD) küçük/kompakt görünüme ya da tam görünüme alır. Kompakt görünümde pencere
@@ -98,11 +100,12 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
           + notlar.araclar() + spotify.araclar(onay) + kisilik.araclar()
           + Duygu(arayuz, kisilik.sakaya_acik, kisilik).araclar() + Ingilizce().araclar()
           + bakim.araclar(onay) + hesap.araclar() + takilma.araclar() + internet.araclar()
-          + uzun.araclar(onay) + deprem.araclar())
+          + uzun.araclar(onay) + deprem.araclar() + guncelleme.araclar())
     araclar = araclari_olustur(hafiza, onay, ek)
     ada_gore = {f.__name__: f for f in araclar}
     araclar += gunluk.araclar(ada_gore["saat_ve_tarih"], ada_gore["hava_durumu"], zamanlayici, notlar)
-    return araclar, SimpleNamespace(zamanlayici=zamanlayici, takilma=takilma, uzun=uzun, deprem=deprem)
+    return araclar, SimpleNamespace(zamanlayici=zamanlayici, takilma=takilma, uzun=uzun, deprem=deprem,
+                                    guncelleme=guncelleme)
 
 
 def yonlendirici_kur(araclar, hafiza, gecmis, beyin, live=None, arayuz=None, komut_kaydi=None,
@@ -194,6 +197,13 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
     if arayuz.kayitli_kompakt():
         arayuz.kompakt_yap(True)
     gecmis = KayitliGecmis()  # her satır veri/konusmalar altına da yazılır
+
+    def guncelleme_bildir(sonuc, sesli: bool) -> None:
+        """Yeni sürüm: HUD kartı; sesliyse kısa cümle kuyruğa (yapay zekâ kullanılmaz, Gemini kotası harcanmaz)."""
+        from lotus import guncelleme
+        kartlar.goster("guncelleme", etiket=sonuc.etiket, surum=sonuc.surum, ozet=sonuc.ozet)
+        if sesli:
+            api._kuyruk.put(("guncelleme", guncelleme.SOZLU_BILDIRIM))
     hatirlat = lambda mesaj: api._kuyruk.put(("hatirlatma", mesaj))
     canli = None
     try:
@@ -245,6 +255,9 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
             servis.takilma.basla()  # deneme modunda kendiliğinden takılma yok (yapay zekâ gerekir)
         servis.uzun.basla()
         servis.deprem.basla()
+        servis.guncelleme.bildir = guncelleme_bildir
+        api._guncelleme = servis.guncelleme
+        servis.guncelleme.basla()  # ~30 sn sonra, sonra en fazla günde 1 kez (ayarda kapalıysa hiç istek yok)
     except Exception as e:
         logging.exception("Başlatma hatası")
         arayuz.durum("hata")
@@ -295,6 +308,12 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
     def isle(komut) -> str:
         """Komutu yönlendiriciden geçirir (Live → Gemini klasik → Groq). Live dışındaki cevaplar Edge sesiyle
         söylenir. Kullanılan yolu döndürür: "live", "klasik", "groq", "hata" ya da "yok"."""
+        if isinstance(komut, tuple) and komut[0] == "guncelleme":
+            # yeni sürüm cümlesi aynen söylenir (yapay zekâ yok); bu arada oyun moduna girildiyse söylenmez
+            from lotus import guncelleme
+            if komut[1] and guncelleme.varsayilan_sesli_olabilir():
+                agiz.soyle(komut[1])
+            return "yok"
         if isinstance(komut, tuple):
             if komut[0] == "hatirlatma" and not canli:
                 agiz.soyle(f"Hatırlatma: {komut[1]}")
