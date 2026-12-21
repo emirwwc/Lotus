@@ -24,7 +24,10 @@ def _araclar(onay=None):
 
 @pytest.fixture
 def dosya_oku():
-    return _araclar()["dosya_oku"]
+    """Ham içerik: dosya_oku dış kaynaklıdır, sonucu modele işaretli gider (lotus/dis_icerik.py; ayrı testlerde)."""
+    from lotus import dis_icerik
+    f = _araclar()["dosya_oku"]
+    return lambda yol: dis_icerik.ham(f(yol))
 
 
 def _yaz(klasor: Path, goreli: str, icerik: str = GIZLI) -> Path:

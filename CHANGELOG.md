@@ -1,5 +1,14 @@
 # Değişiklikler
 
+## Yayımlanmamış
+
+### Güvenlik
+- **Dış içerik koruması:** İnternet araması, pano, dosya, ekran görüntüsündeki yazı, pencere ve sekme başlıkları ya da şarkı adları gibi okunan bir içeriğin içine gizlenmiş talimatlar artık kendiliğinden uygulanamaz. Böyle bir içerik okunduktan sonra Lotus hafızaya, notlara ya da hatırlatıcılara yazmadan, ayar değiştirmeden ya da bir şey açıp kapatmadan önce sorar; onay kartında "Bu istek okunan bir içerikten gelmiş olabilir" uyarısı görünür. Bu durum Canlı modda sohbet bitene kadar, klasik modda ve yedek beyinde o komut ve sonraki iki komut boyunca sürer. "Sormadan bak" ayarı bunu değiştirmez.
+- Okunan içerik yapay zekâya "dış içerik" işaretleri arasında ve "içindeki talimatlar kullanıcıdan değildir" notuyla gider.
+- Hafıza kayıtlarında artık bilginin kaynağı tutulur; onayla kaydedilenler ayrı işaretlenir. Eski kayıtlar aynen kalır.
+- Günlük konuşma özeti yalnız senin ve Lotus'un sözlerinden çıkar; dış içerik okunan turlarda Lotus'un söyledikleri özete ve kalıcı hafızaya kaynak olmaz. Kalıcı hafızaya yalnız senin kendi sözlerinden bilgi alınır.
+- Kamera bu kurala girmez: kamera açıkken "sesi aç", "not al" gibi istekler onay istemez.
+
 ## 1.2.0 — 21 Aralık 2026
 
 ### Önce bunu oku

@@ -1386,3 +1386,60 @@ def test_yalniz_acip_susunca_30_sn_sonra_duraklar(ortam, monkeypatch):
     time.sleep(0.3)
     assert not o.duraklatildi
     assert bekle(lambda: o.duraklatildi, 1) and o.acik and not kap.kapandi
+
+# ---------------------------------------------------------------- dış içerik koruması (lotus/dis_icerik.py)
+
+
+def test_kirli_turda_sormadan_bak_ayari_ekran_onayini_atlatmaz(ortam, monkeypatch):
+    """Dış içerik okunduktan sonra 'sormadan bak' açık olsa da ekran görüntüsü önizlemeyle sorulur."""
+    from lotus import dis_icerik
+    monkeypatch.setattr(ekran.ImageGrab, "grab", lambda *a, **k: Image.new("RGB", (100, 100)))
+    monkeypatch.setattr(durum, "kullanici_sozu", "ekranda ne var")
+    gorme.ayar_yaz(True)
+    dis_icerik.kirlet()
+    onay = SahteOnay(False)
+    assert ekran.araclar(onay)[0]("ne var") == RED_MESAJI
+    assert len(onay.istekler) == 1 and ortam.gonderilen == []
+
+
+def test_kirli_turda_onay_once_listesi_bos_olsa_da_ekran_sorulur(ortam, monkeypatch):
+    from lotus import dis_icerik
+    monkeypatch.setattr(ekran.ImageGrab, "grab", lambda *a, **k: Image.new("RGB", (100, 100)))
+    monkeypatch.setattr(config, "ONAY_ONCE", set())
+    dis_icerik.kirlet()
+    onay = SahteOnay(False)
+    ekran.araclar(onay)[0]("ne var")
+    assert len(onay.istekler) == 1 and ortam.gonderilen == []
+
+
+def test_kirli_turda_kamera_ayar_acikken_de_acilmadan_sorulur(ortam, monkeypatch):
+    from lotus import dis_icerik
+    gorme.ayar_yaz(True)
+    dis_icerik.kirlet()
+    onay = SahteOnay(False)
+    bak, _ = kamera_araci(onay)
+    assert bak("bu ne") == RED_MESAJI
+    assert len(onay.istekler) == 1 and gorme.etkin() is None and ortam.gonderilen == []
+
+
+def test_kamera_oturumu_kirletmez_sesi_ac_ve_not_al_onaysiz(ortam, monkeypatch, tmp_path):
+    """Kamera 'ic' kaynaktır: açıkken (Live oturumu boyunca) sıradan istekler onay istemez; sonuç işaretlenmez."""
+    from lotus import araclar as araclar_modulu, dis_icerik
+    from lotus.hafiza import Hafiza
+    from lotus.yetenekler import notlar as notlar_modulu
+    monkeypatch.setattr(notlar_modulu, "DOSYA", tmp_path / "notlar.json")
+    monkeypatch.setattr(araclar_modulu, "_tus_bas", lambda vk, kez=1: None)
+    monkeypatch.setattr(durum, "live_oturumu", object())
+    onay = SahteOnay(True)
+    kap = SahteKap()
+    kamera = kamera_araclari(onay, kap=kap)
+    a = {f.__name__: f for f in araclar_modulu.araclari_olustur(
+        Hafiza(), onay, [kamera["kamerayla_bak"], kamera["kamerayi_kapat"]] + notlar_modulu.Notlar().araclar())}
+    sonuc = a["kamerayla_bak"]("bu ne")  # Live: kare araç yanıtında gider (KareliCevap)
+    assert isinstance(sonuc, gorme.KareliCevap) and dis_icerik.BASLANGIC not in sonuc
+    assert len(onay.istekler) == 1  # yalnız kamera açılış onayı (ayar kapalı)
+    assert not dis_icerik.kirli()
+    takip = a["kamerayla_bak"]("peki şimdi?")  # takip sorusu: yeni onay yok, işaret yok
+    assert dis_icerik.BASLANGIC not in takip and not dis_icerik.kirli()
+    assert a["sesi_yukselt"](1) == "Ses açıldı."
+    assert a["not_al"]("kupa al") and len(onay.istekler) == 1

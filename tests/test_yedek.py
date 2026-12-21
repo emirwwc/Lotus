@@ -305,8 +305,9 @@ def test_groq_modunda_sonra_onayi_ve_basligi(monkeypatch, onay_ver):
     b.sor("panoda ne var")
     assert onay.sorulan == ["Panodaki metin Groq'a gönderilsin mi?"]
     sonuc = post.istekler[1]["messages"][-1]["content"]
-    if onay_ver:
-        assert sonuc == "GİZLİ PANO"
+    if onay_ver:  # pano dış içeriktir: Groq'a işaretlerin arasında gider
+        from lotus import dis_icerik
+        assert dis_icerik.ham(sonuc) == "GİZLİ PANO" and dis_icerik.BASLANGIC in sonuc
     else:
         assert sonuc == RED_MESAJI and "GİZLİ" not in json.dumps(post.istekler, ensure_ascii=False)
 

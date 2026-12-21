@@ -32,7 +32,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from . import config, durum, zaman
+from . import config, dis_icerik, durum, zaman
 from .model_koruma import groq_hata_turu
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -167,7 +167,10 @@ class KomutKaydi:
         self.basla()
 
     def basla(self) -> None:
-        """Yeni komut: önceki komutun kayıtları silinir (farklı komutlarda aynı çağrı engellenmez)."""
+        """Yeni komut: önceki komutun kayıtları silinir (farklı komutlarda aynı çağrı engellenmez). Dış içerik
+        korumasının tur sayacı da ilerler (lotus/dis_icerik.py)."""
+        from . import dis_icerik
+        dis_icerik.yeni_tur()
         with self._kilit:
             self._sonuclar = {}   # anahtar -> sonuç
             self._suren = {}      # anahtar -> threading.Event (aynı anda iki kez çağrıldıysa ikincisi bekler)
@@ -341,7 +344,7 @@ class GroqBeyin:
             if boyut() <= sinir:
                 break
             if m.get("role") == "tool" and len(m.get("content", "")) > 300:
-                m["content"] = _kirp(m["content"], 300)
+                m["content"] = dis_icerik.kirp(m["content"], 300, _kirp)
         semalar = list(semalar)
         while boyut() > sinir and len(semalar) > len(CEKIRDEK):
             semalar.pop()
@@ -424,7 +427,7 @@ class GroqBeyin:
         except ValueError as e:
             return f"Hata: argümanlar geçerli JSON değil ({e}). Aracı doğru argümanlarla yeniden çağır."
         try:
-            return _kirp(_metin(f(**argumanlar)), SONUC_SINIRI)
+            return dis_icerik.kirp(_metin(f(**argumanlar)), SONUC_SINIRI, _kirp)
         except TypeError as e:
             return f"Hata: argümanlar uymadı ({e})."
         except Exception as e:

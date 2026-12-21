@@ -144,9 +144,11 @@ def kullanici_istegi() -> str | None:
 
 
 def sormadan_bakilabilir(metin: str | None = None) -> bool:
-    """Ayar açık + bu tur kullanıcının + cümle açıkça bakmayı istiyor + oyun modu kapalı."""
+    """Ayar açık + bu tur kullanıcının + cümle açıkça bakmayı istiyor + oyun modu kapalı + dış içerik okunmamış
+    (kirli turda ayar onayı atlatmaz: lotus/dis_icerik.py)."""
+    from .. import dis_icerik
     metin = kullanici_istegi() if metin is None else metin
-    return ayar_acik() and not durum.oyun_modu and acik_istek_mi(metin)
+    return ayar_acik() and not durum.oyun_modu and acik_istek_mi(metin) and not dis_icerik.kirli()
 
 
 def kendiliginden_mi() -> bool:

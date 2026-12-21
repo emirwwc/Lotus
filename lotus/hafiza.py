@@ -6,6 +6,7 @@ from . import config
 from .yardimci import hassas_bilgi_mi, tr_kucuk
 
 DOSYA = config.VERI / "hafiza.json"
+KAYNAKLAR = ("kullanici", "onayli_dis")
 
 
 class Hafiza:
@@ -20,11 +21,16 @@ class Hafiza:
     def _yaz(self) -> None:
         DOSYA.write_text(json.dumps(self.kayitlar, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    def ekle(self, bilgi: str) -> bool:
-        """Bilgiyi kaydeder. Hassas bilgi (şifre, kimlik/kart no, IBAN...) içeriyorsa kaydetmez ve False döner."""
+    def ekle(self, bilgi: str, kaynak: str = "kullanici") -> bool:
+        """Bilgiyi kaydeder. Hassas bilgi (şifre, kimlik/kart no, IBAN...) içeriyorsa kaydetmez ve False döner.
+        kaynak: "kullanici" (kullanıcının kendi sözü / günlük özet) ya da "onayli_dis" (dış içerik okunduktan sonra
+        kullanıcı onayıyla kaydedildi). Eski kayıtlarda bu alan yoktur; "kullanici" sayılır."""
         if not bilgi.strip() or hassas_bilgi_mi(bilgi):
             return False
-        self.kayitlar.append({"bilgi": bilgi.strip(), "tarih": datetime.now().strftime("%Y-%m-%d")})
+        if kaynak not in KAYNAKLAR:
+            kaynak = "kullanici"
+        self.kayitlar.append({"bilgi": bilgi.strip(), "tarih": datetime.now().strftime("%Y-%m-%d"),
+                              "kaynak": kaynak})
         self._yaz()
         return True
 

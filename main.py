@@ -43,7 +43,7 @@ from lotus.araclar import araclari_olustur  # noqa: E402
 from lotus.arayuz import Api, Arayuz, HudArayuz  # noqa: E402
 from lotus.beyin import Beyin, hata_mesaji  # noqa: E402
 from lotus.hafiza import Hafiza  # noqa: E402
-from lotus import model_koruma  # noqa: E402
+from lotus import dis_icerik, model_koruma  # noqa: E402
 from lotus.onay import KonsolOnay, Onay  # noqa: E402
 from lotus.yardimci import kapanis_mi, sistem_mesaji  # noqa: E402
 from lotus.deneme_modu import DenemeYonlendirici  # noqa: E402
@@ -114,6 +114,7 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
     araclar = araclari_olustur(hafiza, onay, ek)
     ada_gore = {f.__name__: f for f in araclar}
     araclar += gunluk.araclar(ada_gore["saat_ve_tarih"], ada_gore["hava_durumu"], zamanlayici, notlar)
+    araclar = [dis_icerik.sar(f, onay) for f in araclar]  # dış içerik kapısı (sınıfı olmayan araç kurulamaz)
     return araclar, SimpleNamespace(zamanlayici=zamanlayici, takilma=takilma, uzun=uzun, deprem=deprem,
                                     guncelleme=guncelleme, gpu=gpu_indirici)
 

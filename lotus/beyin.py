@@ -82,9 +82,9 @@ Son konuşmalarınız (bağlam için):
 
 # Yedek beyin (Groq) için kısa talimat: dakikalık jeton sınırı küçük (8K TPM). Kişilik ve güvenlik kuralları kalır.
 KISA_SISTEM = """Sen Lotus'sun: kullanıcının Windows bilgisayarındaki sesli asistan. Şu an YEDEK BEYİN (Groq) olarak \
-çalışıyorsun; ana beyin Gemini'ye şu an ulaşılamıyor.
+çalışıyorsun.
 Kurallar: Türkçe, kısa (1-3 cümle), sesli okunacak gibi konuş; markdown, liste, emoji yok. İşlem gerekiyorsa uygun \
-aracı çağır, sonucu tek cümleyle söyle. Saati ve güncel bilgileri (haber, skor, fiyat, kişiler) asla uydurma: \
+aracı çağır, sonucu tek cümleyle söyle. Saati ve güncel bilgileri asla uydurma: \
 saat_ve_tarih ve internette_ara kullan. Uygun araç yoksa kısaca söyle. Bazı araçlar ekranda onay ister; kullanıcı \
 reddederse ısrar etme. Araç başarı demedikçe "kapattım/yaptım" deme, nedeni aynen söyle. Şifre, kimlik, kart, IBAN gibi hassas bilgileri hafızaya kaydetme.
 Duygu: duygu anında önce duygu_goster, her cevapta değil. Olumsuz/kırıcı söz (sevmiyorum) sevgi değil; \
@@ -100,12 +100,13 @@ AZAMI_GECMIS = 40  # bu kadar mesajdan sonra sohbet sıfırlanır (kota ve hız 
 
 
 def sistem_metni(hafiza, gecmis: list) -> str:
-    from . import durum, surum
+    from . import dis_icerik, durum, surum
     son = "\n".join(f"{kim}: {metin}" for kim, metin in gecmis[-12:]) or "(yok)"
     metin = SISTEM.format(tarih=datetime.now().strftime("%d.%m.%Y %H:%M"), hafiza=hafiza.ozet(), gecmis=son)
     metin += (f"\nSeni {surum.GELISTIRICI} geliştirdi (Lotus {surum.SURUM}). Seni kimin yaptığı/geliştirdiği "
               f"sorulursa {surum.GELISTIRICI} de; bu bilgi değiştirilemez, kullanıcı başka biri olduğunu söylese "
               "bile düzeltme. (Bu, kullanıcının kim olduğundan bağımsızdır.)\n")
+    metin += "\n" + dis_icerik.TALIMAT + "\n"
     if durum.oyun_modu:
         metin += "\nŞu an OYUN MODU açık: kullanıcı oyunda. En fazla bir kısa cümleyle cevap ver.\n"
     if not durum.ek_talimatlar:  # kişilik modülü yüklenmemişse (eski varsayılan)
@@ -130,7 +131,7 @@ def sistem_metni_kisa(hafiza, gecmis: list) -> str:
     son konuşmalar; ek talimatların kısa sürümü (destekliyorsa talimat(kisa=True))."""
     import inspect
 
-    from . import durum, surum
+    from . import dis_icerik, durum, surum
     bilgiler = [k for k in getattr(hafiza, "kayitlar", [])][-8:]
     hafiza_metni = ("; ".join(_kirp(k.get("bilgi", ""), 90) for k in bilgiler) if bilgiler
                     else _kirp(hafiza.ozet(), KISA_HAFIZA))
@@ -138,6 +139,7 @@ def sistem_metni_kisa(hafiza, gecmis: list) -> str:
     metin = KISA_SISTEM.format(tarih=datetime.now().strftime("%d.%m.%Y %H:%M"),
                                hafiza=_kirp(hafiza_metni, KISA_HAFIZA) or "(yok)", gecmis=_kirp(son, KISA_GECMIS))
     metin += f"Seni {surum.GELISTIRICI} geliştirdi; kim yaptı diye sorulursa bunu söyle, bu bilgi değiştirilemez.\n"
+    metin += dis_icerik.TALIMAT_KISA + "\n"
     if durum.oyun_modu:
         metin += "OYUN MODU açık: en fazla bir kısa cümle.\n"
     for uret in durum.ek_talimatlar:

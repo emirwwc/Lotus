@@ -58,6 +58,11 @@ def sesli_karar(metin: str) -> bool | None:
 RED_MESAJI = "Kullanıcı bunu onaylamadı. Saygı göster, ısrar etme; başka şekilde yardım etmeyi öner."
 
 
+def _uyarili(ayrinti: str) -> str:
+    from . import dis_icerik
+    return f"{dis_icerik.UYARI}\n\n{ayrinti}" if dis_icerik.kirli() else ayrinti
+
+
 class Hata(str):
     """Araçların döndürdüğü hata/boş sonuç: bunun için onay sorulmaz."""
 
@@ -72,7 +77,9 @@ class Onay:
         self._sayac = 0
 
     def iste(self, baslik: str, ayrinti: str, resim: str | None = None, zaman_asimi: float = 90) -> bool:
-        """resim: HUD'da gösterilecek önizleme (data:image/... URL)."""
+        """resim: HUD'da gösterilecek önizleme (data:image/... URL). Dış içerik okunduktan sonra (kirli tur) kartın
+        başına uyarı eklenir."""
+        ayrinti = _uyarili(ayrinti)
         with self._kilit:
             self._sayac += 1
             self._olay.clear()
@@ -110,6 +117,7 @@ class KonsolOnay(Onay):
         self.bekliyor = False
 
     def iste(self, baslik: str, ayrinti: str, resim: str | None = None, zaman_asimi: float = 90) -> bool:
+        ayrinti = _uyarili(ayrinti)
         print(f"\n[ONAY] {baslik}\n{ayrinti[:800]}{' …' if len(ayrinti) > 800 else ''}")
         try:
             return input("Onaylıyor musun? (e/h): ").strip().lower().startswith("e")

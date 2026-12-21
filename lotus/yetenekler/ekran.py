@@ -6,7 +6,7 @@ Ortak görme kuralları lotus/yetenekler/gorme.py'de: Lotus kendiliğinden bakma
 from google import genai
 from PIL import ImageGrab
 
-from .. import config, durum
+from .. import config, dis_icerik, durum
 from ..onay import RED_MESAJI, Hata
 from . import gorme
 
@@ -37,7 +37,8 @@ def araclar(onay, arayuz=None) -> list:
 
         # ONAY_ONCE'den çıkarılmışsa (gelişmiş ayar) eskisi gibi sorulmaz; "sormadan bak" ayarı ayrıca, yalnız
         # açık istekte onayı atlar.
-        if onay is not None and "ekrana_bak" in config.ONAY_ONCE and not gorme.sormadan_bakilabilir():
+        if onay is not None and (("ekrana_bak" in config.ONAY_ONCE and not gorme.sormadan_bakilabilir())
+                                 or dis_icerik.kirli()):
             if not onay.iste(f"Bu ekran görüntüsü {durum.gonderilecek_yer()} gönderilsin mi?", f"Soru: {soru}",
                              resim=gorme.onizleme(goruntu)):
                 return RED_MESAJI

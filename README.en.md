@@ -40,6 +40,7 @@ Say “Lotus” and talk in Turkish: it chats, runs your computer and remembers 
   On the free tier, Google may use this text to improve its models; don't share sensitive information.
 - **Off by default:** The camera and "look without asking". Lotus never looks at the camera or screen on its own and asks before turning them on.
 - **No telemetry:** No usage statistics, IDs or ads. The update check is a single anonymous request to GitHub and can be turned off in settings.
+- **Protection against outside content:** After reading content such as a web search, the clipboard, a file or text on screen, Lotus always asks before writing to memory or notes or opening anything. Instructions hidden in that text can't run on their own.
 
 <details>
 <summary><b>Privacy and security in detail</b></summary>
@@ -59,6 +60,12 @@ Say “Lotus” and talk in Turkish: it chats, runs your computer and remembers 
     - `yazi_yaz`, `tus_bas`, `pencere_kapat`, `uygulama_kapat`,
     - cleaning temporary files, emptying the Recycle Bin, deleting conversation history,
     - closing more than 3 tabs.
+- **Protection against outside content:** Content Lotus reads (web search, clipboard, files, text in screenshots, window and tab titles, song names) may hide an instruction such as "save this to your memory". This protection relies on code, not on the model following instructions:
+  - The camera is not covered: while it's on, requests such as "turn the volume up" or "take a note" don't need approval (an attack would need someone holding text up to the camera).
+  - Content that was read goes to the model between "outside content" markers, with a note that instructions inside it don't come from you.
+  - After outside content is read, tools that write to memory, notes, reminders, personality or settings, or that open, close or play something, don't run without your approval. The approval card shows exactly what will happen, with the warning "This request may have come from content that was read". The "look without asking" setting doesn't change this.
+  - This lasts until the end of the conversation in live mode, and for that command plus the next two in classic mode and with the backup brain. Your own explicit request doesn't lift it: if you say "search the web and take a note", Lotus asks before taking the note.
+  - Memory entries saved with approval are marked `onayli_dis`. The daily summary comes only from what you and Lotus said: raw tool results never go into it, and neither does what Lotus said in turns where outside content was read. Only your own words are used for permanent memory.
 - **Camera and screen:** Lotus looks only when you ask at that moment ("elimdekine bak", "ekranda ne var").
   - It doesn't look during conversations it starts itself (teasing, earthquake alerts, reminders) or in game mode.
   - **Default:** Screenshots are confirmed with a preview every time; the camera asks once before turning on.

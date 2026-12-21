@@ -421,7 +421,9 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         Şifre, PIN, kimlik/kart numarası, IBAN gibi hassas bilgiler kaydedilmez."""
         if not bilgi.strip():
             return Hata("Kaydedilecek bir bilgi yok.")
-        if not hafiza.ekle(bilgi):  # Hafiza.ekle hassas bilgiyi (şifre/PIN, kimlik, kart, IBAN) reddeder
+        from . import dis_icerik
+        kaynak = "onayli_dis" if dis_icerik.kirli() else "kullanici"  # kirliyken buraya yalnız onayla gelinir
+        if not hafiza.ekle(bilgi, kaynak):  # Hafiza.ekle hassas bilgiyi (şifre/PIN, kimlik, kart, IBAN) reddeder
             return Hata("Bu bilgi hassas olduğu için (şifre/PIN, kimlik ya da kart numarası, IBAN) güvenlik "
                         "nedeniyle hafızaya alınmadı. Kullanıcıya bunu kısaca söyle; böyle bilgileri bir şifre "
                         "yöneticisinde saklamasını öner.")
@@ -448,4 +450,5 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
                bilgisayari_tani, dosya_ara, klasor_listele, dosya_oku,
                hafizaya_kaydet, hafizadan_sil, *(ek or [])]
     varsayilan = lambda f: (lambda *a, **k: f"Lotus '{f.__name__}' aracını kullansın mı?")
-    return [onayli(f, onay, basliklar.get(f.__name__, varsayilan(f))) for f in araclar]
+    from . import dis_icerik
+    return [dis_icerik.sar(onayli(f, onay, basliklar.get(f.__name__, varsayilan(f))), onay) for f in araclar]

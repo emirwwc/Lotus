@@ -612,7 +612,8 @@ class Anlayici:
         f = self.araclar.get(ad)
         if f is None:
             return Hata(YAPAMIYORUM)
-        return f(*args)
+        from . import dis_icerik
+        return dis_icerik.ham(f(*args))  # model yok: işaretler söylenmesin
 
     def cevapla(self, metin: str) -> str:
         try:

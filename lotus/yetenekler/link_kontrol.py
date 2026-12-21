@@ -45,7 +45,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .. import config, durum
+from .. import config, dis_icerik, durum
 from ..onay import RED_MESAJI, Hata
 
 log = logging.getLogger(__name__)
@@ -1219,7 +1219,8 @@ def araclar(onay=None, arayuz=None, pano_oku=None, ekran_yakala=None) -> list:
         except OSError as e:
             return Hata(f"Ekran görüntüsü alınamadı: {e}")
         veri = gorme.jpeg(goruntu, 1600, 80)
-        if onay is not None and "ekrana_bak" in config.ONAY_ONCE and not gorme.sormadan_bakilabilir():
+        if onay is not None and (("ekrana_bak" in config.ONAY_ONCE and not gorme.sormadan_bakilabilir())
+                                 or dis_icerik.kirli()):
             if not onay.iste(f"Bu ekran görüntüsü {durum.gonderilecek_yer()} gönderilsin mi?",
                              "Ekrandaki mesaj okunup dolandırıcılık kontrolü yapılacak.",
                              resim=gorme.onizleme(goruntu)):
@@ -1269,4 +1270,5 @@ def yerel_istegi_isle(istek: tuple, metin: str, araclar_: dict) -> str:
         return "Link kontrolü şu an yapılamadı."
     if sonuc == RED_MESAJI:
         return "Peki, ekrana bakmadım."
-    return getattr(sonuc, "soz", "") or str(sonuc)
+    from .. import dis_icerik
+    return getattr(sonuc, "soz", "") or str(dis_icerik.ham(sonuc))

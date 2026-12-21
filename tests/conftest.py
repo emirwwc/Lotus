@@ -75,3 +75,12 @@ def notr_klasor(tmp_path_factory):
     """Adında hassas kelime geçmeyen geçici klasör (pytest test adını klasör adına koyar; 'password' gibi bir
     test adı yolu zaten 'hassas' yapar ve güvenlik testi yanlış sebeple geçerdi)."""
     return tmp_path_factory.mktemp("d")
+
+
+@pytest.fixture(autouse=True)
+def _dis_icerik_temiz():
+    """Dış içerik koruması (kirli tur) testler arasında taşınmasın."""
+    from lotus import dis_icerik
+    dis_icerik.sifirla()
+    yield
+    dis_icerik.sifirla()
