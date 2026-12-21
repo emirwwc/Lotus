@@ -94,11 +94,13 @@
   .ksil:hover { background: rgba(248, 113, 113, .12); color: var(--text); }
   .ksil.emin { background: rgba(248, 113, 113, .2); color: var(--text); }
   #kMesaj { min-height: 18px; font-size: 12.5px; }
-  .sorun, .guncel, .gpu { display: grid; gap: 8px; }
+  .sorun, .guncel, .gpu, .gorme { display: grid; gap: 8px; }
+  #kKamera { font: inherit; font-size: 12px; color: var(--text); background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(94, 234, 212, .25); border-radius: 6px; padding: 3px 6px; max-width: 100%; }
   .kgpu-cubuk { height: 4px; border-radius: 2px; background: rgba(94, 234, 212, .12); overflow: hidden; }
   .kgpu-cubuk i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .8s linear; }
   .katla { display: grid; gap: 6px; }
-  #kurulum .sorun .kucuk, #kurulum .guncel .kucuk, #kurulum .gpu .kucuk { word-break: normal; }
+  #kurulum .sorun .kucuk, #kurulum .guncel .kucuk, #kurulum .gpu .kucuk, #kurulum .gorme .kucuk { word-break: normal; }
   #kurulum a { color: var(--accent); }
   #kMesaj.iyi { color: var(--accent); }
   #kMesaj.kotu { color: var(--err); }
@@ -119,6 +121,30 @@
   #btnSus i { width: 8px; height: 8px; border-radius: 1px; background: currentColor; }
   #onayResim { display: none; width: 100%; margin-bottom: 6px; border-radius: 6px; border: 1px solid rgba(251, 191, 36, .3); }
   #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* kamera/ekran görüntüsü alınırken: her zaman görünür (kompakt görünümde de) */
+  #bakiyor { display: none; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6;
+    align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; white-space: nowrap;
+    font-size: 11.5px; font-weight: 600; color: #fbbf24; border: 1px solid rgba(251, 191, 36, .6);
+    background: rgba(24, 18, 4, .85); }
+  #bakiyor.acik { display: inline-flex; }
+  #bakiyor svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.9; }
+  /* önizleme kutusu: canlı kamera (kapatma düğmesiyle) ya da gönderilen ekran görüntüsü */
+  #onizleme { display: none; position: absolute; top: 40px; left: 50%; transform: translateX(-50%); z-index: 7;
+    width: 210px; padding: 6px; border-radius: 10px; border: 1px solid rgba(251, 191, 36, .6);
+    background: rgba(12, 14, 20, .94); box-shadow: 0 6px 22px rgba(0, 0, 0, .5); }
+  #onizleme.acik { display: block; }
+  .oz-cerceve { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 6px; overflow: hidden;
+    background: #000; }
+  #ozResim { display: block; width: 100%; height: 100%; object-fit: contain; }
+  #onizleme.canli { width: 250px; }
+  #onizleme.canli #ozMetin.yayin { color: #f87171; font-weight: 600; }
+  .oz-alt { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 5px;
+    font-size: 11.5px; color: #fbbf24; }
+  #ozKapatDugme { flex: none; padding: 2px 9px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 11px;
+    border: 1px solid rgba(248, 113, 113, .5); background: transparent; color: var(--text); }
+  #ozKapatDugme:hover { background: rgba(248, 113, 113, .18); }
+  body.kompakt #onizleme { top: 34px; width: 150px; padding: 4px; }
+  body.kompakt #onizleme.canli { width: 200px; }
   #status { height: 18px; text-align: center; font-size: 11px; font-weight: 600; letter-spacing: .34em; text-transform: uppercase; color: var(--accent); transition: color .4s; }
   #hint { height: 20px; margin-top: 2px; padding: 0 20px; text-align: center; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -309,6 +335,11 @@
 
   <div id="stage">
     <canvas id="tuval"></canvas>
+    <div id="bakiyor" role="status" aria-live="polite"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span id="bakiyorMetin">Bakıyorum</span></div>
+    <div id="onizleme" role="dialog" aria-label="Kamera önizlemesi">
+      <div class="oz-cerceve"><img id="ozResim" alt=""></div>
+      <div class="oz-alt"><span id="ozMetin"></span><button id="ozKapatDugme" type="button" title="Kamerayı kapat">✕ Kapat</button></div>
+    </div>
     <button id="btnSus" title="Sustur (kısayol tuşuyla da olur)"><i></i>Sustur</button>
   </div>
   <div id="status">Başlatılıyor</div>
@@ -364,6 +395,13 @@
     <div class="guncel" id="kGuncelKutu">
       <label class="ksecenek"><input type="checkbox" id="kGuncelleme" checked> Yeni sürümleri kontrol et</label>
       <p class="kucuk">Günde en fazla bir kez GitHub'daki son sürüme bakar; yeni sürüm varsa haber verir. Hiçbir şey indirmez, kimlik ya da istatistik göndermez.</p>
+    </div>
+    <div class="gorme" id="kGormeKutu">
+      <label>GÖRME (KAMERA VE EKRAN)</label>
+      <label class="ksecenek"><input type="checkbox" id="kSormadan"> Açıkça istediğimde sormadan bak (kamera ve ekran)</label>
+      <p class="kucuk">Kapalıyken (varsayılan) kamerayı açmadan önce bir kez, ekrana bakmadan önce de her seferinde görüntüyü gösterip sorarım. Açıkken yalnız sen açıkça istediğinde (“elimdekine bak”, “bu ne”, “ekranda ne var”) sormadan bakarım; Lotus kendiliğinden bakmaz. Bu ayar sesle açılamaz.</p>
+      <p class="kucuk">Kamera canlıdır: açıkken görüntü Gemini'ye (Google) gider (canlı modda saniyede bir kare ve mikrofon sesin, klasik modda her sorunla bir kare) ve “Lotus” demeden soru sorabilirsin. 30 saniye konuşma olmazsa kamera açık kalır ama görüntü ve ses gönderilmez; odada konuşma duyulunca (bilgisayarda algılanır) kendiliğinden sürer. “Kamerayı kapat” deyince ya da ✕ ile hemen kapanır; oyun modunda, deprem kartında, bilgisayar kilitlenince ya da uyuyunca da kapanır ve kendiliğinden açılmaz. Ekran tek görüntü olarak gider. Görüntüler diske kaydedilmez.</p>
+      <label class="ksecenek">Kamera: <select id="kKamera"><option value="">Varsayılan</option></select></label>
     </div>
     <div class="gpu" id="kGpuKutu">
       <label>EKRAN KARTI HIZLANDIRMASI (NVIDIA)</label>
@@ -543,7 +581,34 @@ window.lotus = {
     const hiz = v => v >= 1024 ? (v / 1024).toFixed(1) + ' MB/s' : v + ' KB/s';
     ayarla('gAg', 'cAg', '↓' + hiz(o.indir), Math.min(100, Math.log10(kb + 1) / 5 * 100));
   },
-  oyun(acik) { $('rozetOyun').classList.toggle('acik', acik); },
+  oyun(acik) { $('rozetOyun').classList.toggle('acik', acik); if (acik) ozKapat(); },
+  // Önizleme kutusu. Görüntü yalnız data:image/jpeg;base64 kaynağından, metinler textContent ile.
+  onizleme(v) {
+    const tur = String((v && v.tur) || '');
+    if (tur === 'kapat') { if (!(v.kaynak === 'ekran' && ozDurum === 'canli')) ozKapat(); return; }
+    if (tur === 'ac') {
+      ozKapat();
+      ozDurum = 'canli';
+      ozMetinYaz('aciliyor'); $('ozKapatDugme').style.display = '';
+      $('onizleme').classList.add('acik', 'canli');
+      ozAkis(ozTur);
+      return;
+    }
+    if (tur === 'donmus') {  // ekrana_bak: gönderilen tek görüntü
+      if (ozDurum === 'canli') return;  // açık kameranın penceresi ve kapatma düğmesi kaybolmasın
+      ozKapat();
+      if (!ozResimYaz(v.resim)) return;
+      ozDurum = 'donmus';
+      $('ozMetin').textContent = String(v.metin || 'Ekrana bakıyorum…');
+      $('ozKapatDugme').style.display = 'none';
+      $('onizleme').classList.add('acik');
+      ozZaman = setTimeout(ozKapat, OZ_DONMUS_SINIR);  // cevap gelmezse de kapanır
+    }
+  },
+  bakiyor(acik, kaynak) {
+    $('bakiyorMetin').textContent = kaynak === 'ekran' ? 'Ekrana bakıyorum' : 'Kameraya bakıyorum';
+    $('bakiyor').classList.toggle('acik', !!acik);
+  },
   yedek(acik, tek) {
     const r = $('rozetYedek');
     r.textContent = tek ? 'Beyin: Groq' : 'Yedek beyin: Groq';
@@ -1027,10 +1092,12 @@ function kurulumAc(mod, bilgi) {
   $('kKaydet').disabled = false;
   $('kGuncelleme').checked = !(bilgi && bilgi.guncelleme_kontrol === false);
   $('kGpuKutu').style.display = ilk ? 'none' : '';
+  $('kGormeKutu').style.display = ilk ? 'none' : '';
+  $('kSormadan').checked = !!(bilgi && bilgi.sormadan_bak === true);  // varsayılan kapalı
   $('kGpuDurum').textContent = 'Durum okunuyor…';
   $('kurulum').classList.add('acik');
   // gpuGuncelle "ayarlar açık mı" diye bakar: bu yüzden ancak 'acik' eklendikten SONRA çağrılmalı
-  if (!ilk) gpuGuncelle();
+  if (!ilk) { gpuGuncelle(); kameraDoldur(); }
   setTimeout(() => $('kAnahtar').focus(), 50);
 }
 // Kayıtlı anahtarın kendisi HUD'a hiç gelmez: sadece kayıtlı olduğu ve son 4 hanesi
@@ -1094,6 +1161,71 @@ $('kRapor').onclick = async () => {
 };
 $('kKlasor').onclick = () => api() && api().kayit_klasoru();
 $('kGuncelleme').onchange = () => api() && api().guncelleme_ayari($('kGuncelleme').checked);
+// ---- ⚙ görme: kamera adları textContent ile yazılır (aygıt adı HTML olarak yorumlanmaz)
+$('kSormadan').onchange = () => api() && api().gorme_ayari($('kSormadan').checked);
+$('kKamera').onchange = () => api() && api().kamera_sec($('kKamera').value);
+// ---- önizleme kutusu
+const OZ_JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
+const OZ_CEVAP_SINIRI = 5000, OZ_DONMUS_SINIR = 60000, OZ_EN_AZ_ARA = 33;
+const OZ_METIN = {
+  aciliyor: 'Kamera açılıyor…', canli: '● Canlı, Gemini görüyor',
+  klasik: '● Canlı, sorunca Gemini görüyor', bekliyor: 'Kamera açık, bağlanıyor…',
+  duraklatildi: 'Açık, gönderilmiyor; konuşunca devam eder', ulasilamiyor: 'Gemini\'ye ulaşılamıyor',
+  goruntu_yok: 'Görüntü yok', gosterilemiyor: 'Görüntü gösterilemiyor',
+};
+let ozZaman = null, ozDurum = 'kapali', ozTur = 0;
+function ozMetinYaz(kod) {
+  const m = OZ_METIN[kod] || OZ_METIN.bekliyor;
+  if ($('ozMetin').textContent !== m) $('ozMetin').textContent = m;
+  $('ozMetin').classList.toggle('yayin', kod === 'canli' || kod === 'klasik');
+}
+function ozResimYaz(r) {
+  if (typeof r !== 'string' || !OZ_JPEG.test(r)) return false;
+  $('ozResim').src = r;
+  return true;
+}
+function ozKapat() {
+  ozTur++;  // süren kare akışı durur
+  clearTimeout(ozZaman); ozZaman = null; ozDurum = 'kapali';
+  $('onizleme').classList.remove('acik', 'canli');
+  $('ozResim').removeAttribute('src'); $('ozMetin').textContent = ''; $('ozMetin').classList.remove('yayin');
+}
+// Canlı görüntü: HUD kendi hızında "elimdeki kareden yenisini ver" der. Yavaş kalırsa ara kareler atlanır, kamera beklemez.
+async function ozAkis(tur) {
+  let son = 0, hata = 0;
+  while (tur === ozTur) {
+    const bas = performance.now();
+    let r = null;
+    let sinir = null;
+    try {  // cevap hiç gelmezse takılıp kalma: bir süre sonra yeniden iste
+      if (api()) r = await Promise.race([api().kamera_karesi(son), new Promise(t => { sinir = setTimeout(t, OZ_CEVAP_SINIRI); })]);
+    } catch (e) { r = null; }
+    clearTimeout(sinir);
+    if (tur !== ozTur) return;
+    if (r && r.kapali) { ozKapat(); return; }
+    if (r && typeof r.no === 'number') {
+      hata = 0; son = r.no;
+      if (r.resim) ozResimYaz(r.resim);
+      ozMetinYaz(r.durum);
+    } else if (++hata >= 10) ozMetinYaz('gosterilemiyor');  // pencere açık kalır: kameranın açık olduğu görünsün
+    await new Promise(t => setTimeout(t, Math.max(hata ? 200 : 0, OZ_EN_AZ_ARA - (performance.now() - bas))));
+  }
+}
+function ozCanliSinir() {  // pencere kapanıyorsa kamera da kapansın
+  if (ozDurum === 'canli' && api()) api().kamera_kapat();
+  ozKapat();
+}
+$('ozKapatDugme').onclick = ozCanliSinir;
+async function kameraDoldur() {
+  const sec = $('kKamera');
+  let r = null;
+  try { if (api()) r = await api().kamera_listesi(); } catch (e) { r = null; }
+  while (sec.options.length > 1) sec.remove(1);
+  const adlar = r && Array.isArray(r.kameralar) ? r.kameralar : [];
+  adlar.forEach(ad => { const o = document.createElement('option'); o.value = String(ad); o.textContent = String(ad); sec.appendChild(o); });
+  sec.options[0].textContent = adlar.length ? 'Varsayılan (' + String(adlar[0]) + ')' : (r ? 'Kamera bulunamadı' : 'Varsayılan');
+  sec.value = r && adlar.includes(r.secili) ? r.secili : '';
+}
 // ---- ⚙ ekran kartı hızlandırması: durum Python'dan gelir, metinler yalnız textContent ile yazılır
 let gpuZamani = null;
 async function gpuGuncelle() {

@@ -1,16 +1,17 @@
-"""Ekranı görme: ekran görüntüsünü Gemini'ye gösterip soruyu cevaplatır."""
-import base64
-import io
+"""Ekranı görme: ekran görüntüsünü Gemini'ye gösterip soruyu cevaplatır.
 
+Ortak görme kuralları lotus/yetenekler/gorme.py'de: Lotus kendiliğinden bakmaz; "sormadan bak" ayarı kapalıyken
+(varsayılan) görüntü önizlemeli onayla gönderilir; bakılırken HUD'da "bakıyorum" göstergesi yanar.
+"""
 from google import genai
-from google.genai import types
 from PIL import ImageGrab
 
-from .. import config
+from .. import config, durum
 from ..onay import RED_MESAJI, Hata
+from . import gorme
 
 
-def araclar(onay) -> list:
+def araclar(onay, arayuz=None) -> list:
     istemci_ = []  # Gemini istemcisi ilk kullanımda kurulur: anahtarsız deneme modunda hiç kurulmaz
 
     def istemci():
@@ -21,36 +22,34 @@ def araclar(onay) -> list:
     def ekrana_bak(soru: str) -> str:
         """Ekranın görüntüsünü alıp inceler ve kullanıcının ekranla ilgili sorusunu cevaplar
         ('ekranda ne var', 'bu hatayı açıkla', 'bu oyunda ne yapmalıyım', 'şu yazıyı oku' gibi).
+        YALNIZ kullanıcı bu cümlede açıkça ekranla ilgili bir şey istediğinde çağır; kendiliğinden bakma.
         soru: kullanıcının ekranla ilgili sorusu."""
+        if gorme.kendiliginden_mi():
+            return gorme.KENDILIGINDEN
         if not config.GEMINI_API_KEY:
             return Hata("Ekrana bakmak için Gemini anahtarı gerekiyor; ⚙ ayarlarından ekleyebilirsin.")
         try:
-            goruntu = ImageGrab.grab()  # ana ekran
+            with gorme.gosterge(arayuz, "ekran"):
+                goruntu = ImageGrab.grab()  # ana ekran
         except OSError as e:
             return Hata(f"Ekran görüntüsü alınamadı: {e}")
-        goruntu.thumbnail((1600, 1600))
-        tampon = io.BytesIO()
-        goruntu.convert("RGB").save(tampon, "JPEG", quality=80)
+        veri = gorme.jpeg(goruntu, 1600, 80)
 
-        if onay is not None and "ekrana_bak" in config.ONAY_ONCE:
-            kucuk = goruntu.copy()
-            kucuk.thumbnail((480, 480))
-            on = io.BytesIO()
-            kucuk.convert("RGB").save(on, "JPEG", quality=70)
-            resim = "data:image/jpeg;base64," + base64.b64encode(on.getvalue()).decode()
-            if not onay.iste("Bu ekran görüntüsü Google'a gönderilsin mi?", f"Soru: {soru}", resim=resim):
+        # ONAY_ONCE'den çıkarılmışsa (gelişmiş ayar) eskisi gibi sorulmaz; "sormadan bak" ayarı ayrıca, yalnız
+        # açık istekte onayı atlar.
+        if onay is not None and "ekrana_bak" in config.ONAY_ONCE and not gorme.sormadan_bakilabilir():
+            if not onay.iste(f"Bu ekran görüntüsü {durum.gonderilecek_yer()} gönderilsin mi?", f"Soru: {soru}",
+                             resim=gorme.onizleme(goruntu)):
                 return RED_MESAJI
+        else:  # sorulmadan gönderiliyor: gönderilen görüntünün küçük hali önizleme kutusunda (geri sayım yok)
+            gorme.kutu(arayuz, "donmus", resim=gorme.onizleme(goruntu), metin="Ekrana bakıyorum…", kaynak="ekran")
         try:
-            yanit = istemci().models.generate_content(
-                model=config.GEMINI_MODEL,
-                contents=[types.Part.from_bytes(data=tampon.getvalue(), mime_type="image/jpeg"),
-                          f"Kullanıcının sorusu: {soru}\nBu ekran görüntüsüne bakarak Türkçe, kısa ve net cevap ver "
-                          "(cevap sesli okunacak: markdown, madde işareti, kod bloğu kullanma). "
-                          "Gerekirse ekrandaki önemli yazıları aynen aktar."],
-            )
-            return yanit.text or Hata("Görüntüden bir şey çıkaramadım.")
+            with gorme.gosterge(arayuz, "ekran"):
+                return gorme.gemini_sor(istemci(), veri, soru, "ekran görüntüsü")
         except Exception as e:
             return Hata(f"Görüntü incelenemedi: {e}")
+        finally:
+            gorme.kutu(arayuz, "kapat", kaynak="ekran")
 
     ekrana_bak.kendi_onayi = True
     return [ekrana_bak]

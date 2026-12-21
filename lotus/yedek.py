@@ -59,6 +59,8 @@ _ONEMSIZ = {"lotus", "bana", "beni", "benim", "icin", "sunu", "bunu", "simdi", "
 GEMINI_GEREKEN = {
     "ekrana_bak": "Şu an ekrana bakamıyorum, ana beynim kotada. Bunu kullanıcıya aynen söyle; biraz sonra tekrar "
                   "denemesini öner.",
+    "kamerayla_bak": "Şu an kameraya bakamıyorum: görüntüye bakmak için ana beynim Gemini gerekiyor, ona şu an "
+                     "ulaşamıyorum. Bunu kullanıcıya aynen söyle; biraz sonra tekrar denemesini öner.",
 }
 
 KOTA_MESAJI = "İki beynimin de kotası doldu, biraz sonra tekrar dene."

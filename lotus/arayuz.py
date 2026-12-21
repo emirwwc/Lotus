@@ -65,6 +65,14 @@ class Arayuz:
     def kompakt_yap(self, acik: bool) -> str:
         return "Bu modda HUD penceresi yok."
 
+    def bakiyor(self, acik: bool, kaynak: str = "kamera") -> None:
+        """Kamera/ekran görüntüsü alınırken ve işlenirken görünen "bakıyorum" göstergesi."""
+        if acik:
+            print("  [kameraya bakıyorum]" if kaynak == "kamera" else "  [ekrana bakıyorum]")
+
+    def onizleme(self, tur: str, resim: str | None = None, metin: str | None = None, kaynak: str = "kamera") -> None:
+        """Kamera/ekran önizleme kutusu (yalnız HUD'da): "ac" | "donmus" | "kapat"."""
+
 
 KOMPAKT_BOYUT = (260, 316)  # mantıksal piksel (ekran ölçeğiyle çarpılır)
 HUD_AYAR = None  # main.py'de config.VERI / "hud.json" olarak ayarlanır
@@ -181,6 +189,20 @@ class HudArayuz(Arayuz):
 
     def altyazi(self, kim: str, metin: str) -> None:
         self._js(f"lotus.altyazi({json.dumps(kim)}, {json.dumps(metin)})")
+
+    def bakiyor(self, acik: bool, kaynak: str = "kamera") -> None:
+        """Kamera/ekran yakalanırken HUD'da göz simgesi + "Kameraya/Ekrana bakıyorum" (kompakt görünümde de)."""
+        self._js(f"lotus.bakiyor({json.dumps(bool(acik))}, {json.dumps('kamera' if kaynak == 'kamera' else 'ekran')})")
+
+    def onizleme(self, tur: str, resim: str | None = None, metin: str | None = None, kaynak: str = "kamera") -> None:
+        """Önizleme kutusu: "ac" canlı kamera (kareleri HUD, Api.kamera_karesi ile kendi hızında ister), "donmus"
+        gönderilen ekran görüntüsü, "kapat". resim yalnız bellekte üretilmiş data:image/jpeg;base64 adresi (diske
+        yazılmaz); HUD da yalnız bu biçimi kabul eder."""
+        if resim is not None and not str(resim).startswith("data:image/jpeg;base64,"):
+            resim = None
+        v = {"tur": str(tur), "resim": resim,
+             "metin": str(metin) if metin is not None else None, "kaynak": "ekran" if kaynak == "ekran" else "kamera"}
+        self._js(f"lotus.onizleme({json.dumps(v)})")
 
     def kart(self, tur: str, veri: dict) -> None:
         self._js(f"lotus.kart({json.dumps(tur)}, {json.dumps(veri, ensure_ascii=False, default=str)})")
@@ -329,7 +351,20 @@ class Api:
             _tus_bas(vk)
 
     def kapat(self):
+        from .yetenekler import gorme
+        gorme.kapat("lotus", bekle=1.0)  # açık kamera varsa hemen bırakılsın
         self._pencere.destroy()
+
+    def kamera_kapat(self):
+        """Kamera penceresindeki ✕: kamera hemen kapanır, Gemini'ye kare gönderimi durur."""
+        from .yetenekler import gorme
+        return gorme.kapat("dugme")
+
+    def kamera_karesi(self, son):
+        """HUD'un canlı görüntü isteği: "son" numaralı kareden yenisi (yalnız bellekten). {'no','resim','durum'} ya da
+        {'kapali': True}. Her istek kendi iş parçacığında çalışır; yavaş HUD kamerayı bekletmez, ara kareleri atlar."""
+        from .yetenekler import gorme
+        return gorme.hud_karesi(son)
 
     # ---- kurulum ve ayarlar ekranı
     def anahtar_sitesi(self):
@@ -346,11 +381,34 @@ class Api:
 
     def ayar_bilgisi(self):
         from . import guncelleme, kurulum
-        return {**kurulum.bilgi(), "mod": self._mod, "guncelleme_kontrol": guncelleme.ayar_acik()}
+        from .yetenekler import gorme
+        return {**kurulum.bilgi(), "mod": self._mod, "guncelleme_kontrol": guncelleme.ayar_acik(),
+                "sormadan_bak": gorme.ayar_acik()}
 
     def guncelleme_ayari(self, acik):
         """Ayarlardaki 'Yeni sürümleri kontrol et' kutusu. Kapalıyken hiç istek atılmaz."""
         hud_ayari_yaz("guncelleme_kontrol", bool(acik))
+        return {"ok": True}
+
+    # ---- ⚙ Görme: "açıkça istediğimde sormadan bak" (varsayılan kapalı; sesle açılamaz, yalnız buradan)
+    def gorme_ayari(self, acik):
+        from .yetenekler import gorme
+        gorme.ayar_yaz(bool(acik))
+        return {"ok": True, "acik": gorme.ayar_acik()}
+
+    def kamera_listesi(self):
+        """Ayarlardaki kamera seçimi: aygıt adları (kamera AÇILMAZ) ve seçili olan ("" = varsayılan)."""
+        from .yetenekler import gorme
+        try:
+            adlar = gorme.kameralari_listele()
+        except Exception as e:  # noqa: BLE001
+            logging.warning("Kamera listesi alınamadı: %s", type(e).__name__)
+            adlar = []
+        return {"kameralar": adlar, "secili": gorme.secili_kamera()}
+
+    def kamera_sec(self, ad):
+        from .yetenekler import gorme
+        gorme.kamera_sec(str(ad or ""))
         return {"ok": True}
 
     # ---- ⚙ Ekran kartı hızlandırması (NVIDIA): indirme yalnız bu düğmelerle başlar, sesli komutla başlamaz
@@ -460,5 +518,7 @@ class Api:
     def yeniden_baslat(self):
         """Ayarlar değişince Lotus'u kapatıp yeniden açar."""
         from . import kurulum
+        from .yetenekler import gorme
+        gorme.kapat("lotus", bekle=1.0)
         kurulum.yeniden_baslat()
         self._pencere.destroy()

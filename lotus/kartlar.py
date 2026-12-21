@@ -16,6 +16,9 @@ def bagla(fonksiyon) -> None:
 
 
 def goster(tur: str, /, **veri) -> None:  # "/" : kart verisinde de "tur" alanı olabilsin
+    if tur == "deprem":  # deprem kartı gelince kamera açık kalmasın
+        from .yetenekler import gorme
+        gorme.kapat("deprem")
     if _goster is None:
         return
     try:

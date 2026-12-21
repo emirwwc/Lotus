@@ -263,6 +263,14 @@ class Kulak:
                                        without_timestamps=True, condition_on_previous_text=False)
         return " ".join(p.text for p in parcalar)
 
+    def konusma_var_mi(self, ses: np.ndarray) -> bool:
+        """Seste insan konuşması var mı (bilgisayarda, Silero VAD; klavye/kapı sesi sayılmaz)? Hata olursa True."""
+        try:
+            from faster_whisper.vad import get_speech_timestamps
+            return bool(get_speech_timestamps(ses, min_speech_duration_ms=150))
+        except Exception:  # noqa: BLE001
+            return True
+
     def uyandirma_var_mi(self, ses: np.ndarray) -> bool:
         """Hızlı ön kontrol: asıl (yavaş) modeli sadece uyandırma kelimesi varsa çalıştırmak için."""
         if self.hizli is None:

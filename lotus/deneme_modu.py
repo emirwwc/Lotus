@@ -23,6 +23,9 @@ from .yedek import Sonuc
 UYARI_SAYISI = 2
 ANAHTAR_UYARISI = "Bunu anlamam için yapay zekâ anahtarı gerekiyor. ⚙ ayarlarından ücretsiz ekleyebilirsin."
 YAPAMIYORUM = "Bunu deneme modunda yapamıyorum."
+GORME_DENEME = ("Deneme modunda kameraya ya da ekrana bakamıyorum: görüntüye bakmak için Gemini anahtarı gerekiyor. "
+                "⚙ ayarlarından ekleyebilirsin.")
+GORME_AYARI = "Sormadan bakma ayarını sesle değiştiremem; ⚙ Ayarlar › Görme bölümünden açıp kapatabilirsin."
 YETENEKLER = ("Deneme modundayım. Saati, tarihi, hava durumunu, döviz kurunu ve son depremleri söyleyebilirim; "
               "hatırlatıcı ve alarm kurabilir, not alabilir, hesap yapabilir, birim çevirebilir, sesi ve müziği "
               "kontrol edebilir, uygulama açabilirim.")
@@ -390,6 +393,14 @@ class Anlayici:
         if re.search(r"\b(ekran kart\w*|nvidia\w*|gpu\w*|cuda)\b", s):
             return Niyet("ekran_karti", {})
 
+        # görme: anahtarsız bakılamaz (Gemini gerekir); "sormadan bak" ayarı sesle değişmez
+        if re.search(r"\bsormadan bak\w*", s):
+            return Niyet("gorme_ayari", {})
+        if re.search(r"\b(kamera\w*|elimde\w*|ekranda ne|ekrana bak\w*|ekranim\w* bak\w*|ekrani oku\w*|"
+                     r"nasil gorunuyor\w*|beni goruyor\w*|ne goruyorsun)\b", s) \
+                or re.fullmatch(r"(bu|su) ne( bu| ki)?\??", s):
+            return Niyet("gorme", {})
+
         # yeni sürüm ("güncelleme var mı", "yeni sürüm çıktı mı")
         if re.search(r"\b(guncelleme\w*|yeni (bir )?surum\w*|son surum\w*|guncel misin)\b", s):
             return Niyet("guncelleme", {})
@@ -681,6 +692,12 @@ class Anlayici:
 
     def _ekran_karti_cevabi(self) -> str:
         return str(self._arac("ekran_karti_durumu"))
+
+    def _gorme_cevabi(self) -> str:
+        return GORME_DENEME
+
+    def _gorme_ayari_cevabi(self) -> str:
+        return GORME_AYARI
 
     def _guncelleme_cevabi(self) -> str:
         return str(self._arac("guncelleme_kontrol"))

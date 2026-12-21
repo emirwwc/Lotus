@@ -49,7 +49,7 @@ from lotus.yardimci import kapanis_mi, sistem_mesaji  # noqa: E402
 from lotus.deneme_modu import DenemeYonlendirici  # noqa: E402
 from lotus.yedek import Bekleme, GroqBeyin, KomutKaydi, Yonlendirici  # noqa: E402
 from lotus.uzun_hafiza import KayitliGecmis, UzunHafiza  # noqa: E402
-from lotus.yetenekler import bakim, ekran, gunluk, hesap, internet, kontrol, spotify  # noqa: E402
+from lotus.yetenekler import bakim, ekran, gorme, gunluk, hesap, internet, kontrol, spotify  # noqa: E402
 from lotus.yetenekler.deprem import DepremTakip  # noqa: E402
 from lotus.guncelleme import Guncelleme  # noqa: E402
 from lotus.gpu_indir import GpuIndirici  # noqa: E402
@@ -62,6 +62,7 @@ from lotus.yetenekler.notlar import Notlar  # noqa: E402
 from lotus.yetenekler.sistem import Sistem  # noqa: E402
 from lotus.yetenekler.zamanlayici import Zamanlayici  # noqa: E402
 
+KAMERA_KAPANDI = "Kamerayı kapattım."
 SADECE_AD = "(Kullanıcı sadece adını seslendi. 'Efendim?' gibi çok kısa bir karşılık ver.)"
 
 
@@ -104,8 +105,8 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
         return arayuz.kompakt_yap(bool(kompakt))
 
     kisilik = Kisilik(arayuz)
-    ek = ([hud_gorunumu] + ekran.araclar(onay) + kontrol.araclar() + sistem.araclar() + zamanlayici.araclar()
-          + notlar.araclar() + spotify.araclar(onay) + kisilik.araclar()
+    ek = ([hud_gorunumu] + ekran.araclar(onay, arayuz) + gorme.araclar(onay, arayuz) + kontrol.araclar()
+          + sistem.araclar() + zamanlayici.araclar() + notlar.araclar() + spotify.araclar(onay) + kisilik.araclar()
           + Duygu(arayuz, kisilik.sakaya_acik, kisilik).araclar() + Ingilizce().araclar()
           + bakim.araclar(onay) + hesap.araclar() + takilma.araclar() + internet.araclar()
           + uzun.araclar(onay) + deprem.araclar() + guncelleme.araclar() + gpu_indirici.araclar())
@@ -179,7 +180,15 @@ def yazi_modu(sessiz: bool) -> None:
             continue
         if metin.lower() in ("çık", "cik", "exit", "q") or kapanis_mi(metin):
             break
-        cevap = yon.calistir(metin).cevap
+        durum.kullanici_sozu = metin
+        gorme.surdur()
+        if gorme.kapat_istegi_mi(metin) and gorme.kapat("kullanici"):
+            agiz.soyle(KAMERA_KAPANDI)
+            continue
+        sonuc = yon.calistir(metin)
+        if sonuc.yol in ("groq", "hata"):
+            gorme.ulasilamadi()
+        cevap = sonuc.cevap
         gecmis += [("Sen", metin), ("Lotus", cevap)]
         duygu.cevap_verildi(cevap)
         if cevap:
@@ -220,7 +229,11 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         hafiza = Hafiza()
         onay = Onay(arayuz)
         api._onay = onay
-        sistem = Sistem(arayuz, oyun_degisti=lambda acik: acik and pencere.minimize())
+        def oyun_degisti(acik: bool) -> None:
+            if acik:
+                gorme.kapat("oyun")  # oyun moduna geçilince açık kamera hemen kapanır
+                pencere.minimize()
+        sistem = Sistem(arayuz, oyun_degisti=oyun_degisti)
         musait = lambda: not (agiz.konusuyor.is_set() or onay.bekliyor
                               or (canli is not None and canli.hoparlor.caliyor))
         araclar, servis = tum_araclar(
@@ -235,9 +248,9 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         api._gpu = servis.gpu
         # Canlı altyazı: odadaki her konuşma değil, sadece "Lotus" geçen ya da Lotus'un dinlediği konuşma
         kulak.ara_metin = lambda m: (arayuz.altyazi("sen", m)
-                                     if time.time() < takip_bitis or uyandirma_ayikla(m, tolerans=2) is not None
+                                     if takipte() or uyandirma_ayikla(m, tolerans=2) is not None
                                      else None)
-        kulak.altyazi_genis = lambda: time.time() < takip_bitis  # Lotus dinliyorken altyazı tam pencereyle
+        kulak.altyazi_genis = lambda: takipte()  # Lotus dinliyorken altyazı tam pencereyle
 
         def beyinleri_kur(mod: str):
             """(canli, yon) — mod: beyin_modu(). Deneme ve sadece Groq modunda Gemini istemcisi hiç kurulmaz."""
@@ -284,6 +297,7 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
             canli.sus()
 
     api._sus = sus
+    gorme.konusuyor_mu = lambda: konusuyor_mu() or onay.bekliyor  # Lotus konuşurken duraklama sayacı işlemez
 
     def kisayol() -> None:
         if konusuyor_mu():
@@ -334,16 +348,26 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                     agiz.soyle(komut[1])
                 return "yok"
             metin, kullanici = sistem_mesaji(komut), None
-            if not metin or (komut[0] == "takilma" and durum.gemini_beklemede()):
-                return "yok"  # kendiliğinden takılmalar yedek beynin kotasını harcamasın
+            durum.kullanici_sozu = None  # Lotus'un kendi turu: kamera/ekran araçları bakmaz
+            if not metin or (komut[0] == "takilma" and (durum.gemini_beklemede() or gorme.etkin() is not None)):
+                return "yok"  # kendiliğinden takılmalar yedek beynin kotasını harcamasın; kamera açıkken de yapılmaz
         else:
             metin, kullanici = komut or SADECE_AD, komut
+            durum.kullanici_sozu = komut or ""
+            gorme.surdur()  # duraklatılmış kamera gönderimi sürer
+            if gorme.kapat_istegi_mi(komut) and gorme.kapat("kullanici"):
+                agiz.soyle(KAMERA_KAPANDI)  # yapay zekâyı beklemeden
+                return "yok"
             if canli and kullanici:
                 gecmis.append(("Sen", kullanici))  # Live kendi cevabını geçmişe yazar
         arayuz.durum("dusunuyor")
         sonuc = yon.calistir(metin)
         if sonuc.yol == "live":
             return "live"
+        if sonuc.yol in ("groq", "hata"):
+            gorme.ulasilamadi()  # kamera açık kalır; HUD'da "Gemini'ye ulaşılamıyor" yazar
+        elif sonuc.yol == "klasik" and gorme.etkin() is not None:
+            gorme.etkin().canli = False  # bundan sonra kare yalnız soruyla gider (Live yeniden açılınca True olur)
         cevap = sonuc.cevap
         if sonuc.yol == "deneme" and not cevap:  # "sus": hiçbir şey söyleme
             sus()
@@ -357,13 +381,21 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         gecmis.append(("Lotus", cevap))
         duygu.cevap_verildi(cevap)
         agiz.soyle(cevap)
+        gorme.etkinlik()
         return sonuc.yol
 
     def kapat() -> None:
+        gorme.kapat("lotus", bekle=1.0)  # açık kamera varsa bırakılsın
         pencere.destroy()
 
     # Bu ana kadar "Lotus" demeden konuşulabilir. SADECE_ISIMLE'de tek cümlelik istisna, değilse sohbet süresi.
     takip_bitis = 0.0
+
+    def takipte() -> bool:
+        """Adı söylenmeden konuşulabilir mi: takip süresi içinde ya da kamera açıkken (duraklatılmışken ve görüntü
+        yokken de: "beni görebiliyor musun?" gibi sözler elenmesin). Kamera açıkken ön kontrol yerine yalnız açık
+        gürültü elenir: Silero konuşma yok derse ya da Whisper boş/uydurma metin verirse hiçbir şey gönderilmez."""
+        return time.time() < takip_bitis or gorme.etkin() is not None
 
     def cevap_sonrasi_takip(sadece_ad: bool, live: bool = False) -> float:
         if not config.SADECE_ISIMLE:
@@ -376,13 +408,31 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
     def bekleme_durumu() -> str:
         if kulak.susturuldu:
             return "sessiz"
-        return "dinliyor" if time.time() < takip_bitis else "bekliyor"
+        return "dinliyor" if takipte() else "bekliyor"
 
     def kontrol_():
         d = bekleme_durumu()
         if d != arayuz.mevcut and arayuz.mevcut in ("dinliyor", "bekliyor", "sessiz"):
             arayuz.durum(d)
+        if canli is not None and gorme.surdurulecek():
+            return ("kamera_surdur",)  # kamera açık ama Live sohbeti koptu: yeniden bağlan
         return yazili_al()
+
+    def live_bitti(sadece_ad: bool) -> bool:
+        """Live sohbeti bitti. Lotus kapanacaksa True."""
+        nonlocal takip_bitis
+        if canli.kapat_istendi:
+            kapat()
+            return True
+        takip_bitis = 0.0 if canli.sus_istendi else cevap_sonrasi_takip(sadece_ad=sadece_ad, live=True)
+        # Kamera açıkken kuyrukta bekleyen söz atılmaz: kopmada yeni oturuma, duraklamada yerel dinleyiciye gider
+        # (Lotus konuşurken duyulanları canli.py zaten atar).
+        kamera = gorme.etkin()
+        koptu = kamera is not None and kamera.canli and kamera.gonderilebilir
+        if not koptu and (kamera is None or canli.sus_istendi or time.time() - canli.hoparlor.son_ses < 1.0):
+            agiz.son_bitis = time.time()  # kendi sesinin yankısını uyandırma sanmasın
+            kulak._bosalt()
+        return False
 
     arayuz.durum("bekliyor")
     arayuz.bilgi(f"“Lotus” diye seslen ya da {config.KISAYOL.upper()}"
@@ -400,6 +450,10 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                     takip_bitis = time.time() + config.ISTISNA_SURESI
                     arayuz.durum("dinliyor")
                     agiz.bip()
+                    continue
+                if veri == ("kamera_surdur",):
+                    if canli.kamera_surdur(yazili_al) and live_bitti(sadece_ad=False):
+                        return
                     continue
                 if veri == ("anahtar_eklendi",):  # ⚙ ayarlarından anahtar eklendi: yeniden başlatmadan geç
                     yeni = beyin_modu()
@@ -431,7 +485,11 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                 zaman.basla(bitis, kaynak="ses", ses_ms=round(len(veri) / 16))
                 zaman.isaret("konusma_bitti", bitis)
                 zaman.isaret("sessizlik", getattr(kulak, "sessizlik_zamani", None))
-                serbest = time.time() < takip_bitis
+                serbest = takipte()
+                if gorme.etkin() is not None and not kulak.konusma_var_mi(veri):
+                    zaman.iptal()  # ses var ama konuşma yok (klavye, kapı): duraklama sürer, hiçbir şey gönderilmez
+                    on_iptal()
+                    continue
                 if serbest:
                     pass
                 elif getattr(kulak, "altyazi_lotus", False):
@@ -488,12 +546,8 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
             if yol == "yok":
                 continue
             if yol == "live":
-                agiz.son_bitis = time.time()  # kendi sesinin yankısını uyandırma sanmasın
-                kulak._bosalt()
-                if canli.kapat_istendi:
-                    kapat()
+                if live_bitti(sadece_ad=not komut):
                     return
-                takip_bitis = 0.0 if canli.sus_istendi else cevap_sonrasi_takip(sadece_ad=not komut, live=True)
                 continue
             if canli:
                 kulak._bosalt()

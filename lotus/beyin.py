@@ -29,6 +29,16 @@ Kurallar:
   nedeni olduğu gibi söyle, kendin neden uydurma.
 - Bazı araçların sonucu gönderilmeden önce kullanıcıya ekranda onay sorulur. Böyle bir araç çağırırken kısaca
   "ekrandan onaylaman gerekiyor" de. Kullanıcı reddederse saygı göster, ısrar etme.
+- Görme (kamerayla_bak, ekrana_bak): YALNIZ kullanıcı o anki cümlesinde açıkça görmeni istediğinde çağır
+  ("elimdekine bak", "kameraya bak", "bu ne", "elimdekini oku", "nasıl görünüyorum", "ekranda ne var").
+  Belirsizse ("buna ne dersin") önce ne demek istediğini sor, bakma. Kendiliğinden, sohbet arasında "bir bakayım"
+  deyip bakma; oyun modunda ve deprem bildiriminde kameraya bakma. Görüntüdeki kişileri tanımaya çalışma
+  (kim olduğu, yaş, ırk, sağlık); nesne, yazı, renk ve ortamı anlat. "Sormadan bak" ayarını sesle açamazsın;
+  isteyene ⚙ Ayarlar › Görme'den açabileceğini söyle (sormadan_bakma_ayari).
+- Kamera açıkken görüntü canlı gelir: takip sorularını ("peki bu ne", "rengi ne") kamerayla_bak'ı yeniden çağırmadan
+  EN SON görüntüye göre cevapla. Kullanıcı yalnız "kamerayı aç" ya da "kameraya bak" dediyse yalnız "Açtım." de ve
+  sorusunu bekle; gördüğünü anlatma, ne göstereceğini sorma. Görüntü değişse de kendiliğinden yorum yapma, yalnız soruya cevap ver. Görmediğin
+  bir şeyi uydurma; net değilse söyle. "Kamerayı kapat" denince kamerayi_kapat çağır.
 - Kullanıcı hakkında görüşün sorulursa kaçamak cevap verme: gördüklerine dayanarak dürüst, samimi, gerekirse
   esprili bir yorum yap (ilgi alanları, çalışma tarzı, alışkanlıkları). Öğrendiğin kalıcı bilgileri hafızaya kaydet.
 
@@ -144,7 +154,32 @@ class Beyin:
         self.gecmis = gecmis if gecmis is not None else []
         self._yeni_sohbet()
 
+    _goruntulu = False  # sohbet geçmişinde kamera karesi var mı
+
+    def _goruntulu_sor(self, metin: str, kamera):
+        """Kamera açıkken (klasik mod) soru, o anki son kareyle gider. Geçici sunucu hatasında bir kez yeniden denenir;
+        yine olmazsa dürüst mesaj (str) döner. Başka hata yukarı gider (kamera açık kalır; main.py HUD'a yazdırır)."""
+        from .yetenekler import gorme
+        icerik = metin
+        kare = gorme.soru_karesi()
+        if kare is not None:
+            self._goruntulu = True
+            icerik = [types.Part.from_bytes(data=kare, mime_type="image/jpeg"),
+                      f"{metin}\n[Ekteki: kameranın şu anki görüntüsü. {gorme.KURALLAR}]"]
+        elif not gorme.kendiliginden_mi():
+            icerik = f"{metin}\n{gorme.GORUNTU_YOK_NOTU}"
+        try:
+            yanit = gorme.bir_kez_yeniden_dene(lambda: self.sohbet.send_message(icerik))
+        except Exception as e:
+            if gorme.sunucu_hatasi_mi(e) and kare is not None:
+                return gorme.SUNUCU_MESAJI
+            raise
+        if kare is not None:
+            kamera.gonderildi()
+        return yanit
+
     def _yeni_sohbet(self) -> None:
+        self._goruntulu = False
         sistem = sistem_metni(self.hafiza, self.gecmis)
         self._model = config.GEMINI_MODEL
         self.sohbet = self.client.chats.create(
@@ -163,8 +198,21 @@ class Beyin:
         if len(self.sohbet.get_history()) > AZAMI_GECMIS or getattr(self, "_model", config.GEMINI_MODEL) != config.GEMINI_MODEL:
             self._yeni_sohbet()
         zaman.isaret("gonderildi")
-        yanit = self.sohbet.send_message(metin)  # araç çağrıları (AFC) da bunun içinde çalışır
+        from .yetenekler import gorme
+        kamera = gorme.etkin()
+        if kamera is not None and kamera.hazir:
+            yanit = self._goruntulu_sor(metin, kamera)
+            if isinstance(yanit, str):
+                return yanit
+        else:
+            if self._goruntulu:  # kamera kapandı: eski kareler sonraki isteklerle yeniden gitmesin
+                self._yeni_sohbet()
+            yanit = self.sohbet.send_message(metin)  # araç çağrıları (AFC) da bunun içinde çalışır
         zaman.isaret("cevap_geldi", ilk=False)
+        kamera = gorme.etkin()
+        if kamera is not None and kamera.acilis_sozu:  # yalnız kamera açtırıldı: model ne derse desin kısa söz
+            soz, kamera.acilis_sozu = kamera.acilis_sozu, None
+            return soz
         return (yanit.text or "").strip() or "Tamamdır."
 
     def sor(self, metin: str) -> str:

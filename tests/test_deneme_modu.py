@@ -208,8 +208,9 @@ def test_cesitlemeler(metin, ad, degerler):
 ANLASILMAYANLAR = [
     "bana bir şiir yaz", "Türkiye'nin başkenti neresi", "bugün ne yesem", "ona söyle geliyorum",
     "bir şey sorabilir miyim", "kuantum fiziğini anlat", "bir altın kaç lira", "en sevdiğin film ne",
-    "mail'imi kontrol et", "bu kodu düzelt", "ekranda ne var",
+    "mail'imi kontrol et", "bu kodu düzelt", "bu ne kadar sürer",
 ]
+# "ekranda ne var" artık anlaşılıyor: görme niyeti, dürüst "Gemini anahtarı gerekiyor" cevabı (test_gorme.py)
 
 
 @pytest.mark.parametrize("metin", ANLASILMAYANLAR)
