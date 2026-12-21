@@ -62,6 +62,7 @@ Lotus, bilgisayarında arka planda bekleyen ve **"Lotus"** diye seslendiğinde u
 | 🌐 **İnternet** | "Galatasaray'ın son maçı kaç kaç bitti?", "Dune'un yazarı kim?", "Dolar kaç?", "Bitcoin ne kadar?" |
 | 🧠 **Hafıza** | "Benim hakkımda ne biliyorsun?", "Geçen hafta önerdiğin kitap neydi?", "Dünkü konuşmaları sil" |
 | 🖥️ **Ekran** | "Ekranda ne var?", "Bu hatayı açıkla" |
+| 🛡️ **Link ve SMS kontrolü** | "Bu link güvenli mi?", "Bana böyle bir SMS geldi, dolandırıcılık mı?", "Panodaki link ne?", "Panodaki linke bak", "Ekrandaki mesaja bak". Link **hiç açılmaz**. Sonuç "Büyük olasılıkla dolandırıcılık / Şüpheli / Belirgin bir tehlike işareti yok", en fazla 3 neden ve ne yapman gerektiğiyle ekranda kart olarak gelir. Lotus "güvenli" diye kesin hüküm vermez ([ayrıntılar](#gizlilik-ve-güvenlik)) |
 | 📷 **Canlı kamera** | "Kamerayı aç", "Elimdekine bak", "Bu ne?", "Elimdekini oku", "Nasıl görünüyorum?", "Kamerayı kapat". Kamera açılır, HUD'da canlı görüntüsü görünür ve "Lotus" demeden takip soruları sorabilirsin ("peki bu ne?"). ✕ ile hemen kapanır. Görüntü diske kaydedilmez. Kişileri tanımaz; nesneyi, yazıyı, rengi ve ortamı anlatır |
 | ⌨️ **Bilgisayar** | Uygulama ve klasör açma/kapatma, pencere yönetimi, pano, yazı yazma, tuşa basma |
 | 🎵 **Medya** | "Tarkan'dan Şımarık'ı aç", ses seviyesi, oynat/duraklat/sonraki, Spotify'da çalan şarkı |
@@ -74,7 +75,7 @@ Lotus, bilgisayarında arka planda bekleyen ve **"Lotus"** diye seslendiğinde u
 | 🇬🇧 **İngilizce** | "İngilizce pratik yapalım, seviyem B1": hatalarını düzeltir, kelime öğretir, aralıklı tekrarla test eder |
 | 🧹 **Bakım** | "Bilgisayarıma bakım yap": disk, geçici dosyalar, geri dönüşüm kutusu, başlangıç programları, büyük dosyalar |
 | 🪷 **HUD** | Canlı altyazı (ne duyduğu ve ne söylediği), sen konuşurken mor, Lotus konuşurken turkuaz dalgalanan ses halkası, köşede yüzen kompakt mod |
-| 🃏 **Bilgi kartları** | Hava durumu, kur (7 günlük grafikle), internet araması (tıklanabilir kaynaklar), çalan şarkı (oynat/duraklat düğmeleri), geri sayan hatırlatıcı ve alarm, deprem |
+| 🃏 **Bilgi kartları** | Hava durumu, kur (7 günlük grafikle), internet araması (tıklanabilir kaynaklar), çalan şarkı (oynat/duraklat düğmeleri), geri sayan hatırlatıcı ve alarm, deprem, link/SMS kontrolü (adresler tıklanamaz) |
 | 🎮 **Oyun modu** | Tam ekran bir oyun açılınca kendiliğinden devreye girer. Lotus küçülür ve tek cümleyle cevap verir |
 | 🎭 **Kişilik** | "Şaka yap", "Ciddi ol", "Dramatik ol", "Bana daha az takıl" |
 
@@ -224,6 +225,14 @@ flowchart LR
   - **Kayıt yok:** Kareler yalnız bellekte tutulur ve yalnız en sonuncusu saklanır; diske, loga ya da sorun raporuna girmez. Log'a yalnız "kamera: açıldı / kapandı (neden) / başarısız (neden)" yazılır.
   - **Görünürlük:** Bakılırken HUD'da göz simgesi ve "Kameraya/Ekrana bakıyorum" yazısı görünür (ayar açık ya da kapalı, kompakt görünümde de). Ekrana sormadan bakılınca gönderilen ekran görüntüsünün küçük hali de "Ekrana bakıyorum…" yazısıyla önizleme kutusunda görünür.
   - Gemini'ye görüntüdeki kişileri tanımaması (kim olduğu, yaş, ırk, sağlık) söylenir; bu kod değil talimatla korunur.
+- **Link ve SMS kontrolü:** Yalnız sen istediğinde çalışır.
+  - **Link açılmaz:** Kontrol edilen adrese hiçbir istek gönderilmez (sayfa açma, önizleme, kısaltılmış linki çözme yok). Kısaltılmış linkte gerçek adres bilinmediği için "bilmeden açma" denir.
+  - **Yerel kurallar (internetsiz):** benzer görünen harf ve punycode (`xn--`), bilinen kurumların taklidi (e-Devlet `turkiye.gov.tr`, PTT, kargo firmaları, büyük bankalar, GİB, SGK; gerçek alan adları kodda sabit bir listede), kurum adresini alt alan adı gibi kullanma (`turkiye.gov.tr.xyz.com`), IP adresli link, @ hilesi, http, uzun ya da rastgele alan adı, link kısaltıcılar, `.apk`/`.exe` gibi dosyalar ve dolandırıcılıkta sık görülen uzantılar.
+  - **USOM zararlı bağlantı listesi:** USOM'un `.txt` listesi 1 Haziran 2026'da kapandı; liste artık T.C. Siber Güvenlik Başkanlığı'nın herkese açık API'sinden (`siberguvenlik.gov.tr/api`) alınır. İlk kontrolde arka planda indirilir (~513 bin kayıt, sıkıştırılmış ~11 MB), sonra en fazla günde bir kez yalnız yeni kayıtlar alınır, ayda bir baştan indirilir (indirme başarısız olursa bir saat sonra yeniden denenir). Liste yalnız senin bilgisayarında tutulur; exe'de ve GitHub deposunda yoktur. Bilgisayarında `%LOCALAPPDATA%\Lotus\usom` altında adreslerin kendisi değil, kısa özetleri (~4 MB) saklanır. Karşılaştırma bilgisayarında yapılır: kontrol ettiğin link listeye ya da başka bir yere gönderilmez. Liste alınamazsa sonuçta bu söylenir. Listede olmamak güvenli olduğu anlamına gelmez. Listenin kullanım koşulları için [Yasal Uyarılar](https://siberguvenlik.gov.tr/yasal-uyarilar) sayfasına bak; Lotus listeyi yalnız bu karşılaştırma için kullanır, kimseyle paylaşmaz.
+  - **Metin analizi (Gemini):** Mesajın dili (acele ettirme, ücret ya da ceza isteme, şifre/kart/SMS kodu isteme, kurum taklidi) değerlendirilir. Gemini'ye gitmeden önce telefon, TC kimlik, kart, IBAN, e-posta, kodlar, linkler ve "Sayın", "Sn.", "Değerli", "Merhaba" gibi hitaplardan sonra gelen adlar (en fazla 3 kelime) gizlenir. Kurum adları (PTT, e-Devlet, bankalar…) gizlenmez; taklit tespiti onlara bağlı. Anahtarsız deneme modunda ve yedek beyinde (Groq) yapılmaz; Lotus bunu söyler, adres kuralları ve liste yine çalışır.
+  - **Girişler:** Sesle ya da yazıyla verdiğin metin bilgisayarında işlenir; Gemini'ye ya da Groq'a sohbet olarak gitmez. Pano **yalnız "panodaki linke/mesaja bak" dediğinde ve bir kez** okunur, metni kartta görünür; pano izlenmez. "Ekrandaki mesaja bak" ekran kurallarına uyar (önizlemeli onay ya da "sormadan bak" ayarı); ekran görüntüsünü Gemini okur. ⚠️ Canlı modda sohbet sürerken sesle okuduğun mesaj sesle Gemini'ye gider; kişisel bilgi içeren bir mesajı kopyalayıp "panodaki mesaja bak" demek daha iyidir.
+  - **Kayıt yok:** Kontrol edilen link ya da mesaj log'a, konuşma geçmişine ve sorun raporuna yazılmaz; log'a yalnız "link kontrolü: <sonuç>" girer.
+  - **İhbar:** Oltalama siteleri için [siberguvenlik.gov.tr/ihbar](https://siberguvenlik.gov.tr/ihbar) ya da `ihbar@siberguvenlik.gov.tr`; istenmeyen SMS için BTK [Tüketici Şikâyet](https://tuketicisikayet.btk.gov.tr/). Para gönderdiysen ya da bilgi girdiysen hemen bankanı ara.
 - **API anahtarları:** `.env`'de düz metin olarak değil, **Windows Kimlik Bilgileri Yöneticisi**'nde (Credential Manager) `Lotus/GEMINI_API_KEY`, `Lotus/GROQ_API_KEY`, `Lotus/TAVILY_API_KEY` adlarıyla saklanır.
   - **Koruma:** Windows bunları kullanıcı hesabına bağlı olarak şifreler. Başka bir Windows hesabından ya da başka bir bilgisayardan (dosyalar kopyalansa bile) okunamaz.
   - **Sınır:** Aynı Windows hesabında çalışan programlar okuyabilir. Bilgisayarına kötü amaçlı bir program girerse anahtarlarını koruyamaz. Böyle bir şüphede anahtarı Google AI Studio'dan / Groq konsolundan iptal edip yenisini al.
@@ -312,7 +321,7 @@ Lotus/
 │   ├── kurulum.py          # ilk kurulum / API anahtarı doğrulama
 │   ├── anahtarlar.py       # API anahtarları: Windows Credential Manager, .env'den taşıma, maskeleme
 │   ├── surum.py            # ürün ve geliştirici bilgisi
-│   └── yetenekler/         # internet, hesap, kişilik, takılma, ingilizce, bakım, medya…
+│   └── yetenekler/         # internet, hesap, kişilik, takılma, ingilizce, bakım, medya, link/SMS kontrolü…
 ├── ui/index.html           # HUD
 ├── tests/                  # otomatik testler (pytest)
 ├── scripts/                # tek seferlik bakım betikleri (eski kayıt temizliği)

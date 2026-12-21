@@ -49,6 +49,10 @@ def test_temiz_paket_gecer(paket):
     r"_internal\hafiza.json.yedek",
     r"Lotus_sorun_raporu_2026-12-13_1405.txt",
     r"tests\test_sorun_raporu.py",     # projenin testleri
+    r"_internal\usom\liste.bin",       # USOM zararlı bağlantı önbelleği (yalnız kullanıcının bilgisayarında)
+    r"_internal\usom\bilgi.json",
+    r"_internal\liste.bin",
+    r"Lotus\usom\liste.bin",
 ])
 def test_kisisel_dosya_varsa_durur(paket, goreli):
     yol = paket / goreli

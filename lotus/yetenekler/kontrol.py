@@ -77,7 +77,9 @@ def _one_getir(h) -> None:
 
 def araclar() -> list:
     def pano_oku() -> str:
-        """Panoya kopyalanmış metni okur (kullanıcı 'kopyaladığım şeye bak', 'panodakini düzelt' dediğinde)."""
+        """Panoya kopyalanmış metni okur (kullanıcı 'kopyaladığım şeye bak', 'panodakini düzelt' dediğinde).
+        Panodaki LİNK ya da MESAJ soruluyorsa ('panodaki link ne', 'panodaki mesaja bak') bunu değil
+        panodaki_mesaji_kontrol_et'i kullan."""
         metin = pyperclip.paste()
         return metin[:6000] if metin.strip() else Hata("Pano boş ya da metin içermiyor.")
 

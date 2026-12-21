@@ -49,7 +49,7 @@ from lotus.yardimci import kapanis_mi, sistem_mesaji  # noqa: E402
 from lotus.deneme_modu import DenemeYonlendirici  # noqa: E402
 from lotus.yedek import Bekleme, GroqBeyin, KomutKaydi, Yonlendirici  # noqa: E402
 from lotus.uzun_hafiza import KayitliGecmis, UzunHafiza  # noqa: E402
-from lotus.yetenekler import bakim, ekran, gorme, gunluk, hesap, internet, kontrol, spotify  # noqa: E402
+from lotus.yetenekler import bakim, ekran, gorme, gunluk, hesap, internet, kontrol, link_kontrol, spotify  # noqa: E402
 from lotus.yetenekler.deprem import DepremTakip  # noqa: E402
 from lotus.guncelleme import Guncelleme  # noqa: E402
 from lotus.gpu_indir import GpuIndirici  # noqa: E402
@@ -109,7 +109,8 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
           + sistem.araclar() + zamanlayici.araclar() + notlar.araclar() + spotify.araclar(onay) + kisilik.araclar()
           + Duygu(arayuz, kisilik.sakaya_acik, kisilik).araclar() + Ingilizce().araclar()
           + bakim.araclar(onay) + hesap.araclar() + takilma.araclar() + internet.araclar()
-          + uzun.araclar(onay) + deprem.araclar() + guncelleme.araclar() + gpu_indirici.araclar())
+          + uzun.araclar(onay) + deprem.araclar() + guncelleme.araclar() + gpu_indirici.araclar()
+          + link_kontrol.araclar(onay, arayuz))
     araclar = araclari_olustur(hafiza, onay, ek)
     ada_gore = {f.__name__: f for f in araclar}
     araclar += gunluk.araclar(ada_gore["saat_ve_tarih"], ada_gore["hava_durumu"], zamanlayici, notlar)
@@ -142,6 +143,17 @@ def groq_yonlendirici(araclar, hafiza, gecmis, arayuz=None, komut_kaydi=None, ko
                         bekleme=Bekleme(), yedek_goster=getattr(arayuz, "yedek", None),
                         bilgi=getattr(arayuz, "bilgi", None), gemini_mesaji=hata_mesaji, komut_kaydi=komut_kaydi,
                         koruma=koruma)
+
+
+def link_istegi(istek, komut: str, araclar, gecmis, komut_kaydi=None) -> str:
+    """Link/SMS kontrol isteği ana beyne (Gemini/Groq) gitmeden yerelde işlenir: içerik yapay zekâya yalnız maskeli
+    metin analizi için, log'a ve geçmişe hiç gitmez. Söylenecek kısa cevabı döndürür."""
+    if komut_kaydi is not None:
+        komut_kaydi.basla()
+    cevap = link_kontrol.yerel_istegi_isle(istek, komut, {f.__name__: f for f in araclar})
+    gecmis.append(("Sen", link_kontrol.GIZLI_SEN))
+    gecmis.append(("Lotus", link_kontrol.sonuc_kaydi(link_kontrol.son_seviye)))
+    return cevap
 
 
 def korumali_araclar(araclar):
@@ -184,6 +196,10 @@ def yazi_modu(sessiz: bool) -> None:
         gorme.surdur()
         if gorme.kapat_istegi_mi(metin) and gorme.kapat("kullanici"):
             agiz.soyle(KAMERA_KAPANDI)
+            continue
+        istek = link_kontrol.istek_mi(metin)
+        if istek:
+            agiz.soyle(link_istegi(istek, metin, araclar, gecmis, komut_kaydi))
             continue
         sonuc = yon.calistir(metin)
         if sonuc.yol in ("groq", "hata"):
@@ -358,6 +374,13 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
             if gorme.kapat_istegi_mi(komut) and gorme.kapat("kullanici"):
                 agiz.soyle(KAMERA_KAPANDI)  # yapay zekâyı beklemeden
                 return "yok"
+            istek = link_kontrol.istek_mi(komut)
+            if istek:  # link/SMS kontrolü: içerik ana beyne gitmez (lotus/yetenekler/link_kontrol.py)
+                arayuz.durum("dusunuyor")
+                cevap = link_istegi(istek, komut, araclar, gecmis, komut_kaydi)
+                agiz.soyle(cevap)
+                gorme.etkinlik()
+                return "yerel"
             if canli and kullanici:
                 gecmis.append(("Sen", kullanici))  # Live kendi cevabını geçmişe yazar
         arayuz.durum("dusunuyor")
@@ -516,7 +539,7 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                     if not serbest:
                         zaman.iptal()
                         on_iptal()  # asıl model "Lotus"u bulamadı: Gemini'ye hiçbir şey gönderilmez
-                        print(f"  (duyuldu, uyandırma yok: {metin})")
+                        print(f"  (duyuldu, uyandırma yok: {link_kontrol.kayit_metni(metin)})")
                         continue
                     komut = metin
                     if config.SADECE_ISIMLE:

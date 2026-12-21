@@ -208,6 +208,7 @@ _KAYNAK_GUVENLI = {
     "Gemini API anahtarı yok. HUD açıp ⚙ Ayarlar'dan gir (anahtar Windows Credential Manager'a kaydedilir).",
     "Ses tanıma modeli yükleniyor ({})…", "Ortam sesi ölçülüyor…", "Araç: {}", "Başlatılamadı: {}", "Hata: {}",
     "Ses üretilemedi: {}", "“Lotus” diye seslen ya da {}",
+    "  [link kontrolü: {}]",  # yalnız sonuç seviyesi (link_kontrol.SEVIYE_ADI); link/SMS içeriği yok
 }
 
 

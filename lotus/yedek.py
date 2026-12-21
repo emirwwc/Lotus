@@ -215,6 +215,8 @@ class KomutKaydi:
                 olay.set()
             with self._kilit:
                 if suren is self._suren:  # bu arada yeni komut başlamadıysa
+                    if getattr(f, "gizli_argumanlar", False):  # link/SMS kontrolü: mesaj yedek beyne gitmez
+                        argumanlar = {k: "[gizli]" for k in argumanlar}
                     self.yapilanlar.append((f.__name__, argumanlar, sonuc))
                     if not isinstance(sonuc, Hata):
                         sonuclar[anahtar] = sonuc

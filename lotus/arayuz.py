@@ -10,6 +10,11 @@ import time
 
 
 
+def kayit_metni(metin, kim=None):
+    from .yetenekler.link_kontrol import kayit_metni as k
+    return k(metin, kim)
+
+
 def tek_satir(metin) -> str:
     """Konuşma satırları log'a (pythonw'da stdout = lotus.log) TEK satır yazılsın: sorun raporu bir konuşma
     satırını bütünüyle tanıyıp gizleyebilsin (çok satırlı bir cevabın devamı ayrı satırlara taşmasın)."""
@@ -29,7 +34,7 @@ class Arayuz:
         pass
 
     def mesaj(self, kim: str, metin: str) -> None:
-        print(f"{kim}: {tek_satir(metin)}")
+        print(f"{kim}: {tek_satir(kayit_metni(metin, kim))}")  # log'a: link/SMS kontrolünün içeriği yazılmaz
 
     def bilgi(self, metin: str) -> None:
         print(f"  [{metin}]")
@@ -151,7 +156,7 @@ class HudArayuz(Arayuz):
         self._seviye = x
 
     def mesaj(self, kim: str, metin: str) -> None:
-        print(f"{kim}: {tek_satir(metin)}")
+        print(f"{kim}: {tek_satir(kayit_metni(metin, kim))}")  # log'a: link/SMS kontrolünün içeriği yazılmaz
         self._js(f"lotus.mesaj({json.dumps(kim)}, {json.dumps(metin)})")
 
     def bilgi(self, metin: str) -> None:

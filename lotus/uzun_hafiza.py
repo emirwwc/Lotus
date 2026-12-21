@@ -69,8 +69,11 @@ class KayitliGecmis(list):
             super().append((s["kim"], s["metin"]))
 
     def append(self, oge) -> None:
-        super().append(oge)
+        from .yetenekler.link_kontrol import kayit_metni
         kim, metin = oge
+        metin = kayit_metni(metin, kim)  # link/SMS kontrolünün içeriği geçmişe (bellek ve disk) girmez
+        oge = (kim, metin)
+        super().append(oge)
         # Diske şifre/kimlik/kart/IBAN yazılmasın: hassas parçalar maskelenir (bellekteki sohbet bağlamı aynen kalır)
         kayit = {"saat": datetime.now().strftime("%H:%M"), "kim": kim, "metin": hassas_maskele(metin)}
         try:

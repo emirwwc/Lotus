@@ -21,7 +21,7 @@ from google.genai import types
 from . import config, durum, zaman
 from .beyin import sistem_metni
 from .yardimci import kapanis_mi, sistem_mesaji, tr_sade
-from .yetenekler import duygu, gorme
+from .yetenekler import duygu, gorme, link_kontrol
 
 CIKIS_HIZI = 24000  # Live 24 kHz 16-bit mono PCM döndürür
 SUS_KELIMELERI = {"sus", "dur", "yeter", "kes", "sessiz", "durdur", "tamam"}
@@ -515,6 +515,8 @@ class Canli:
     async def _araclari_calistir(self, s, tool_call) -> None:
         self.arac_calisiyor = True
         self.cevap_alindi = True
+        if any(fc.name in link_kontrol.ARAC_ADLARI for fc in tool_call.function_calls):
+            self._gizli_tur = True  # bu turun sözü (okunan link/SMS) log'a ve geçmişe yazılmaz
         self._sen_yaz()
         yanitlar = []
         bekleme = []  # yalnız kamera açtırıldı (soru yok): söylenecek kısa söz
@@ -669,6 +671,9 @@ class Canli:
                     if kapanis_mi(x):
                         self.kapat_istendi = True
                     metin = x
+                    if link_kontrol.istek_mi(x):  # yazılı link/SMS kontrolü: içerik Live'a gönderilmez
+                        metin = link_kontrol.yerel_metin_birak(x)
+                        self._gizli_tur = True
                 await self._metin_gonder(s, metin)
             await asyncio.sleep(0.1)
 
@@ -726,6 +731,13 @@ class Canli:
     def _sen_yaz(self) -> None:
         sen = "".join(self._sen).strip()
         self._sen = []
+        if sen and getattr(self, "_gizli_tur", False):
+            self._yeni_komut()
+            self.arayuz.mesaj("Sen", link_kontrol.GIZLI_SEN)
+            self.gecmis.append(("Sen", link_kontrol.GIZLI_SEN))
+            if kapanis_mi(sen):
+                self.kapat_istendi = True
+            return
         if sen:
             self._yeni_komut()  # oturumdaki yeni sesli komut (bu turun araçları bundan sonra çalışır)
             self.arayuz.mesaj("Sen", sen)
@@ -737,6 +749,9 @@ class Canli:
         self._sen_yaz()
         lotus = re.sub(r"</?\w+>", "", "".join(self._lotus)).strip()  # transkriptte arada çıkan <i> vb. etiketler
         self._lotus = []
+        if lotus and getattr(self, "_gizli_tur", False):
+            lotus = link_kontrol.sonuc_kaydi(link_kontrol.son_seviye)  # model linki tekrar söylemiş olabilir
+        self._gizli_tur = False
         if lotus:
             self.arayuz.mesaj("Lotus", lotus)
             self.gecmis.append(("Lotus", lotus))

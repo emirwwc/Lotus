@@ -279,7 +279,8 @@ class Kulak:
         # ön kontrol bilerek toleranslı (2 harf farkı): yanlış alarmı zaten asıl model eler
         var = uyandirma_ayikla(metin, tolerans=2) is not None
         if not var and metin.strip():
-            print(f"  (ön kontrol eledi, {len(ses) / ORNEK_HIZI:.1f} sn: {metin.strip()[:80]})")
+            from .yetenekler.link_kontrol import kayit_metni
+            print(f"  (ön kontrol eledi, {len(ses) / ORNEK_HIZI:.1f} sn: {kayit_metni(metin.strip()[:80])})")
         return var
 
     def yaziya_dok(self, ses: np.ndarray) -> str:

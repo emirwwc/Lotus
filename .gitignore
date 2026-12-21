@@ -1,6 +1,8 @@
 # Gizli / kişisel: ASLA depoya girmemeli
 .env
 veri/
+# USOM zararlı bağlantı listesi önbelleği: yalnız kullanıcının bilgisayarında (Siber Güvenlik Başkanlığı koşulları)
+usom/
 # scripts/eski_kayit_temizle.py yedekleri: temizlenmemiş hassas veri içerir
 *.yedek
 *.yedek-*

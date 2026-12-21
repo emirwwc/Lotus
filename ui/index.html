@@ -271,6 +271,19 @@
   .dp-alt { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; color: var(--muted); font-size: 11px; }
   .kart-deprem.dp-orta { border-color: rgba(251, 191, 36, .45); }
   .kart-deprem.dp-buyuk { border-color: rgba(251, 146, 60, .65); }
+  /* link/SMS kontrolü: yalnız düz metin; hiçbir adres tıklanabilir değil */
+  .kart-link.lk-dolandiricilik { border-color: rgba(248, 113, 113, .65); }
+  .kart-link.lk-supheli { border-color: rgba(251, 191, 36, .55); }
+  .lk-seviye { font-weight: 600; font-size: 14px; color: #fff; }
+  .lk-dolandiricilik .lk-seviye { color: #fca5a5; }
+  .lk-supheli .lk-seviye { color: #fcd34d; }
+  .lk-liste { margin: 6px 0 0; padding-left: 17px; }
+  .lk-liste li { margin: 2px 0; }
+  .lk-baslik { margin-top: 8px; font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+  .lk-alanlar { margin-top: 6px; font-size: 11.5px; color: var(--muted); word-break: break-all; }
+  .lk-pano { margin-top: 7px; padding: 7px 9px; border-radius: 9px; background: rgba(0, 0, 0, .25); font-size: 11.5px;
+             white-space: pre-wrap; word-break: break-word; max-height: 140px; overflow: auto; }
+  .lk-not { margin-top: 6px; font-size: 11px; color: var(--muted); }
   /* yeni sürüm */
   .kart-guncelleme { border-color: rgba(94, 234, 212, .45); }
   .gn-baslik { font-weight: 600; font-size: 13.5px; color: #fff; }
@@ -756,6 +769,23 @@ const KARTLAR = {
         md('M18 5v14M5 5l10 7-10 7z', 'Sonraki', medya('sonraki')),
         v.url ? md('M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5', 'Tarayıcıda aç',
                    () => api() && api().ac(v.url)) : null));
+  },
+  link(v) {  // link/SMS kontrolü: adresler ve pano metni yalnız textContent (tıklanamaz, açılmaz)
+    const seviye = ['dolandiricilik', 'supheli', 'yok'].includes(v.seviye) ? v.seviye : 'yok';
+    const liste = xs => yap('ul', 'lk-liste', ...(xs || []).slice(0, 7).map(x => yap('li', null, String(x))));
+    const d = yap('div', 'lk-' + seviye,
+      ust(v.kaynak === 'pano' ? '🛡 Panodaki mesaj' : v.kaynak === 'ekran' ? '🛡 Ekrandaki mesaj' : '🛡 Link/SMS kontrolü'),
+      yap('div', 'lk-seviye', String(v.baslik || '')),
+      (v.nedenler || []).length ? liste(v.nedenler) : null,
+      (v.alanlar || []).length ? yap('div', 'lk-alanlar', 'Bakılan alan adları (açılmadı): ' + v.alanlar.map(String).join(', ')) : null,
+      v.panodaki ? yap('div', 'lk-baslik', 'Panodaki metin') : null,
+      v.panodaki ? yap('div', 'lk-pano', String(v.panodaki)) : null,
+      yap('div', 'lk-baslik', 'Ne yapmalı'), liste(v.oneriler),
+      v.liste ? yap('div', 'lk-not', String(v.liste)) : null,
+      v.analiz ? yap('div', 'lk-not', String(v.analiz)) : null,
+      yap('div', 'lk-not', 'Bu bir tahmindir; "güvenli" anlamına gelmez.'));
+    d.classList.add('lk-' + seviye);
+    return d;
   },
   deprem(v) {
     // Yer/kaynak dış kaynaklı metin: sadece yap() ile (düz metin düğümü) yazılır, asla HTML olarak değil.
