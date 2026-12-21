@@ -50,6 +50,114 @@ def tercih_konusu(metin: str, konu: str = "") -> str:
     return ""
 
 
+# ---------------------------------------------------------------- arama ve modele giden bütçe (1.4.0 adım 4)
+
+BUTCE = 3000  # Gemini talimatındaki hafıza bölümü (karakter): tercihlerin tamamı + sığdığı kadar bilgi
+TERCIH_AZAMI = 300  # tek bir tercihin talimattaki en uzun hali (çok uzun bir kayıt bütçeyi yutmasın)
+BILGI_AZAMI = 300
+ARAMA_ADET = 10
+_SORU_KELIMELERI = frozenset(
+    "ne neydi nedir neler nerede hangi hangisi nasil kim kimdi kac benim bana beni hakkinda hatirliyor hatirliyormusun "
+    "hatirla hatirlat musun misin mi mu bir ile icin ve da de ki sey seyi soyle soyler biliyor biliyormusun bil "
+    "kayitli kaydettin hafizanda hafiza hafizada".split())
+
+
+def kokler(metin: str) -> set:
+    """Arama kökleri: sade yazım, soru/dolgu kelimeleri atılır, uzun kelimelerin ilk 4 harfi (kitap/kitabı,
+    kedimin/kedisinin aynı köke düşer)."""
+    sonuc = set()
+    for k in re.findall(r"\w+", tr_sade(metin or "")):
+        if len(k) < 3 or k in _SORU_KELIMELERI:
+            continue
+        sonuc.add(k[:4] if len(k) >= 5 else k)
+    return sonuc
+
+
+def _puan(sorgu_kokleri: set, metin: str) -> int:
+    if not sorgu_kokleri:
+        return 0
+    kelimeler = re.findall(r"\w+", tr_sade(metin))
+    return sum(1 for kok in sorgu_kokleri if any(w.startswith(kok) for w in kelimeler))
+
+
+def _sira(k: dict) -> str:
+    return str(k.get("guncelleme") or k.get("tarih") or "")
+
+
+def _tercih_mi(k: dict) -> bool:
+    return k.get("tur") == "tercih"
+
+
+def _kisalt(metin: str, sinir: int) -> str:
+    metin = " ".join(str(metin).split())
+    return metin if len(metin) <= sinir else metin[:sinir - 1].rstrip() + "…"
+
+
+def ara(kayitlar: list, sorgu: str, adet: int = ARAMA_ADET) -> list:
+    """Sorguyla en çok kök paylaşan kayıtlar (en az biri), eşitlikte en yeni önce."""
+    kk = kokler(sorgu)
+    puanli = [(p, _sira(k), k) for k in kayitlar if isinstance(k, dict) and (p := _puan(kk, k.get("bilgi", ""))) > 0]
+    puanli.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    return [k for _, _, k in puanli[:adet]]
+
+
+def talimat_metni(kayitlar: list, baglam: str = "", butce: int = BUTCE) -> str:
+    """Gemini talimatına giden hafıza bölümü. Tercihlerin tamamı her zaman; bilgilerden önce bağlamla (son
+    konuşmalar) ilgili olanlar, sonra en yeniler, toplam yaklaşık `butce` karakter. Kalan bilgi sayısı yazılır,
+    model onlara hafizada_ara ile ulaşır."""
+    kayitlar = [k for k in kayitlar if isinstance(k, dict) and str(k.get("bilgi", "")).strip()]
+    if not kayitlar:
+        return "(henüz bir şey kaydedilmedi)"
+    tercihler = sorted((k for k in kayitlar if _tercih_mi(k)), key=_sira)
+    bilgiler = [k for k in kayitlar if not _tercih_mi(k)]
+    parcalar = []
+    if tercihler:
+        parcalar.append("Tercihleri (bunlara her zaman uy):")
+        parcalar += [f"- {_kisalt(k['bilgi'], TERCIH_AZAMI)}" for k in tercihler]
+    not_metni = lambda n: (f"(Burada gösterilmeyen {n} bilgi daha var: aklında olmayan bir şey sorulursa önce "  # noqa: E731
+                           "hafizada_ara kullan.)")
+    baslik = "Bilgiler:"
+    kalan = butce - sum(len(p) + 1 for p in parcalar) - len(baslik) - 1
+    if len(bilgiler) > 0:
+        kalan -= len(not_metni(len(bilgiler))) + 1  # bilgi dışarıda kalırsa not için yer
+    kk = kokler(baglam)
+    # önce bağlamla ilgili olanlar, sonra en yeniler; sığmayan ilk satırda durulur (eski kısa kayıtlar araya girmez)
+    sirali = sorted(bilgiler, key=lambda k: (_puan(kk, k["bilgi"]), _sira(k)), reverse=True)
+    secilen = []
+    for k in sirali:
+        satir = f"- {_kisalt(k['bilgi'], BILGI_AZAMI)} ({k.get('tarih', '')})"
+        if len(satir) + 1 > kalan:
+            break
+        secilen.append((k, satir))
+        kalan -= len(satir) + 1
+    if secilen:
+        secilen.sort(key=lambda x: _sira(x[0]))  # okunur sıra: eskiden yeniye
+        parcalar.append(baslik)
+        parcalar += [s for _, s in secilen]
+    disarida = len(bilgiler) - len(secilen)
+    if disarida:
+        parcalar.append(not_metni(disarida))
+    return "\n".join(parcalar)
+
+
+def kisa_metin(kayitlar: list, sinir: int) -> str:
+    """Groq'un kısa talimatı için: önce tercihler, sonra en yeni bilgiler, `sinir` karakteri aşmadan."""
+    kayitlar = [k for k in kayitlar if isinstance(k, dict) and str(k.get("bilgi", "")).strip()]
+    tercihler = sorted((k for k in kayitlar if _tercih_mi(k)), key=_sira, reverse=True)
+    bilgiler = sorted((k for k in kayitlar if not _tercih_mi(k)), key=_sira, reverse=True)
+    sonuc = []
+    for etiket, grup in (("Tercihler: ", tercihler), ("Bilgiler: ", bilgiler)):
+        secilen = []
+        for k in grup:
+            aday = "; ".join(secilen + [_kisalt(k["bilgi"], 90)])
+            if len(" ".join(sonuc + [etiket + aday + "."])) > sinir:
+                break
+            secilen.append(_kisalt(k["bilgi"], 90))
+        if secilen:
+            sonuc.append(etiket + "; ".join(secilen) + ".")
+    return " ".join(sonuc)
+
+
 def _simdi() -> str:
     return datetime.now().strftime("%Y-%m-%dT%H:%M")
 
@@ -172,6 +280,9 @@ class Hafiza:
 
     def bilgiler(self) -> list:
         return [k for k in self.kayitlar if k["tur"] != "tercih"]
+
+    def ara(self, sorgu: str, adet: int = ARAMA_ADET) -> list:
+        return ara(self.kayitlar, sorgu, adet)
 
     def ozet(self) -> str:
         if not self.kayitlar:

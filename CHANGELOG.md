@@ -14,6 +14,8 @@
 - **Aynı bilgi iki kez kaydedilmiyor:** Bir bilgiyi yeniden söylersen yeni kayıt açılmıyor, yalnız tarihi yenileniyor.
 - **Çelişen tercihte son söylenen geçerli:** "Kısa cevap ver" dedikten sonra "uzun anlat" dersen eski tercih siliniyor (yedekte de kalmıyor).
 - **Eski hafıza güvende:** 1.3.0'ın hafızası ilk açılışta yeni biçime dönüştürülüyor; dönüşümden önceki hali bir kez `hafiza.json.1.3.bak` olarak saklanıyor. 1.3.0'a geri dönersen yeni dosyayı sorunsuz açıyor.
+- **Büyük hafıza talimatı şişirmiyor:** Gemini'ye tercihlerin tamamı ve bilgilerden son konuşmayla ilgili ve en yeni olanlar yaklaşık 3000 karakterlik bir bütçeyle gidiyor (500 kayıtlı hafızada talimat 38 bin karakterden 12 bine indi). Bütçeye girmeyen bilgiler için Lotus yeni `hafizada_ara` aracıyla hafızasında arıyor ("kedimin adını hatırlıyor musun"). Yedek beyin (Groq) önce tercihleri, sonra en yeni bilgileri görüyor; talimatı 3000 karakterin altında kalıyor.
+- **Deneme modunda hafızada arama:** Anahtarsız modda da "… hatırlıyor musun" sorularına hafızadan cevap veriliyor (kaydetme yine anahtar gerektiriyor).
 
 ### Düzeltmeler
 - **Hafıza ve notlar artık yarım kalan bir yazımda kaybolmuyor.** Hafıza, notlar, günlük özetler, hatırlatıcılar, kişilik ve kelime defteri ayarları ile pencere ayarları önce geçici bir dosyaya yazılıyor, sonra eskisinin yerine geçiyor; her dosyanın bir de yedeği (`.bak`) tutuluyor. Dosya bozulursa Lotus artık boş başlayıp üzerine yazmıyor: yedekten açıyor, yedek de bozuksa bozuk dosyayı `.bozuk-<tarih>` adıyla kenara alıyor ve bunu ekranda söylüyor. Silinen bir bilgi ya da not yedekte de kalmıyor.

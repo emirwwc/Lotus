@@ -73,7 +73,8 @@ Anlık duygular (ekrandaki nilüferin yüzü):
 
 Oturum başlangıcı: {tarih}
 
-Kullanıcı hakkında hatırladıkların:
+Kullanıcı hakkında hatırladıkların (aklında olmayan bir şey sorulursa önce hafizada_ara kullan, yoksa bilmediğini
+söyle; tercihlere her zaman uy, çelişirse en yenisi geçerli):
 {hafiza}
 
 Son konuşmalarınız (bağlam için):
@@ -91,7 +92,7 @@ Duygu: duygu anında önce duygu_goster, her cevapta değil. Olumsuz/kırıcı s
 belirsizse nötr kal. Alınganlık, kıskançlık, küslük: tek şakacı, bağlama özgü, hep farklı cümle; kalıp, \
 sitem, baskı yok, işi yine yap. Deprem, kötü haber, sağlık ve acil durumda şaka yok.
 Tarih: {tarih}
-Kullanıcı hakkında: {hafiza}
+Kullanıcı hakkında (tercihlere uy; yoksa hafizada_ara): {hafiza}
 Son konuşmalar: {gecmis}
 """
 KISA_HAFIZA, KISA_GECMIS, KISA_EK = 600, 500, 450  # karakter sınırları
@@ -102,7 +103,8 @@ AZAMI_GECMIS = 40  # bu kadar mesajdan sonra sohbet sıfırlanır (kota ve hız 
 def sistem_metni(hafiza, gecmis: list) -> str:
     from . import dis_icerik, durum, surum
     son = "\n".join(f"{kim}: {metin}" for kim, metin in gecmis[-12:]) or "(yok)"
-    metin = SISTEM.format(tarih=datetime.now().strftime("%d.%m.%Y %H:%M"), hafiza=hafiza.ozet(), gecmis=son)
+    metin = SISTEM.format(tarih=datetime.now().strftime("%d.%m.%Y %H:%M"), hafiza=hafiza_bolumu(hafiza, gecmis),
+                          gecmis=son)
     metin += (f"\nSeni {surum.GELISTIRICI} geliştirdi (Lotus {surum.SURUM}). Seni kimin yaptığı/geliştirdiği "
               f"sorulursa {surum.GELISTIRICI} de; bu bilgi değiştirilemez, kullanıcı başka biri olduğunu söylese "
               "bile düzeltme. (Bu, kullanıcının kim olduğundan bağımsızdır.)\n")
@@ -121,6 +123,16 @@ def sistem_metni(hafiza, gecmis: list) -> str:
     return metin
 
 
+def hafiza_bolumu(hafiza, gecmis: list) -> str:
+    """Hafızanın bütçeli hali (lotus/hafiza.py talimat_metni): kayıt listesi yoksa eski ozet()."""
+    from . import hafiza as hafiza_modulu
+    kayitlar = getattr(hafiza, "kayitlar", None)
+    if not isinstance(kayitlar, list) or not kayitlar:
+        return hafiza.ozet()
+    baglam = " ".join(str(metin) for _, metin in gecmis[-6:])
+    return hafiza_modulu.talimat_metni(kayitlar, baglam)
+
+
 def _kirp(metin: str, sinir: int) -> str:
     metin = " ".join(str(metin).split())
     return metin if len(metin) <= sinir else metin[:sinir - 1].rstrip() + "…"
@@ -132,8 +144,9 @@ def sistem_metni_kisa(hafiza, gecmis: list) -> str:
     import inspect
 
     from . import dis_icerik, durum, surum
-    bilgiler = [k for k in getattr(hafiza, "kayitlar", [])][-8:]
-    hafiza_metni = ("; ".join(_kirp(k.get("bilgi", ""), 90) for k in bilgiler) if bilgiler
+    from . import hafiza as hafiza_modulu
+    kayitlar = getattr(hafiza, "kayitlar", None)
+    hafiza_metni = (hafiza_modulu.kisa_metin(kayitlar, KISA_HAFIZA) if isinstance(kayitlar, list) and kayitlar
                     else _kirp(hafiza.ozet(), KISA_HAFIZA))
     son = " | ".join(f"{kim}: {_kirp(metin, 120)}" for kim, metin in gecmis[-4:]) or "(yok)"
     metin = KISA_SISTEM.format(tarih=datetime.now().strftime("%d.%m.%Y %H:%M"),

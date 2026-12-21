@@ -385,6 +385,9 @@ class Anlayici:
             return Niyet("selam", {"gece": "iyi geceler" in s})
         if re.search(r"\b(tesekkur\w*|sag ?ol\w*|eyvallah|eline saglik)\b", s) and len(s.split()) <= 4:
             return Niyet("tesekkur", {})
+        # hafızada arama (1.4.0): "kedimin adını hatırlıyor musun", "hafızanda kahve var mı"; kaydetme yok
+        if re.search(r"\b(hatirliyor (mu|musun|musunuz)|hatirliyormusun|hafizanda\w*|hafizanda ne)\b", s):
+            return Niyet("hafiza_ara", {"sorgu": k})
         if re.search(r"\b(neler yapabilirsin|ne yapabilirsin|ne(ler)? biliyorsun|yardim|ne ise yarars\w*|"
                      r"hangi komutlar)\b", s):
             return Niyet("yardim", {})
@@ -639,6 +642,14 @@ class Anlayici:
 
     def _selam_cevabi(self, gece: bool) -> str:
         return "İyi geceler." if gece else "Merhaba! Deneme modundayım, saat, hava, kur, not ve hatırlatıcı gibi işleri yapabilirim."
+
+    def _hafiza_ara_cevabi(self, sorgu: str) -> str:
+        sonuc = self._arac("hafizada_ara", sorgu)
+        satirlar = [s for s in str(sonuc).splitlines() if s.startswith("- [")]
+        if isinstance(sonuc, Hata) or not satirlar:
+            return "Hafızamda bununla ilgili bir şey bulamadım."
+        bulunan = [re.sub(r"^- \[\w+\] | \([0-9-]*\)$", "", s) for s in satirlar[:3]]
+        return "Hafızamda şunlar var: " + "; ".join(bulunan) + "."
 
     def _tesekkur_cevabi(self) -> str:
         return "Rica ederim."

@@ -453,6 +453,18 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
             return f"Kaydedildi; aynı konudaki önceki tercihin yerine geçti (silinen: {eski})."
         return "Kaydedildi."
 
+    def hafizada_ara(sorgu: str) -> str:
+        """Hafızadaki bilgi ve tercihlerde arar: kullanıcı hakkında aklında olmayan bir şey sorulursa (hatırlıyor
+        musun, neydi, adı ne) cevaplamadan önce bunu kullan. Talimatta hafızanın yalnız bir kısmı görünür.
+        sorgu: aranan konunun birkaç anahtar kelimesi ('kedi adı', 'tuttuğu takım')."""
+        from . import hafiza as hafiza_modulu
+        kayitlar = getattr(hafiza, "kayitlar", [])
+        bulunan = hafiza_modulu.ara(kayitlar, sorgu or "")
+        if not bulunan:
+            return "Hafızada bununla ilgili bir kayıt yok. Bilmediğini söyle; tahmin etme."
+        return "\n".join(f"- [{'tercih' if k.get('tur') == 'tercih' else 'bilgi'}] {k['bilgi']} ({k.get('tarih', '')})"
+                         for k in bulunan)
+
     def hafizadan_sil(anahtar_kelime: str) -> str:
         """Hafızada içinde bu kelime geçen kayıtları siler."""
         adet = hafiza.sil(anahtar_kelime)
@@ -472,7 +484,7 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
     araclar = [saat_ve_tarih, hava_durumu, uygulama_ac, uygulama_kapat, klasor_ac, ses_seviyesi_ayarla,
                sessize_al, sesi_yukselt, medya_kontrol, web_ara, youtube_ac, ekran_goruntusu_al,
                bilgisayari_tani, dosya_ara, klasor_listele, dosya_oku,
-               hafizaya_kaydet, hafizadan_sil, *(ek or [])]
+               hafizaya_kaydet, hafizada_ara, hafizadan_sil, *(ek or [])]
     varsayilan = lambda f: (lambda *a, **k: f"Lotus '{f.__name__}' aracını kullansın mı?")
     from . import dis_icerik
     return [dis_icerik.sar(onayli(f, onay, basliklar.get(f.__name__, varsayilan(f))), onay) for f in araclar]

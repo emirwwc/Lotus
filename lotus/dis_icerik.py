@@ -31,7 +31,7 @@ RISK: dict[str, tuple[str, str]] = {
     "tarih_farki": (IC, YOK), "kisilik_durumu": (IC, YOK), "tekrar_kelimeleri": (IC, YOK),
     "kelime_istatistigi": (IC, YOK), "notlari_oku": (IC, YOK), "yapilacaklari_listele": (IC, YOK),
     "hatirlaticilari_listele": (IC, YOK), "guncelleme_kontrol": (IC, YOK), "ekran_karti_durumu": (IC, YOK),
-    "gunun_ozeti": (IC, YOK), "duygu_goster": (IC, YOK),
+    "gunun_ozeti": (IC, YOK), "duygu_goster": (IC, YOK), "hafizada_ara": (IC, YOK),
     # güvenli yönde (yalnız kapatır/duraklatır): kirliyken onay sormak korumayı tersine çevirirdi
     "kamerayi_kapat": (IC, YOK), "sormadan_bakma_ayari": (IC, YOK), "video_duraklat": (IC, YOK),
     # --- dış metin okuyanlar (etkisiz)
