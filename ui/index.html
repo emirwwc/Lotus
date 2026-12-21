@@ -190,6 +190,9 @@
   .hayir { background: rgba(248, 113, 113, .1); border-color: rgba(248, 113, 113, .4); color: var(--err); }
   .hayir:hover { background: rgba(248, 113, 113, .2); }
   #onay .not { margin-top: 6px; font-size: 11px; color: var(--muted); }
+  #onaySecenekler { display: none; margin-top: 8px; }
+  #onaySecenekler label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text); cursor: pointer; margin: 4px 0; }
+  #onaySecenekler input { width: auto; flex: none; margin: 0; accent-color: var(--accent); }
 
   form { display: flex; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }
   input {
@@ -375,11 +378,12 @@
     <div id="onayBaslik"></div>
     <img id="onayResim" alt="Gönderilecek ekran görüntüsü">
     <div id="onayMetin"></div>
+    <div id="onaySecenekler"></div>
     <div class="dugmeler">
       <button class="evet" id="btnEvet">Gönder</button>
       <button class="hayir" id="btnHayir">Gönderme</button>
     </div>
-    <div class="not">Sesle de cevap verebilirsin: “evet” ya da “hayır”. 90 sn içinde cevap gelmezse gönderilmez.</div>
+    <div class="not">Sesle de cevap verebilirsin: “evet” ya da “hayır”. 90 sn içinde cevap gelmezse hiçbir şey yapılmaz (sesli “evet” kutuları işaretlemez).</div>
   </div>
 
   <section id="kurulum">
@@ -671,8 +675,19 @@ window.lotus = {
                      : 'Mikrofonu kapat / aç';
     setTimeout(boyutla, 80);
   },
-  onay(kimlik, baslik, metin, resim) {
+  onay(kimlik, baslik, metin, resim, secenekler, etiketler) {
     onayKimlik = kimlik;
+    const kutu = $('onaySecenekler');
+    kutu.replaceChildren();
+    (secenekler || []).forEach(([anahtar, etiket]) => {  // hepsi varsayılan kapalı
+      const l = document.createElement('label'), c = document.createElement('input');
+      c.type = 'checkbox'; c.checked = false; c.dataset.anahtar = anahtar;
+      l.append(c, document.createTextNode(etiket));
+      kutu.append(l);
+    });
+    kutu.style.display = (secenekler && secenekler.length) ? 'block' : 'none';
+    $('btnEvet').textContent = (etiketler && etiketler[0]) || 'Gönder';
+    $('btnHayir').textContent = (etiketler && etiketler[1]) || 'Gönderme';
     const img = $('onayResim');
     img.style.display = resim ? 'block' : 'none';
     if (resim) img.src = resim; else img.removeAttribute('src');
@@ -1113,7 +1128,10 @@ $('form').addEventListener('submit', e => {
   api().yaz(m);
 });
 $('btnSus').onclick = () => api() && api().sus();
-$('btnEvet').onclick =() => { if (api()) { api().onay(onayKimlik, true); lotus.onayGizle(); } };
+function onaySecimleri() {
+  return [...$('onaySecenekler').querySelectorAll('input:checked')].map(c => c.dataset.anahtar);
+}
+$('btnEvet').onclick =() => { if (api()) { api().onay(onayKimlik, true, onaySecimleri()); lotus.onayGizle(); } };
 $('btnHayir').onclick = () => { if (api()) { api().onay(onayKimlik, false); lotus.onayGizle(); } };
 // ---- kurulum / ayarlar ekranı
 let kurulumModu = 'ilk';

@@ -373,8 +373,8 @@ ORNEK_KOMUTLAR = [
     ("medya_kontrol", {"komut": "sonraki"}), ("web_ara", {"sorgu": "hava"}), ("youtube_ac", {"sorgu": "kedi"}),
     ("hafizaya_kaydet", {"bilgi": "Kedileri sever"}), ("not_al", {"metin": "süt alınacak"}),
     ("yapilacak_ekle", {"is_": "faturayı öde"}), ("hatirlatici_kur", {"dakika": 10, "mesaj": "çamaşır"}),
-    ("notlari_oku", {"adet": 5}), ("hafizadan_sil", {"anahtar_kelime": "kedi"}),
-]
+    ("notlari_oku", {"adet": 5}),
+]  # hafizadan_sil 1.4.0'dan beri oturum temizken de HER ZAMAN onay ister (tests/test_unutma.py)
 
 
 def test_siradan_akislarda_yeni_onay_yok(ortam):

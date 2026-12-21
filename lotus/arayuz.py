@@ -56,7 +56,8 @@ class Arayuz:
         if metin:
             print(f"  [{metin}]")
 
-    def onay_goster(self, kimlik: int, baslik: str, ayrinti: str, resim: str | None = None) -> None:
+    def onay_goster(self, kimlik: int, baslik: str, ayrinti: str, resim: str | None = None,
+                    secenekler: list | None = None, etiketler: list | None = None) -> None:
         pass
 
     def onay_gizle(self) -> None:
@@ -190,11 +191,15 @@ class HudArayuz(Arayuz):
         print(f"  [mikrofon: {tur or 'tamam'}]")
         self._js(f"lotus.mikrofon({json.dumps(metin)})")
 
-    def onay_goster(self, kimlik: int, baslik: str, ayrinti: str, resim: str | None = None) -> None:
+    def onay_goster(self, kimlik: int, baslik: str, ayrinti: str, resim: str | None = None,
+                    secenekler: list | None = None, etiketler: list | None = None) -> None:
+        """secenekler: [(anahtar, etiket), ...] kartta varsayılan kapalı kutular; etiketler: [evet, hayır] düğmeleri."""
         print(f"  [onay istendi] {baslik}")
         if self.kompakt:
             self.kompakt_yap(False)  # onay kartı küçük pencereye sığmaz
-        self._js(f"lotus.onay({kimlik}, {json.dumps(baslik)}, {json.dumps(ayrinti)}, {json.dumps(resim)})")
+        kutular = [[str(a), str(e)] for a, e in (secenekler or [])]
+        self._js(f"lotus.onay({kimlik}, {json.dumps(baslik)}, {json.dumps(ayrinti)}, {json.dumps(resim)}, "
+                 f"{json.dumps(kutular)}, {json.dumps(list(etiketler) if etiketler else None)})")
 
     def onay_gizle(self) -> None:
         self._js("lotus.onayGizle()")
@@ -341,10 +346,11 @@ class Api:
         if self._sus is not None:
             self._sus()
 
-    def onay(self, kimlik, evet):
-        """HUD'daki Gönder / Gönderme düğmeleri."""
+    def onay(self, kimlik, evet, secimler=None):
+        """HUD'daki Gönder / Gönderme düğmeleri (secimler: kartta işaretlenen seçenek anahtarları)."""
         if self._onay is not None:
-            self._onay.cevapla(bool(evet))
+            secilen = [str(s) for s in secimler] if isinstance(secimler, (list, tuple)) else []
+            self._onay.cevapla(bool(evet), secilen)
 
     def yaz(self, metin):
         metin = str(metin).strip()

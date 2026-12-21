@@ -32,6 +32,7 @@ RISK: dict[str, tuple[str, str]] = {
     "kelime_istatistigi": (IC, YOK), "notlari_oku": (IC, YOK), "yapilacaklari_listele": (IC, YOK),
     "hatirlaticilari_listele": (IC, YOK), "guncelleme_kontrol": (IC, YOK), "ekran_karti_durumu": (IC, YOK),
     "gunun_ozeti": (IC, YOK), "duygu_goster": (IC, YOK), "hafizada_ara": (IC, YOK),
+    "hafizami_goster": (IC, YOK),
     # güvenli yönde (yalnız kapatır/duraklatır): kirliyken onay sormak korumayı tersine çevirirdi
     "kamerayi_kapat": (IC, YOK), "sormadan_bakma_ayari": (IC, YOK), "video_duraklat": (IC, YOK),
     # --- dış metin okuyanlar (etkisiz)
@@ -46,7 +47,7 @@ RISK: dict[str, tuple[str, str]] = {
     "alarm_kur": (IC, KALICI), "hatirlatici_sil": (IC, KALICI), "saka_kaydet": (IC, KALICI),
     "kelime_ekle": (IC, KALICI), "kelime_sonucu": (IC, KALICI), "kisilik_modu_sec": (IC, KALICI),
     "espri_seviyesi_ayarla": (IC, KALICI), "takilma_ayarla": (IC, KALICI), "ingilizce_pratik": (IC, KALICI),
-    "konusma_gecmisini_sil": (IC, KALICI),
+    "konusma_gecmisini_sil": (IC, KALICI), "her_seyi_unut": (IC, KALICI), "son_soyledigimi_unut": (IC, KALICI),
     # --- sistem etkili
     "uygulama_ac": (IC, SISTEM), "uygulama_kapat": (IC, SISTEM), "klasor_ac": (IC, SISTEM),
     "ses_seviyesi_ayarla": (IC, SISTEM), "sessize_al": (IC, SISTEM), "sesi_yukselt": (IC, SISTEM),
@@ -69,6 +70,7 @@ RISK: dict[str, tuple[str, str]] = {
 # Kirliyken sorulacak onay kartının başlığı (aracın ne yapacağı; parametreler kartta aynen gösterilir)
 _EYLEM = {
     "hafizaya_kaydet": "hafızasına şunu kaydetsin", "hafizadan_sil": "hafızasından bunları silsin",
+    "her_seyi_unut": "hafızasındaki her şeyi silsin", "son_soyledigimi_unut": "son söylediğini unutsun",
     "not_al": "şu notu alsın", "not_sil": "bu notları silsin", "yapilacak_ekle": "yapılacaklara şunu eklesin",
     "yapilacak_tamamla": "bu işi tamamlandı işaretlesin", "hatirlatici_kur": "şu hatırlatıcıyı kursun",
     "alarm_kur": "şu alarmı kursun", "hatirlatici_sil": "bu hatırlatıcıyı silsin", "saka_kaydet": "bu şakayı kaydetsin",

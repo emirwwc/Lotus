@@ -54,6 +54,27 @@ def _gun_dosyasi(gun: date):
     return KLASOR / f"{gun.isoformat()}.jsonl"
 
 
+def satir_kimligi(gun_iso: str, metin: str) -> str:
+    """Kullanıcı satırının kimliği: gün + maskelenmiş, normalize metinden kısa özet (metnin kendisi değil). Aynı gün
+    aynı cümle aynı kimliği alır; hafıza kaydı bununla geldiği satıra bağlanır."""
+    import hashlib
+
+    from .hafiza import normal
+    return hashlib.sha256(f"{gun_iso}\x00{normal(hassas_maskele(metin))}".encode("utf-8")).hexdigest()[:12]
+
+
+def satir_referansi(metin: str) -> dict:
+    """Hafıza kaydına yazılan referans: {"gun", "saat", "id"} (o anki kullanıcı sözünün satırı)."""
+    simdi = datetime.now()
+    gun = simdi.date().isoformat()
+    return {"gun": gun, "saat": simdi.strftime("%H:%M"), "id": satir_kimligi(gun, metin)}
+
+
+def _gorunur(satirlar: list) -> list:
+    """Unutulmuş (lotus/unutma.py "unutuldu" işaretli) satırlar özete, aramaya ve bağlama kaynak olmaz."""
+    return [s for s in satirlar if not s.get("unutuldu")]
+
+
 def _satirlar(gun: date) -> list:
     yol = _gun_dosyasi(gun)
     if not yol.exists():
@@ -93,7 +114,7 @@ class KayitliGecmis(list):
         super().__init__()
         KLASOR.mkdir(parents=True, exist_ok=True)
         # Lotus yeniden açılınca bugünkü sohbetin sonu bağlam olarak kalsın
-        for s in _satirlar(date.today())[-12:]:
+        for s in _gorunur(_satirlar(date.today()))[-12:]:
             super().append((s["kim"], s["metin"]))
 
     def append(self, oge) -> None:
@@ -104,6 +125,8 @@ class KayitliGecmis(list):
         super().append(oge)
         # Diske şifre/kimlik/kart/IBAN yazılmasın: hassas parçalar maskelenir (bellekteki sohbet bağlamı aynen kalır)
         kayit = {"saat": datetime.now().strftime("%H:%M"), "kim": kim, "metin": hassas_maskele(metin)}
+        if kim == "Sen":
+            kayit["id"] = satir_kimligi(date.today().isoformat(), metin)  # hafıza kaydı bu satıra bağlanır
         from . import dis_icerik
         if kim == "Lotus" and dis_icerik.kayit_kirli():
             kayit["dis"] = True  # dış içerik okunan turda söylendi: günlük özete ve kalıcı hafızaya kaynak olmaz
@@ -177,6 +200,8 @@ class UzunHafiza:
         # Özetin kaynağı yalnız konuşma kaydıdır: kullanıcının ("Sen") ve Lotus'un sözleri. Araç sonuçlarının ham metni
         # (internet, pano, dosya, ekran açıklaması) kayda hiç girmez. Dış içerik okunan turlarda Lotus'un söyledikleri
         # (okunanı aktarmış olabilir; "dis" işaretli) ve işaret taşıyan ya da tanınmayan satırlar da özete girmez.
+        toplam = len(satirlar)
+        satirlar = _gorunur(satirlar)  # kullanıcının unuttuğu satırlar modele hiç gitmez
         dis_satirlar = [s for s in satirlar if _dis_satir_mi(s)]
         konusma = "\n".join(f"[{s['saat']}] {s['kim']}: "
                             + (DIS_SATIR if _dis_satir_mi(s) else s['metin']) for s in satirlar)[-30000:]
@@ -206,7 +231,7 @@ class UzunHafiza:
         veri = json.loads(yanit.text)
         # Talimata rağmen model hassas bilgi döndürebilir: kod düzeyinde süzülür (özette de, hafızada da)
         ozet = hassas_cumleleri_cikar(veri["ozet"]) or "(Özet gizlilik nedeniyle kaydedilmedi.)"
-        self.ozetler[gun.isoformat()] = {"ozet": ozet, "satir": len(satirlar)}
+        self.ozetler[gun.isoformat()] = {"ozet": ozet, "satir": toplam}
         self._yaz()
         bilinen = {_normalize(k["bilgi"]) for k in self.hafiza.kayitlar}
         for bilgi in veri.get("yeni_bilgiler", [])[:5]:
@@ -217,6 +242,10 @@ class UzunHafiza:
                 continue
             if hassas_bilgi_mi(bilgi):
                 print("  [hafızaya alınmadı: hassas bilgi]")
+                continue
+            from . import unutma
+            if unutma.unutuldu_mu(bilgi):  # kullanıcı bunu unutmamı istemişti (metni saklanmaz, özeti karşılaştırılır)
+                logging.info("Günlük özet: unutulan bir bilgi yeniden eklenmedi")
                 continue
             if _distan_mi(bilgi, dis_satirlar, satirlar):  # talimata rağmen dış içerikten taşındıysa (kod düzeyinde)
                 logging.info("Günlük özet: dış içerikten gelen bilgi hafızaya alınmadı")
@@ -235,7 +264,7 @@ class UzunHafiza:
                 return Hata("Aramak için en az bir anlamlı kelime ver.")
             bulunan = []
             for yol in sorted(KLASOR.glob("*.jsonl"), reverse=True)[:90]:
-                satirlar = _satirlar(date.fromisoformat(yol.stem))
+                satirlar = _gorunur(_satirlar(date.fromisoformat(yol.stem)))
                 for i, s in enumerate(satirlar):
                     if all(k[:5] in _normalize(s["metin"]) for k in kelimeler):  # kök eşleşmesi (ekler farklı olabilir)
                         devam = satirlar[i + 1] if i + 1 < len(satirlar) else None
@@ -254,7 +283,7 @@ class UzunHafiza:
                 gun = _tarih_coz(tarih)
             except ValueError:
                 return Hata("Tarih 'dün', '3 gün önce' ya da 'YYYY-AA-GG' biçiminde olmalı.")
-            satirlar = _satirlar(gun)
+            satirlar = _gorunur(_satirlar(gun))
             if not satirlar:
                 return f"{gun:%d.%m.%Y} günü hiç konuşmamışız."
             ozet = self.ozetler.get(gun.isoformat(), {}).get("ozet")

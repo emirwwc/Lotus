@@ -198,7 +198,9 @@ class Beyin:
         return yanit
 
     def _yeni_sohbet(self) -> None:
+        from . import durum
         self._goruntulu = False
+        self._nesil = durum.baglam_nesli
         sistem = sistem_metni(self.hafiza, self.gecmis)
         self._model = config.GEMINI_MODEL
         self.sohbet = self.client.chats.create(
@@ -214,7 +216,10 @@ class Beyin:
     def sor_ham(self, metin: str) -> str:
         """Cevap metni; hata olursa fırlatır (yedek beyne geçiş kararı için: lotus/yedek.py)."""
         # model koruması yeni modele geçtiyse (config.GEMINI_MODEL değişti) sohbet yeni modelle kurulur
-        if len(self.sohbet.get_history()) > AZAMI_GECMIS or getattr(self, "_model", config.GEMINI_MODEL) != config.GEMINI_MODEL:
+        from . import durum
+        if (len(self.sohbet.get_history()) > AZAMI_GECMIS
+                or getattr(self, "_model", config.GEMINI_MODEL) != config.GEMINI_MODEL
+                or getattr(self, "_nesil", durum.baglam_nesli) != durum.baglam_nesli):  # unutma sonrası temiz bağlam
             self._yeni_sohbet()
         zaman.isaret("gonderildi")
         from .yetenekler import gorme

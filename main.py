@@ -48,6 +48,7 @@ from lotus.onay import KonsolOnay, Onay  # noqa: E402
 from lotus.yardimci import kapanis_mi, sistem_mesaji  # noqa: E402
 from lotus.deneme_modu import DenemeYonlendirici  # noqa: E402
 from lotus.yedek import Bekleme, GroqBeyin, KomutKaydi, Yonlendirici  # noqa: E402
+from lotus import unutma  # noqa: E402
 from lotus.uzun_hafiza import KayitliGecmis, UzunHafiza  # noqa: E402
 from lotus.yetenekler import bakim, ekran, gorme, gunluk, hesap, internet, kontrol, link_kontrol, spotify  # noqa: E402
 from lotus.yetenekler.deprem import DepremTakip  # noqa: E402
@@ -98,6 +99,7 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
     guncelleme = Guncelleme()  # yeni sürüm bildirimi (bildir'i asistan() HUD'a bağlar)
     gpu_indirici = GpuIndirici()  # ⚙ NVIDIA hızlandırması (aktif cihazı asistan() Kulak'a bağlar)
     uzun = UzunHafiza(hafiza)
+    unutma.bagla(uzun=uzun)  # unutma araçları günlük özetleri de temizleyebilsin
     def hud_gorunumu(kompakt: bool) -> str:
         """Lotus penceresini (HUD) küçük/kompakt görünüme ya da tam görünüme alır. Kompakt görünümde pencere
         ekranın sağ alt köşesinde, her zaman üstte duran küçük bir nilüfer olur.
@@ -175,6 +177,7 @@ def yazi_modu(sessiz: bool) -> None:
         internet.TCMB.arka_planda_baslat()  # bugünün kurunu önceden indir: kur sorusu TCMB'yi beklemesin
     araclar, komut_kaydi = korumali_araclar(araclar)
     gecmis = []
+    unutma.bagla(gecmis=gecmis)
     mod = beyin_modu()
     if mod == "gemini":
         yon = yonlendirici_kur(araclar, hafiza, gecmis, Beyin(araclar, hafiza), arayuz=arayuz,
@@ -232,6 +235,7 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
     if arayuz.kayitli_kompakt():
         arayuz.kompakt_yap(True)
     gecmis = KayitliGecmis()  # her satır veri/konusmalar altına da yazılır
+    unutma.bagla(gecmis=gecmis)  # "son söylediğimi unut" oturumun bellekteki geçmişinden de silsin
 
     def guncelleme_bildir(sonuc, sesli: bool) -> None:
         """Yeni sürüm: HUD kartı; sesliyse kısa cümle kuyruğa (yapay zekâ kullanılmaz, Gemini kotası harcanmaz)."""

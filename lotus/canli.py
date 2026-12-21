@@ -323,6 +323,7 @@ class Canli:
     @contextlib.asynccontextmanager
     async def _baglan(self, sinir: float | None):
         """Live bağlantısı; sinir: bağlanma en fazla bu kadar sn sürsün."""
+        self._nesil = durum.baglam_nesli  # talimat bu bağlamla kuruldu (unutma sonrası yenilenir)
         yonetici = self.client.aio.live.connect(model=config.LIVE_MODEL, config=self._ayar())
         async with asyncio.timeout(sinir):
             s = await yonetici.__aenter__()
@@ -709,6 +710,9 @@ class Canli:
                 return
             if self.kapat_istendi and not caliyor and self.cevap_alindi:
                 return
+            if (getattr(self, "_nesil", durum.baglam_nesli) != durum.baglam_nesli and not caliyor
+                    and self.cevap_alindi and not self.arac_calisiyor and not self._arac_gorevleri):
+                return  # unutma: oturumun bağlamından silinemez; cevaptan sonra kapanır, sonraki temiz açılır
             kamera = gorme.etkin()
             if self._git is not None and kamera is not None:
                 bosta = (not caliyor and not self.arac_calisiyor and not self._arac_gorevleri and self.tur_tamam

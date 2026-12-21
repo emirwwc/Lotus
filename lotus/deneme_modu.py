@@ -385,6 +385,21 @@ class Anlayici:
             return Niyet("selam", {"gece": "iyi geceler" in s})
         if re.search(r"\b(tesekkur\w*|sag ?ol\w*|eyvallah|eline saglik)\b", s) and len(s.split()) <= 4:
             return Niyet("tesekkur", {})
+        # unutma (1.4.0): silmeler her zaman ekranda onaylanır (lotus/araclar.py)
+        if re.search(r"\b(her ?seyi|hepsini|tum hafizani|butun hafizani|hafizani tamamen)\b.*\bunut\w*|"
+                     r"\bhafizani (sifirla|temizle|bosalt)\w*", s):
+            return Niyet("unut", {"arac": "her_seyi_unut", "args": ()})
+        if re.search(r"\bunut\w*", s):
+            if re.fullmatch(r"(lutfen )?(bunu|onu|son soyledigimi|son dedigimi|az once (soyledigimi|dedigimi)|"
+                            r"demin (soyledigimi|dedigimi)|soyledigimi)( lutfen)? unut\w*( lutfen)?\??", s):
+                return Niyet("unut", {"arac": "son_soyledigimi_unut", "args": ()})
+            # aksansız metinden (hafızadan silme zaten aksansız köklerle eşleştirir)
+            sorgu = re.sub(r"\b(unut\w*|lutfen|artik|hafizandan|hafizadan|sil\w*|bunu|sunu|tamamen|benim)\b", " ", s)
+            return Niyet("unut", {"arac": "hafizadan_sil", "args": (" ".join(sorgu.split()),)})
+        if re.search(r"\b(hakkimda|benim hakkimda) (ne|neler) (biliyorsun|hatirliyorsun|var)\b|"
+                     r"\bhafizanda (ne|neler) var\b|\bhafizani goster\w*", s):
+            return Niyet("unut", {"arac": "hafizami_goster", "args": ()})
+
         # hafızada arama (1.4.0): "kedimin adını hatırlıyor musun", "hafızanda kahve var mı"; kaydetme yok
         if re.search(r"\b(hatirliyor (mu|musun|musunuz)|hatirliyormusun|hafizanda\w*|hafizanda ne)\b", s):
             return Niyet("hafiza_ara", {"sorgu": k})
@@ -642,6 +657,13 @@ class Anlayici:
 
     def _selam_cevabi(self, gece: bool) -> str:
         return "İyi geceler." if gece else "Merhaba! Deneme modundayım, saat, hava, kur, not ve hatırlatıcı gibi işleri yapabilirim."
+
+    def _unut_cevabi(self, arac: str, args: tuple) -> str:
+        from .onay import RED_MESAJI
+        sonuc = self._arac(arac, *args)
+        if sonuc == RED_MESAJI:
+            return "Tamam, hiçbir şey silmedim."
+        return str(sonuc)
 
     def _hafiza_ara_cevabi(self, sorgu: str) -> str:
         sonuc = self._arac("hafizada_ara", sorgu)

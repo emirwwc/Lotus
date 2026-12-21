@@ -11,14 +11,14 @@ import threading
 import time
 import urllib.parse
 import webbrowser
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import httpx
 import psutil
 
 from . import config, durum
-from .onay import Hata, onayli
+from .onay import RED_MESAJI, Hata, onayli, secenekli_iste
 from .yardimci import tr_sade
 
 GUNLER = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
@@ -446,6 +446,14 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
                         "nedeniyle hafızaya alınmadı. Kullanıcıya bunu kısaca söyle; böyle bilgileri bir şifre "
                         "yöneticisinde saklamasını öner.")
         islem = getattr(hafiza, "son_islem", "")
+        from . import unutma
+        unutma.unutulanlardan_cikar(bilgi)  # kullanıcı unuttuğunu kendisi yeniden söyledi
+        if islem in ("eklendi", "degistirildi") and getattr(hafiza, "kayitlar", None) and durum.kullanici_sozu:
+            # kaydın geldiği konuşma satırının referansı (metin değil): Lotus yeniden açılsa da "son söylediğimi
+            # unut" bu sözden kaydedilen bilgiyi bulabilsin
+            from .uzun_hafiza import satir_referansi
+            hafiza.kayitlar[-1]["kaynak_satir"] = satir_referansi(durum.kullanici_sozu)
+            hafiza._yaz()
         if islem == "guncellendi":
             return "Bu zaten hafızadaydı; tarihini yeniledim."
         if islem == "degistirildi":
@@ -466,9 +474,125 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
                          for k in bulunan)
 
     def hafizadan_sil(anahtar_kelime: str) -> str:
-        """Hafızada içinde bu kelime geçen kayıtları siler."""
-        adet = hafiza.sil(anahtar_kelime)
-        return f"{adet} kayıt silindi."
+        """Hafızadan bilgi siler (unut, hafızandan sil): kullanıcı bir bilgiyi ya da tercihi unutmanı isterse kullan.
+        anahtar_kelime: unutulacak konunun kelimeleri (en az 3 harf; 'Pamuk', 'kahve'). Eşleşen kayıtlar ekranda
+        onaya sunulur; kullanıcı onaylamadan hiçbir şey silinmez."""
+        from . import unutma
+        sorgu = (anahtar_kelime or "").strip()
+        harf = sum(ch.isalnum() for ch in sorgu)
+        kokler = unutma.sorgu_kokleri(sorgu)
+        if harf < unutma.EN_AZ_HARF or not kokler:
+            return Hata("Neyi unutacağımı anlamam için en az 3 harflik bir kelime söyle (ör. 'Pamuk'u unut'). "
+                        "Tahminle bir şey silmedim.")
+        adaylar = [k for k in hafiza.kayitlar if unutma.kayit_eslesir(kokler, k.get("bilgi", ""))]
+        if not adaylar:
+            return Hata(f"Hafızamda '{sorgu}' ile ilgili bir kayıt bulamadım; hiçbir şey silmedim.")
+        if onay is None:
+            return Hata("Hafızadan silmek için ekranda onay gerekiyor; şu an onay sorulamıyor. Hiçbir şey silinmedi.")
+        metinler = [k["bilgi"] for k in adaylar]
+        satir_eslesir = lambda m: unutma.satir_eslesir(m, kokler, metinler)  # noqa: E731
+        konusma = unutma.konusmada_bul(satir_eslesir)
+        satir_sayisi = sum(len(v) for v in konusma.values())
+        secenekler = [("konusma", f"Konuşma kayıtlarından da sil ({satir_sayisi} satır, {len(konusma)} günün özeti)")] \
+            if satir_sayisi else []
+        ayrinti = (unutma.kart_listesi(adaylar) + "\n\nBu kayıtlar hafızadan ve yedeklerinden silinecek. "
+                   + ("Kutuyu işaretlemezsen konuşma kaydındaki satırlar diskte kalır ama Lotus onları artık "
+                      "kullanmaz." if satir_sayisi else ""))
+        evet, secilen = secenekli_iste(onay, f"Hafızadan {len(adaylar)} kayıt silinsin mi?", ayrinti, secenekler,
+                                       ("Sil", "Silme"))
+        if not evet:
+            return RED_MESAJI
+        idler = {k.get("id") for k in adaylar}
+        hafiza.kayitlar = [k for k in hafiza.kayitlar if k.get("id") not in idler]
+        hafiza._yaz(silme=True)  # silinen bilgi .bak'ta da kalmasın
+        hafiza._eski_yedekten_de_sil(lambda k: str(k.get("bilgi", "")) in metinler)
+        unutma.unutulanlara_ekle(metinler)
+        cevap = f"{len(adaylar)} kayıt silindi."
+        if "konusma" in secilen:
+            silinen = unutma.konusmayi_duzenle(konusma, sil=True)
+            unutma.ozetleri_temizle(konusma.keys(), satir_eslesir)
+            cevap += f" Konuşma kayıtlarından {silinen} satır ve ilgili özet cümleleri de silindi."
+        elif konusma:
+            unutma.konusmayi_duzenle(konusma, sil=False)  # günlük özet ve arama bunları bir daha kullanmasın
+        unutma.gecmisten_cikar(satir_eslesir)
+        return cevap + unutma.baglami_yenile()
+
+    def her_seyi_unut() -> str:
+        """Hafızadaki her şeyi unutur (her şeyi unut, hafızanı sıfırla, beni tamamen unut). Tüm bilgi ve
+        tercihler silinir; ekranda ayrı ve uyarılı bir onay sorulur. Konuşma kayıtlarını silmek kartta ayrı bir
+        seçenektir. Yalnız kullanıcı açıkça her şeyi unutmanı isterse kullan."""
+        from . import unutma
+        if onay is None:
+            return Hata("Her şeyi unutmak için ekranda onay gerekiyor; şu an onay sorulamıyor. Hiçbir şey silinmedi.")
+        adet = len(hafiza.kayitlar)
+        tercih = sum(1 for k in hafiza.kayitlar if k.get("tur") == "tercih")
+        ayrinti = (f"⚠ DİKKAT: Lotus'un hafızasındaki TÜM kayıtlar silinecek ({adet - tercih} bilgi, {tercih} tercih). "
+                   "Hafıza dosyası ve tüm yedekleri de silinir. Bu işlem GERİ ALINAMAZ.\n\n"
+                   "Konuşma kayıtları ve günlük özetler, kutuyu işaretlemezsen diskte kalır ama Lotus onları artık "
+                   "kullanmaz.")
+        evet, secilen = secenekli_iste(onay, "Her şey unutulsun mu? (geri alınamaz)", ayrinti,
+                                       [("konusma", "Konuşma kayıtlarını ve günlük özetleri de sil")],
+                                       ("Her şeyi unut", "Vazgeç"))
+        if not evet:
+            return RED_MESAJI
+        metinler = [k["bilgi"] for k in hafiza.kayitlar]
+        unutma.her_seyi_sil(hafiza)
+        unutma.unutulanlara_ekle(metinler)
+        if "konusma" in secilen:
+            gun = unutma.tum_konusmalari_sil()
+            cevap = f"Her şeyi unuttum: {adet} kayıt ve {gun} günlük konuşma kaydı silindi."
+        else:
+            unutma.tum_konusmalari_isaretle()
+            cevap = f"Her şeyi unuttum: {adet} kayıt silindi. Konuşma kayıtları diskte duruyor ama artık kullanmıyorum."
+        return cevap + unutma.baglami_yenile()
+
+    def son_soyledigimi_unut() -> str:
+        """Kullanıcının son söylediği cümleyi unutur (son söylediğimi unut, az önce dediğimi unut, bunu unut):
+        cümle bugünkü konuşma kaydından, sohbet bağlamından ve o cümleden kaydedilen hafıza bilgisinden silinir."""
+        from . import unutma
+        gecmis = unutma.baglam["gecmis"]
+        if gecmis is None:
+            return Hata("Konuşma geçmişine ulaşamadım; hiçbir şey silmedim.")
+        i = unutma.son_sozu_bul(gecmis, durum.kullanici_sozu)
+        if i is None:
+            return Hata("Unutulacak bir önceki sözün bulamadım; hiçbir şey silmedim.")
+        soz = gecmis[i][1]
+        cevap_metni = gecmis[i + 1][1] if i + 1 < len(gecmis) and gecmis[i + 1][0] == "Lotus" else None
+        del gecmis[i:i + (2 if cevap_metni is not None else 1)]
+        diskten = unutma.bugunden_sil(soz, cevap_metni)
+        from .uzun_hafiza import satir_kimligi
+        bugun_iso, kimlik = date.today().isoformat(), satir_kimligi(date.today().isoformat(), soz)
+        idler = {k.get("id") for k in hafiza.kayitlar
+                 if isinstance(k.get("kaynak_satir"), dict) and k["kaynak_satir"].get("gun") == bugun_iso
+                 and k["kaynak_satir"].get("id") == kimlik}
+        silinen = [k for k in hafiza.kayitlar if k.get("id") in idler]
+        if silinen:
+            hafiza.kayitlar = [k for k in hafiza.kayitlar if k.get("id") not in idler]
+            hafiza._yaz(silme=True)
+            unutma.unutulanlara_ekle([k["bilgi"] for k in silinen])
+        bugun = unutma.simdi()
+        unutma.ozetleri_temizle([bugun], lambda m: unutma.satir_eslesir(m, [], [soz]))
+        parca = ["Son söylediğini unuttum"]
+        parca.append("konuşma kaydından sildim" if diskten else "konuşma kaydında bulamadım")
+        if silinen:
+            parca.append(f"ondan kaydettiğim {len(silinen)} hafıza bilgisini de sildim")
+        return ", ".join(parca) + "." + unutma.baglami_yenile()
+
+    def hafizami_goster() -> str:
+        """Hafızadaki bütün bilgi ve tercihleri ekranda bir kartta gösterir (hakkımda ne biliyorsun, hafızanda ne
+        var). Listeyi sesli okumaz; kullanıcıya kaç kayıt olduğunu söyle."""
+        kayitlar = list(getattr(hafiza, "kayitlar", []))
+        if not kayitlar:
+            return "Hafızam boş: henüz hakkında bir şey kaydetmedim."
+        tercih = sum(1 for k in kayitlar if k.get("tur") == "tercih")
+        if onay is not None:
+            liste = "\n".join(f"- [{'tercih' if k.get('tur') == 'tercih' else 'bilgi'}] {k['bilgi']}" for k in kayitlar)
+            secenekli_iste(onay, f"Hafızamda {len(kayitlar)} kayıt var", liste
+                           + "\n\nBir şeyi unutmamı istersen 'şunu unut' demen yeterli.", [], ("Tamam", "Kapat"))
+        return f"Hafızamda {len(kayitlar) - tercih} bilgi ve {tercih} tercih var; listeyi ekranda gösterdim."
+
+    hafizadan_sil.kendi_onayi = True
+    her_seyi_unut.kendi_onayi = True
 
     basliklar = {
         "bilgisayari_tani": lambda: f"Bilgisayar özeti {durum.gonderilecek_yer()} gönderilsin mi?",
@@ -484,7 +608,8 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
     araclar = [saat_ve_tarih, hava_durumu, uygulama_ac, uygulama_kapat, klasor_ac, ses_seviyesi_ayarla,
                sessize_al, sesi_yukselt, medya_kontrol, web_ara, youtube_ac, ekran_goruntusu_al,
                bilgisayari_tani, dosya_ara, klasor_listele, dosya_oku,
-               hafizaya_kaydet, hafizada_ara, hafizadan_sil, *(ek or [])]
+               hafizaya_kaydet, hafizada_ara, hafizadan_sil, her_seyi_unut, son_soyledigimi_unut,
+               hafizami_goster, *(ek or [])]
     varsayilan = lambda f: (lambda *a, **k: f"Lotus '{f.__name__}' aracını kullansın mı?")
     from . import dis_icerik
     return [dis_icerik.sar(onayli(f, onay, basliklar.get(f.__name__, varsayilan(f))), onay) for f in araclar]

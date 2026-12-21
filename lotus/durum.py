@@ -19,6 +19,9 @@ ek_talimatlar: list = []
 # Yedek beyin (Groq): şu an cevabı Groq mu yazıyor? Araçlar buna göre davranır (ör. onay başlığında "Groq'a",
 # internet aramasında Gemini'siz yol). Gemini kota beklemesindeyse arka plan işleri (günlük özet) Gemini'yi denemez.
 yedek_aktif = False
+# Unutma (lotus/unutma.py) her silmede artırır: klasik sohbet bir sonraki soruda, Canlı oturum cevaptan sonra yeniden
+# kurulur; unutulan şey eski sohbet bağlamında kalmasın.
+baglam_nesli = 0
 gemini_beklemede = lambda: False  # noqa: E731  (yedek.Yonlendirici kurulunca kendi bekleme durumunu bağlar)
 
 

@@ -75,30 +75,46 @@ class Onay:
         self._sonuc = False
         self._kilit = threading.Lock()  # aynı anda tek onay kartı
         self._sayac = 0
+        self.secimler: set = set()  # son kartta işaretlenen seçenekler (yalnız onaylandıysa dolu)
+        self._gelen_secimler: set = set()
+        self._gecerli_secenekler: set = set()
 
-    def iste(self, baslik: str, ayrinti: str, resim: str | None = None, zaman_asimi: float = 90) -> bool:
+    def iste(self, baslik: str, ayrinti: str, resim: str | None = None, zaman_asimi: float = 90,
+             secenekler: list | None = None, etiketler: tuple | None = None) -> bool:
         """resim: HUD'da gösterilecek önizleme (data:image/... URL). Dış içerik okunduktan sonra (kirli tur) kartın
-        başına uyarı eklenir."""
+        başına uyarı eklenir. secenekler: [(anahtar, etiket), ...] kartta işaretlenebilen kutular (hepsi varsayılan
+        KAPALI; sesli "evet" kutuları işaretlemez). etiketler: (evet, hayır) düğme yazıları. İşaretlenenler
+        self.secimler'de (onaylanmadıysa boş)."""
         ayrinti = _uyarili(ayrinti)
         with self._kilit:
             self._sayac += 1
             self._olay.clear()
             self._sonuc = False
+            self.secimler, self._gelen_secimler = set(), set()
+            self._gecerli_secenekler = {a for a, _ in (secenekler or [])}
             self.bekliyor = True
             onceki = self.arayuz.mevcut
             self.arayuz.durum("onay")
-            self.arayuz.onay_goster(self._sayac, baslik, ayrinti, resim)
+            if secenekler or etiketler:
+                self.arayuz.onay_goster(self._sayac, baslik, ayrinti, resim, secenekler=list(secenekler or []),
+                                        etiketler=list(etiketler) if etiketler else None)
+            else:
+                self.arayuz.onay_goster(self._sayac, baslik, ayrinti, resim)
             try:
                 cevaplandi = self._olay.wait(zaman_asimi)
-                return self._sonuc if cevaplandi else False
+                sonuc = self._sonuc if cevaplandi else False
+                self.secimler = set(self._gelen_secimler) if sonuc else set()
+                return sonuc
             finally:
                 self.bekliyor = False
                 self.arayuz.onay_gizle()
                 self.arayuz.durum(onceki)
 
-    def cevapla(self, evet: bool) -> None:
+    def cevapla(self, evet: bool, secimler=None) -> None:
         if self.bekliyor and not self._olay.is_set():  # ilk cevap geçerli; arkadan gelen bozamaz
             self._sonuc = bool(evet)
+            # yalnız bu kartta sunulan seçenekler kabul edilir
+            self._gelen_secimler = {str(s) for s in (secimler or [])} & self._gecerli_secenekler
             self._olay.set()
 
     def sesli_cevap(self, metin: str) -> bool:
@@ -115,14 +131,38 @@ class KonsolOnay(Onay):
 
     def __init__(self):
         self.bekliyor = False
+        self.secimler: set = set()
 
-    def iste(self, baslik: str, ayrinti: str, resim: str | None = None, zaman_asimi: float = 90) -> bool:
+    def iste(self, baslik: str, ayrinti: str, resim: str | None = None, zaman_asimi: float = 90,
+             secenekler: list | None = None, etiketler: tuple | None = None) -> bool:
         ayrinti = _uyarili(ayrinti)
+        self.secimler = set()
         print(f"\n[ONAY] {baslik}\n{ayrinti[:800]}{' …' if len(ayrinti) > 800 else ''}")
         try:
-            return input("Onaylıyor musun? (e/h): ").strip().lower().startswith("e")
+            if not input("Onaylıyor musun? (e/h): ").strip().lower().startswith("e"):
+                return False
+            for anahtar, etiket in secenekler or []:  # her seçenek ayrıca sorulur; varsayılan hayır
+                if input(f"  {etiket}? (e/h, varsayılan h): ").strip().lower().startswith("e"):
+                    self.secimler.add(anahtar)
+            return True
         except EOFError:
+            self.secimler = set()
             return False
+
+
+def secenekli_iste(onay, baslik: str, ayrinti: str, secenekler: list, etiketler: tuple | None = None
+                   ) -> tuple[bool, set]:
+    """Seçenekli onay kartı: (onaylandı mı, işaretlenen seçenekler). Seçenek desteklemeyen onay nesnesinde kart
+    seçeneksiz sorulur ve hiçbir seçenek işaretlenmemiş sayılır (güvenli varsayılan)."""
+    import inspect
+    try:
+        destekli = "secenekler" in inspect.signature(onay.iste).parameters
+    except (TypeError, ValueError):
+        destekli = False
+    if not destekli:
+        return bool(onay.iste(baslik, ayrinti)), set()
+    evet = bool(onay.iste(baslik, ayrinti, secenekler=secenekler, etiketler=etiketler))
+    return evet, (set(getattr(onay, "secimler", set())) if evet else set())
 
 
 def _parametreler(args, kwargs) -> str:
