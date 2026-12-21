@@ -515,6 +515,8 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         elif konusma:
             unutma.konusmayi_duzenle(konusma, sil=False)  # günlük özet ve arama bunları bir daha kullanmasın
         unutma.gecmisten_cikar(satir_eslesir)
+        from . import arama
+        arama.guncelle(konusma.keys())  # silinen/işaretlenen satırlar ve kayıtlar arama dizininden de hemen çıksın
         return cevap + unutma.baglami_yenile()
 
     def her_seyi_unut() -> str:
@@ -538,11 +540,14 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         metinler = [k["bilgi"] for k in hafiza.kayitlar]
         unutma.her_seyi_sil(hafiza)
         unutma.unutulanlara_ekle(metinler)
+        from . import arama
         if "konusma" in secilen:
             gun = unutma.tum_konusmalari_sil()
+            arama.dizini_sil()  # arama dizini de tamamen silinir
             cevap = f"Her şeyi unuttum: {adet} kayıt ve {gun} günlük konuşma kaydı silindi."
         else:
             unutma.tum_konusmalari_isaretle()
+            arama.guncelle([p.stem for p in unutma._gun_dosyalari()], buyuk=True)
             cevap = f"Her şeyi unuttum: {adet} kayıt silindi. Konuşma kayıtları diskte duruyor ama artık kullanmıyorum."
         return cevap + unutma.baglami_yenile()
 
@@ -572,6 +577,8 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
             unutma.unutulanlara_ekle([k["bilgi"] for k in silinen])
         bugun = unutma.simdi()
         unutma.ozetleri_temizle([bugun], lambda m: unutma.satir_eslesir(m, [], [soz]))
+        from . import arama
+        arama.guncelle([bugun])
         parca = ["Son söylediğini unuttum"]
         parca.append("konuşma kaydından sildim" if diskten else "konuşma kaydında bulamadım")
         if silinen:

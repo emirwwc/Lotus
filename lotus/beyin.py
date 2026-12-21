@@ -73,8 +73,9 @@ Anlık duygular (ekrandaki nilüferin yüzü):
 
 Oturum başlangıcı: {tarih}
 
-Kullanıcı hakkında hatırladıkların (aklında olmayan bir şey sorulursa önce hafizada_ara kullan, yoksa bilmediğini
-söyle; tercihlere her zaman uy, çelişirse en yenisi geçerli):
+Kullanıcı hakkında hatırladıkların (aklında olmayan bir şey sorulursa önce hafizada_ara kullan; konuşma ya da hafıza
+aramasında sonuç çıkmazsa bir kez eşanlamlı ya da başka kelimelerle yeniden ara, yine yoksa bilmediğini söyle;
+tercihlere her zaman uy, çelişirse en yenisi geçerli):
 {hafiza}
 
 Son konuşmalarınız (bağlam için):

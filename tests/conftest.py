@@ -95,3 +95,11 @@ def _dis_icerik_temiz():
     dis_icerik.sifirla()
     yield
     dis_icerik.sifirla()
+
+
+@pytest.fixture(autouse=True)
+def _arama_dizini_test_basina(tmp_path, monkeypatch):
+    """Arama dizini (lotus/arama.py) her testte kendi geçici dosyasını kullanır; testler birbirini etkilemez."""
+    from lotus import arama
+    monkeypatch.setattr(arama, "DOSYA", tmp_path / "arama_dizini" / "arama.db")
+    monkeypatch.setattr(arama, "_fts_yok", False)

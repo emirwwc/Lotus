@@ -63,20 +63,22 @@ _SORU_KELIMELERI = frozenset(
 
 
 def kokler(metin: str) -> set:
-    """Arama kökleri: sade yazım, soru/dolgu kelimeleri atılır, uzun kelimelerin ilk 4 harfi (kitap/kitabı,
-    kedimin/kedisinin aynı köke düşer)."""
-    sonuc = set()
-    for k in re.findall(r"\w+", tr_sade(metin or "")):
-        if len(k) < 3 or k in _SORU_KELIMELERI:
-            continue
-        sonuc.add(k[:4] if len(k) >= 5 else k)
-    return sonuc
+    """Arama kökleri (tek arama yolu: lotus/arama.py kök bulucusu): soru/dolgu kelimeleri atılır, ekler ve ünsüz
+    yumuşaması çözülür (kitap/kitabı, kedimin/kedisinin aynı köke düşer)."""
+    from . import arama
+    return {k for k in arama.kokler(metin or "", sorgu=True) if k not in _SORU_KELIMELERI}
+
+
+def metin_kokleri(metin: str) -> list:
+    """Bir kaydın/satırın kökleri (sorgu kökleriyle önek olarak karşılaştırılır)."""
+    from . import arama
+    return arama.kokler(metin or "")
 
 
 def _puan(sorgu_kokleri: set, metin: str) -> int:
     if not sorgu_kokleri:
         return 0
-    kelimeler = re.findall(r"\w+", tr_sade(metin))
+    kelimeler = metin_kokleri(metin)
     return sum(1 for kok in sorgu_kokleri if any(w.startswith(kok) for w in kelimeler))
 
 
@@ -94,11 +96,14 @@ def _kisalt(metin: str, sinir: int) -> str:
 
 
 def ara(kayitlar: list, sorgu: str, adet: int = ARAMA_ADET) -> list:
-    """Sorguyla en çok kök paylaşan kayıtlar (en az biri), eşitlikte en yeni önce."""
-    kk = kokler(sorgu)
-    puanli = [(p, _sira(k), k) for k in kayitlar if isinstance(k, dict) and (p := _puan(kk, k.get("bilgi", ""))) > 0]
-    puanli.sort(key=lambda x: (x[0], x[1]), reverse=True)
-    return [k for _, _, k in puanli[:adet]]
+    """Hafızada arama: konuşma aramasıyla aynı kök bulucu ve BM25 (lotus/arama.py); eşitlikte en yeni önce."""
+    from . import arama
+    kk = sorted(kokler(sorgu))
+    if not kk:
+        return []
+    belgeler = [{"kayit": k, "gun": _sira(k), "kokler": metin_kokleri(k.get("bilgi", ""))}
+                for k in kayitlar if isinstance(k, dict) and str(k.get("bilgi", "")).strip()]
+    return [b["kayit"] for _, b in arama._bm25(belgeler, kk)[:adet]]
 
 
 def talimat_metni(kayitlar: list, baglam: str = "", butce: int = BUTCE) -> str:

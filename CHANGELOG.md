@@ -23,6 +23,13 @@
 - **"Hakkımda ne biliyorsun":** Hafızadaki her şey ekranda bir kartta gösteriliyor (sesli okunmuyor). Unutma komutları deneme modunda da çalışıyor.
 - Onay kartlarında artık işaretlenebilen seçenekler var; hepsi varsayılan kapalı ve sesli "evet" onları işaretlemiyor.
 
+### Arama
+- **Geçmiş araması Türkçe biliyor:** "kitap" artık "kitabı öner"i, "koşmak" "koşuya çıkacağım"ı, "kediden" "kedim"i buluyor (ekler ve ünsüz yumuşaması). Birden çok kelimeli sorularda kelimelerden biri geçen sonuçlar da geliyor ve en ilgili 10 sonuç gün ve saatiyle sıralanıyor.
+- **Hafıza araması da aynı yoldan geçiyor:** "hatırlıyor musun" soruları konuşma aramasıyla aynı kök bulucuyu ve sıralamayı kullanıyor. Bir şey bulunamazsa Lotus bir kez başka kelimelerle yeniden arıyor, yine yoksa bilmediğini söylüyor.
+- **Tarihle arama:** "dün", "geçen hafta", "bu ay", "geçen ay", "Kasım'da", "3 gün önce" gibi ifadeler tarih süzgecine çevriliyor.
+- **Özetler ve hafıza da aranıyor;** her sonucun türü yazıyor (konuşma, günlük özet, hafıza). Okunan bir içerikten gelen satırlar "dış içerik" diye işaretleniyor. 90 günlük sınır kalktı.
+- **Hızlı ve gizli dizin:** Arama için `veri\arama.db` dizini kuruluyor (yalnız kelime kökleri ve satır konumu; asıl kayıt yine konuşma dosyaları). Unutulan, silinen ya da "her şeyi unut" ile kaldırılan bilgiler dizinden de hemen ve iz bırakmadan siliniyor; dizin bozulursa kendiliğinden yeniden kuruluyor. Unutulan satırlar aramada hiçbir zaman dönmüyor.
+
 ### Düzeltmeler
 - **Hafıza ve notlar artık yarım kalan bir yazımda kaybolmuyor.** Hafıza, notlar, günlük özetler, hatırlatıcılar, kişilik ve kelime defteri ayarları ile pencere ayarları önce geçici bir dosyaya yazılıyor, sonra eskisinin yerine geçiyor; her dosyanın bir de yedeği (`.bak`) tutuluyor. Dosya bozulursa Lotus artık boş başlayıp üzerine yazmıyor: yedekten açıyor, yedek de bozuksa bozuk dosyayı `.bozuk-<tarih>` adıyla kenara alıyor ve bunu ekranda söylüyor. Silinen bir bilgi ya da not yedekte de kalmıyor.
 

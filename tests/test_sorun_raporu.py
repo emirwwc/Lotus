@@ -296,6 +296,7 @@ _LOG_GUVENLI = {
     ("kalici.py", "%s ve yedeği bozuk, boş başlanıyor"): "Lotus veri dosyasının adı",
     ("hafiza.py", "Hafızada okunamayan %d kayıt atlandı"): "yalnız sayı",
     ("hafiza.py", "Hafıza yeni biçime yazılamadı (bir sonraki kayıtta denenecek)"): "sabit metin",
+    ("arama.py", "Arama dizini açılamadı (%s); yeniden kuruluyor"): "yalnız hata türünün adı",
     ("kalici.py", "Bozuk dosya kenara alınamadı: %s"): "Lotus veri dosyasının adı",
     ("kalici.py", "%s bozuk bulundu, yedekten açıldı"): "Lotus veri dosyasının adı",
     ("kalici.py", "%s yedekten geri yazılamadı"): "Lotus veri dosyasının adı",

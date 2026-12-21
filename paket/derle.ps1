@@ -17,6 +17,9 @@ $anahtar = (& $py -c "import sys; sys.path.insert(0, '.'); from pathlib import P
 & (Join-Path $PSScriptRoot "gizlilik_kontrolu.ps1") -Klasor dist\Lotus -Anahtar $anahtar
 # NVIDIA ekran kartı kütüphaneleri (cuDNN/cuBLAS) pakete girmiş mi? Girdiyse derleme durur (exe işlemciyle çalışır).
 & (Join-Path $PSScriptRoot "nvidia_kontrolu.ps1") -Klasor dist\Lotus
+# Arama dizini: paketteki SQLite'ta FTS5 var mı? (yoksa Lotus düz aramaya düşer; derleme yine de durur)
+& $py (Join-Path $PSScriptRoot "fts5_kontrolu.py") dist\Lotus\_internal
+if ($LASTEXITCODE -ne 0) { throw "Paketteki SQLite'ta FTS5 yok." }
 
 # BENI_OKU.txt'nin sonundaki geliştirici bölümü (Sandbox denemesi) pakete girmez
 $beniOku = (Get-Content paket\BENI_OKU.txt -Raw -Encoding UTF8) -split '(?m)^##### GELISTIRICI'

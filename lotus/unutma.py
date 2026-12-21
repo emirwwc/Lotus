@@ -105,7 +105,8 @@ def sorgu_kokleri(sorgu: str) -> list:
 
 
 def _kelimeler(metin: str) -> list:
-    return re.findall(r"\w+", hm.tr_sade(metin or ""))
+    """Metnin kökleri (sorgu kökleriyle aynı kök bulucudan: lotus/arama.py)."""
+    return hm.metin_kokleri(metin)
 
 
 def _hepsi_var(kokler, metin: str) -> bool:
