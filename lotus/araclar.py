@@ -427,18 +427,30 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         except OSError as e:
             return Hata(f"Okunamadı: {e}")
 
-    def hafizaya_kaydet(bilgi: str) -> str:
-        """Kullanıcı hakkında kalıcı olarak hatırlanması gereken bir bilgiyi kaydeder
-        (adı, tercihleri, önemli tarihler vb.). Kullanıcı 'bunu hatırla' dediğinde veya önemli bir bilgi verdiğinde kullan.
-        Şifre, PIN, kimlik/kart numarası, IBAN gibi hassas bilgiler kaydedilmez."""
+    def hafizaya_kaydet(bilgi: str, tur: str = "bilgi", konu: str = "") -> str:
+        """Kullanıcı hakkında kalıcı olarak hatırlanması gereken bir bilgiyi ya da tercihi kaydeder. Kullanıcı 'bunu
+        hatırla' dediğinde veya önemli bir bilgi verdiğinde kullan. Şifre, PIN, kimlik/kart numarası, IBAN gibi hassas
+        bilgiler kaydedilmez.
+        tur: 'tercih' (hitap şekli, sevdiği/sevmediği şeyler, senden beklediği davranış: 'kısa cevap ver',
+        'bana Emir de', 'caz sevmez') ya da 'bilgi' (kullanıcı hakkında bir gerçek: kedisinin adı, doğum günü).
+        konu: tercihin kısa konusu ('hitap', 'cevap uzunluğu', 'müzik zevki'); aynı konudaki eski tercihin yerine
+        geçer. Bilgide ya da emin değilsen boş metin."""
         if not bilgi.strip():
             return Hata("Kaydedilecek bir bilgi yok.")
         from . import dis_icerik
         kaynak = "onayli_dis" if dis_icerik.kirli() else "kullanici"  # kirliyken buraya yalnız onayla gelinir
-        if not hafiza.ekle(bilgi, kaynak):  # Hafiza.ekle hassas bilgiyi (şifre/PIN, kimlik, kart, IBAN) reddeder
+        tur = (tur or "").strip().lower()
+        tur = "tercih" if tur.startswith("tercih") else "bilgi"
+        if not hafiza.ekle(bilgi, kaynak, tur, konu or ""):  # hassas bilgiyi (şifre/PIN, kimlik, kart, IBAN) reddeder
             return Hata("Bu bilgi hassas olduğu için (şifre/PIN, kimlik ya da kart numarası, IBAN) güvenlik "
                         "nedeniyle hafızaya alınmadı. Kullanıcıya bunu kısaca söyle; böyle bilgileri bir şifre "
                         "yöneticisinde saklamasını öner.")
+        islem = getattr(hafiza, "son_islem", "")
+        if islem == "guncellendi":
+            return "Bu zaten hafızadaydı; tarihini yeniledim."
+        if islem == "degistirildi":
+            eski = "; ".join(getattr(hafiza, "son_silinen", []))
+            return f"Kaydedildi; aynı konudaki önceki tercihin yerine geçti (silinen: {eski})."
         return "Kaydedildi."
 
     def hafizadan_sil(anahtar_kelime: str) -> str:

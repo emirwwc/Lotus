@@ -294,6 +294,8 @@ _LOG_GUVENLI = {
     ("mikrofon.py", "Mikrofon açılamadı: %s (%s)"): "durum kodu (izin_yok/yok/mesgul/hata), hata türü",
     # kalici.py: yalnız Lotus'un kendi veri dosyasının adı (hafiza.json, notlar.json...; yol ya da içerik değil)
     ("kalici.py", "%s ve yedeği bozuk, boş başlanıyor"): "Lotus veri dosyasının adı",
+    ("hafiza.py", "Hafızada okunamayan %d kayıt atlandı"): "yalnız sayı",
+    ("hafiza.py", "Hafıza yeni biçime yazılamadı (bir sonraki kayıtta denenecek)"): "sabit metin",
     ("kalici.py", "Bozuk dosya kenara alınamadı: %s"): "Lotus veri dosyasının adı",
     ("kalici.py", "%s bozuk bulundu, yedekten açıldı"): "Lotus veri dosyasının adı",
     ("kalici.py", "%s yedekten geri yazılamadı"): "Lotus veri dosyasının adı",

@@ -493,7 +493,10 @@ def test_eski_hafiza_kayitlari_bozulmaz(gecici_yollar):
     assert h.ozet() == "- Kedileri sever (2026-01-01)"
     h.ekle("Çay sever")
     kayitlar = json.loads(hm.DOSYA.read_text(encoding="utf-8"))
-    assert kayitlar[0] == {"bilgi": "Kedileri sever", "tarih": "2026-01-01"}  # eski kayıt aynen
+    # 1.4.0: eski kayıt dönüştürülür; metni ve tarihi aynen kalır, yeni alanlar eklenir
+    assert {k: kayitlar[0][k] for k in ("bilgi", "tarih", "tur", "kaynak")} == {
+        "bilgi": "Kedileri sever", "tarih": "2026-01-01", "tur": "bilgi", "kaynak": "kullanici"}
+    assert kayitlar[0]["id"] and kayitlar[0]["guncelleme"] == "2026-01-01"
     assert kayitlar[1]["kaynak"] == "kullanici"
     h.ekle("x bilgisi", "uydurma")
     assert h.kayitlar[-1]["kaynak"] == "kullanici"

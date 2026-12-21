@@ -308,7 +308,7 @@ def test_hafiza_ekle_reddederse_arac_hassas_mesaji_doner(monkeypatch):
     """Karar Hafiza.ekle'de: ekle False döndürdüğünde araç (kendi ayrı kontrolü olmadan) modele bunu bildirir."""
     from lotus.araclar import araclari_olustur
     h = Hafiza()
-    monkeypatch.setattr(h, "ekle", lambda bilgi, kaynak="kullanici": False)
+    monkeypatch.setattr(h, "ekle", lambda bilgi, *a, **k: False)
     kaydet = {f.__name__: f for f in araclari_olustur(h, None)}["hafizaya_kaydet"]
     cevap = kaydet("tamamen masum görünen bilgi")
     assert isinstance(cevap, Hata) and "güvenlik nedeniyle hafızaya alınmadı" in cevap

@@ -9,6 +9,12 @@
 - **Okunan bir içerikten sonra VS Code'a** (ve türevlerine) yazı yazılmıyor, tuş basılmıyor: içindeki terminal ayrı bir pencere olmadığı için ayırt edilemiyor.
 - **Windows ile açılma artık kabuk kullanmıyor:** ayar kayıt defterindeki Run anahtarına yazılıyor. Eski sürümlerin Başlangıç klasörüne koyduğu Lotus kısayolu kendiliğinden bu yönteme taşınıyor, böylece Lotus iki kez açılmıyor.
 
+### Hafıza
+- **Bilgi ve tercih ayrımı:** Lotus artık hitap şeklini, sevdiğin ya da sevmediğin şeyleri ve ondan beklediğin davranışı ("kısa cevap ver", "bana Emir de") *tercih* olarak, geri kalanını *bilgi* olarak saklıyor. Her kaydın kalıcı bir kimliği, ilk kayıt ve son güncelleme tarihi var.
+- **Aynı bilgi iki kez kaydedilmiyor:** Bir bilgiyi yeniden söylersen yeni kayıt açılmıyor, yalnız tarihi yenileniyor.
+- **Çelişen tercihte son söylenen geçerli:** "Kısa cevap ver" dedikten sonra "uzun anlat" dersen eski tercih siliniyor (yedekte de kalmıyor).
+- **Eski hafıza güvende:** 1.3.0'ın hafızası ilk açılışta yeni biçime dönüştürülüyor; dönüşümden önceki hali bir kez `hafiza.json.1.3.bak` olarak saklanıyor. 1.3.0'a geri dönersen yeni dosyayı sorunsuz açıyor.
+
 ### Düzeltmeler
 - **Hafıza ve notlar artık yarım kalan bir yazımda kaybolmuyor.** Hafıza, notlar, günlük özetler, hatırlatıcılar, kişilik ve kelime defteri ayarları ile pencere ayarları önce geçici bir dosyaya yazılıyor, sonra eskisinin yerine geçiyor; her dosyanın bir de yedeği (`.bak`) tutuluyor. Dosya bozulursa Lotus artık boş başlayıp üzerine yazmıyor: yedekten açıyor, yedek de bozuksa bozuk dosyayı `.bozuk-<tarih>` adıyla kenara alıyor ve bunu ekranda söylüyor. Silinen bir bilgi ya da not yedekte de kalmıyor.
 
