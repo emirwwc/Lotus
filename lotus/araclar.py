@@ -38,8 +38,7 @@ HAVA_KODLARI = {
 UYGULAMALAR = {
     "not defteri": "notepad", "notepad": "notepad", "hesap makinesi": "calc",
     "paint": "mspaint", "dosya gezgini": "explorer", "gezgin": "explorer",
-    "görev yöneticisi": "taskmgr", "ayarlar": "ms-settings:", "komut istemi": "cmd",
-    "powershell": "powershell", "chrome": "chrome", "edge": "msedge", "spotify": "spotify:",
+    "görev yöneticisi": "taskmgr", "ayarlar": "ms-settings:", "chrome": "chrome", "edge": "msedge", "spotify": "spotify:",
     "vs code": "code", "visual studio code": "code",
 }
 
@@ -222,13 +221,17 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
                 f"rüzgar saatte {round(c['wind_speed_10m'])} km. Bugün: {gun(0)}. Yarın: {gun(1)}.")
 
     def uygulama_ac(ad: str) -> str:
-        """Bilgisayarda bir uygulamayı açar (ör. 'chrome', 'not defteri', 'spotify', 'discord')."""
+        """Bilgisayarda bir uygulamayı açar (ör. 'chrome', 'not defteri', 'spotify', 'discord').
+        Komut istemi, PowerShell ve terminal güvenlik nedeniyle açılmaz."""
+        from . import kapilar
         anahtar = ad.lower().strip()
+        if kapilar.kabuk_adi_mi(anahtar):
+            return Hata(kapilar.KABUK_RED)
         try:
             if anahtar in UYGULAMALAR:
                 os.startfile(UYGULAMALAR[anahtar])
                 return f"{ad} açıldı."
-            kisayollar = _kisayollar()
+            kisayollar = {k: p for k, p in _kisayollar().items() if not kapilar.kisayol_kabuga_mi(p)}
             aday = next((k for k in kisayollar if anahtar in k), None)
             if not aday:
                 yakin = difflib.get_close_matches(anahtar, kisayollar.keys(), n=1, cutoff=0.6)
@@ -265,22 +268,25 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
     def klasor_ac(ad_veya_yol: str) -> str:
         """Bir klasörü dosya gezgininde açar. 'indirilenler', 'masaüstü', 'belgeler', 'resimler',
         'müzik', 'videolar', 'projeler' gibi bilinen adlar ya da tam bir yol (ör. D:\\Projeler) olabilir."""
+        from . import kapilar
         metin = ad_veya_yol.lower().strip()
         yol = Path(ad_veya_yol.strip())
+        if kapilar.calistirilabilir_mi(yol):  # klasör adı gibi görünse de program/betik/kısayol açılmaz
+            return Hata(kapilar.acma_engeli(yol))
         if yol.is_absolute() or yol.drive:  # tam yol verildi: bilinen adlara bakılmaz ('D:\\Projeler\\Lotus')
             if yol.is_dir():
-                os.startfile(yol)
+                kapilar.ac(yol)
                 return f"{yol} açıldı."
             return f"'{ad_veya_yol}' klasörünü bulamadım."
         for adlar, yollar in KLASORLER.items():
             if any(a in metin for a in adlar):
                 yol = _ilk_var_olan(yollar)
                 if yol:
-                    os.startfile(yol)
+                    kapilar.ac(yol)
                     return f"{yol} açıldı."
         yol = Path(ad_veya_yol.strip())
         if yol.is_dir():
-            os.startfile(yol)
+            kapilar.ac(yol)
             return f"{yol} açıldı."
         return f"'{ad_veya_yol}' klasörünü bulamadım."
 

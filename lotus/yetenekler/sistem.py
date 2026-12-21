@@ -2,7 +2,6 @@
 import ctypes
 import logging
 import os
-import subprocess
 import sys
 import threading
 import time
@@ -14,7 +13,12 @@ import psutil
 from .. import config, durum
 
 u = ctypes.windll.user32
+# Eski sürümlerin (1.3.0 ve öncesi) Başlangıç klasörüne koyduğu kısayol: yalnız taşımak/kaldırmak için
 BASLANGIC = Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs/Startup" / "Lotus.lnk"
+# Windows ile açılma artık kabuksuz: HKCU\...\Run altında "Lotus" değeri (PowerShell/COM kısayolu yok)
+RUN_ANAHTARI = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_ADI = "Lotus"
+_kayit_defteri = None  # testler için sahte winreg (gerçek kayıt defterine yazılmasın)
 
 
 class Sistem:
@@ -35,6 +39,10 @@ class Sistem:
         psutil.cpu_percent(None)
 
     def basla(self) -> None:
+        try:
+            eski_kisayolu_tasi()  # 1.3.0 ve öncesinden: Başlangıç kısayolu -> Run değeri
+        except Exception:  # noqa: BLE001  açılışı durdurmasın
+            logging.warning("Eski Başlangıç kısayolu taşınamadı")
         threading.Thread(target=self._gosterge_dongusu, daemon=True).start()
         if config.OTOMATIK_OYUN_MODU:
             threading.Thread(target=self._oyun_dongusu, daemon=True).start()
@@ -144,23 +152,110 @@ class Sistem:
 
         def windows_ile_acilsin(acik: bool) -> str:
             """Lotus'un bilgisayar açılınca kendiliğinden (küçültülmüş) başlayıp başlamayacağını ayarlar."""
+            onceki = baslangicta_acik_mi()
+            try:
+                if acik:
+                    baslangica_ekle()
+                else:
+                    baslangictan_kaldir()
+            except OSError as e:
+                logging.warning("Windows açılış ayarı değiştirilemedi: %s", type(e).__name__)
+                return "Windows açılış ayarını değiştiremedim (kayıt defterine yazılamadı)."
+            eski_kisayolu_kaldir()  # eski sürümün kısayolu kalırsa Lotus iki kez açılırdı
             if acik:
-                baslangic_kisayolu_olustur()
-                return "Lotus artık Windows açılınca kendiliğinden başlayacak."
-            BASLANGIC.unlink(missing_ok=True)
-            return "Lotus artık Windows açılınca başlamayacak."
+                return ("Lotus zaten Windows açılınca başlıyordu." if onceki
+                        else "Lotus artık Windows açılınca kendiliğinden başlayacak.")
+            return ("Lotus zaten Windows açılınca başlamıyordu." if not onceki
+                    else "Lotus artık Windows açılınca başlamayacak.")
 
         return [sistem_durumu, agir_programlar, oyun_modu_ayarla, windows_ile_acilsin]
 
 
-def baslangic_kisayolu_olustur() -> None:
-    if config.PAKET:  # .exe: kısayol doğrudan Lotus.exe'yi açar
-        hedef, argumanlar, klasor, simge = Path(sys.executable), "--arka-plan", Path(sys.executable).parent, Path(sys.executable)
-    else:
-        hedef, argumanlar = Path(sys.executable).with_name("pythonw.exe"), "main.py --arka-plan"
-        klasor, simge = config.KOK, config.KAYNAK / "ui" / "lotus.ico"
-    komut = (f"$k=(New-Object -ComObject WScript.Shell).CreateShortcut('{BASLANGIC}');"
-             f"$k.TargetPath='{hedef}';$k.Arguments='{argumanlar}';$k.WorkingDirectory='{klasor}';"
-             f"$k.IconLocation='{simge}';$k.Save()")
-    subprocess.run(["powershell", "-NoProfile", "-Command", komut], check=True,
-                   creationflags=subprocess.CREATE_NO_WINDOW, capture_output=True)
+def _reg():
+    if _kayit_defteri is not None:
+        return _kayit_defteri
+    import winreg
+    return winreg
+
+
+def baslangic_komutu() -> str:
+    """Run değerine yazılacak komut: .exe'de Lotus.exe, kaynak koddan pythonw.exe main.py (eski kısayolun karşılığı;
+    çalışma klasörü gerekmez, main.py tam yoluyla verilir). Yollar tırnaklı (boşluklu klasörler)."""
+    if config.PAKET:
+        return f'"{Path(sys.executable)}" --arka-plan'
+    return f'"{Path(sys.executable).with_name("pythonw.exe")}" "{config.KOK / "main.py"}" --arka-plan'
+
+
+def baslangic_degeri() -> str | None:
+    """Run altındaki "Lotus" değeri (yoksa None)."""
+    r = _reg()
+    try:
+        with r.OpenKey(r.HKEY_CURRENT_USER, RUN_ANAHTARI, 0, r.KEY_READ) as k:
+            deger, _ = r.QueryValueEx(k, RUN_ADI)
+            return str(deger) if deger else None
+    except OSError:  # anahtar ya da değer yok
+        return None
+
+
+def baslangicta_acik_mi() -> bool:
+    """Windows ile açılma açık mı (durum Run değerinden okunur)."""
+    return baslangic_degeri() is not None
+
+
+def baslangica_ekle() -> None:
+    r = _reg()
+    with r.CreateKeyEx(r.HKEY_CURRENT_USER, RUN_ANAHTARI, 0, r.KEY_SET_VALUE) as k:
+        r.SetValueEx(k, RUN_ADI, 0, r.REG_SZ, baslangic_komutu())
+
+
+def baslangictan_kaldir() -> None:
+    r = _reg()
+    try:
+        with r.OpenKey(r.HKEY_CURRENT_USER, RUN_ANAHTARI, 0, r.KEY_SET_VALUE) as k:
+            r.DeleteValue(k, RUN_ADI)
+    except FileNotFoundError:
+        pass
+
+
+def _kisayol_turu(yol: Path = None) -> str | None:
+    """Başlangıç klasöründeki Lotus.lnk'yi Lotus mu koymuş? "exe" / "kaynak" ya da None (başkasının kısayolu ya da
+    okunamadı). Eski sürüm kısayolu hedef olarak Lotus.exe ya da pythonw.exe + main.py ve '--arka-plan' taşır."""
+    yol = yol or BASLANGIC
+    try:
+        veri = yol.read_bytes()[:65536].lower()
+    except OSError:
+        return None
+    metin = veri.decode("latin-1") + " " + veri.decode("utf-16-le", errors="ignore")
+    if "--arka-plan" not in metin:
+        return None
+    if "lotus.exe" in metin:
+        return "exe"
+    if "pythonw.exe" in metin and "main.py" in metin:
+        return "kaynak"
+    return None
+
+
+def eski_kisayolu_kaldir() -> bool:
+    """Eski sürümün Başlangıç kısayolunu (yalnız Lotus'a aitse) kaldırır. Kaldırdıysa True."""
+    if _kisayol_turu() is None:
+        return False
+    try:
+        BASLANGIC.unlink()
+        return True
+    except OSError:
+        logging.warning("Eski Başlangıç kısayolu kaldırılamadı")
+        return False
+
+
+def eski_kisayolu_tasi() -> None:
+    """Açılışta: eski sürümün kısayolu bu Lotus'unsa (exe/kaynak aynı) seçim Run değerine taşınır ve kısayol
+    kaldırılır. Başka bir kopyanın (ör. exe kısayolu, kaynak koddan çalışırken) kısayoluna dokunulmaz."""
+    tur = _kisayol_turu()
+    if tur is None or tur != ("exe" if config.PAKET else "kaynak"):
+        return
+    try:
+        baslangica_ekle()  # önce yeni yöntem; yazılamazsa kısayol kalır (seçim kaybolmasın)
+    except OSError:
+        logging.warning("Windows açılış ayarı taşınamadı")
+        return
+    eski_kisayolu_kaldir()

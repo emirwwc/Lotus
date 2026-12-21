@@ -287,7 +287,10 @@ def varsayilan_sesli_olabilir() -> bool:
 
 def _tarayicida_ac(adres: str) -> None:
     import webbrowser
-    webbrowser.open(adres)
+
+    from . import kapilar
+    if kapilar.guvenli_adres_mi(adres):  # webbrowser.open yerel bir yolu (program) da açabilir
+        webbrowser.open(adres)
 
 
 SOZLU_BILDIRIM = "Yeni sürümüm çıktı, ekranda detayı var."

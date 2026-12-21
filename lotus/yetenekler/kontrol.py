@@ -6,6 +6,7 @@ from ctypes import wintypes
 import keyboard
 import pyperclip
 
+from .. import kapilar
 from ..onay import Hata
 
 u = ctypes.windll.user32
@@ -75,6 +76,13 @@ def _one_getir(h) -> None:
     time.sleep(0.25)
 
 
+def _pencere_engeli(h):
+    """Bu pencereye yazı/tuş gönderilmemeliyse kullanıcıya söylenecek Hata, yoksa None."""
+    from .. import dis_icerik
+    ne = kapilar.yasak_pencere(h, kirli=dis_icerik.kirli())
+    return Hata(kapilar.PENCERE_RED.format(ne=ne)) if ne else None
+
+
 def araclar() -> list:
     def pano_oku() -> str:
         """Panoya kopyalanmış metni okur (kullanıcı 'kopyaladığım şeye bak', 'panodakini düzelt' dediğinde).
@@ -89,11 +97,18 @@ def araclar() -> list:
         return "Panoya kopyalandı."
 
     def yazi_yaz(metin: str) -> str:
-        """Kullanıcının çalıştığı pencereye (Lotus hariç en öndeki) klavyeyle yazı yazar."""
+        """Kullanıcının çalıştığı pencereye (Lotus hariç en öndeki) klavyeyle yazı yazar. Konsol/terminal, Çalıştır
+        kutusu, Başlat araması, Dosya Gezgini ve Görev Yöneticisi'ne güvenlik nedeniyle yazmaz."""
         h = hedef_pencere()
         if not h:
             return Hata("Yazı yazılacak bir pencere bulamadım.")
+        engel = _pencere_engeli(h)
+        if engel:
+            return engel
         _one_getir(h)
+        engel = _pencere_engeli(u.GetForegroundWindow())  # öne gelen pencere değiştiyse (ör. Başlat açıldı)
+        if engel:
+            return engel
         keyboard.write(metin, delay=0.004)
         return f"'{_baslik(h)}' penceresine yazıldı."
 
@@ -104,9 +119,18 @@ def araclar() -> list:
             keyboard.parse_hotkey(kombinasyon)
         except ValueError:
             return Hata(f"'{kombinasyon}' geçerli bir tuş kombinasyonu değil.")
+        neden = kapilar.yasak_tus(kombinasyon)
+        if neden:
+            return Hata(kapilar.TUS_RED.format(neden=neden))
         h = hedef_pencere()
+        engel = _pencere_engeli(h)
+        if engel:
+            return engel
         if h:
             _one_getir(h)
+            engel = _pencere_engeli(u.GetForegroundWindow())
+            if engel:
+                return engel
         keyboard.send(kombinasyon)
         return f"{kombinasyon} basıldı" + (f" ('{_baslik(h)}')." if h else ".")
 

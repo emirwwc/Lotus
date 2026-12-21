@@ -644,6 +644,9 @@ def _videoyu_ac(url: str, baslik: str) -> str:
             nasil = "önceki video sekmesi kapatıldı"
     once = {_kimlik(s) for _, s in tarayici_sekmeleri()} - {None}
     _son_video.update(baslik=baslik, kimlik=None)
+    from .. import kapilar
+    if not kapilar.guvenli_adres_mi(url):
+        return "açılmadı (adres http(s) değil)"
     webbrowser.open(url)
     threading.Thread(target=_yeni_sekmeyi_kaydet, args=(once, baslik), daemon=True, name="video-sekmesi").start()
     return nasil

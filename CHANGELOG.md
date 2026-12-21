@@ -1,5 +1,14 @@
 # Değişiklikler
 
+## Yayımlanmamış
+
+### Güvenlik (davranış değişikliği)
+- **Lotus artık hiçbir yoldan terminal açmıyor.** Komut istemi, PowerShell, Windows Terminal ve PowerShell ISE açılmıyor. Benzer bir ad söylendiğinde ya da hedefi bunlardan biri ya da bir betik dosyası olan Başlat menüsü kısayollarında da açılmıyor. Lotus "Bunu güvenlik nedeniyle açmıyorum" diyor.
+- **Yazı yazma ve tuşa basma** artık konsol ve terminal pencerelerine, Çalıştır kutusuna, Başlat menüsü aramasına, Dosya Gezgini'ne ve Görev Yöneticisi'ne yapılmıyor; bu pencerelerden komut çalıştırılabiliyordu. Win+R ve Win+X basılmıyor. Windows tuşlu bir kısayoldan sonra başka tuş basılmıyor.
+- **Program ve betik dosyaları açılmıyor:** `.exe`, `.bat`, `.cmd`, `.ps1`, `.vbs`, `.js`, `.msi`, `.lnk`, `.reg` gibi dosyaları Lotus hiçbir araçla açmıyor ve çalıştırmıyor. Tarayıcıda yalnız `http`/`https` adresleri açılıyor.
+- **Okunan bir içerikten sonra VS Code'a** (ve türevlerine) yazı yazılmıyor, tuş basılmıyor: içindeki terminal ayrı bir pencere olmadığı için ayırt edilemiyor.
+- **Windows ile açılma artık kabuk kullanmıyor:** ayar kayıt defterindeki Run anahtarına yazılıyor. Eski sürümlerin Başlangıç klasörüne koyduğu Lotus kısayolu kendiliğinden bu yönteme taşınıyor, böylece Lotus iki kez açılmıyor.
+
 ## 1.3.0 — 21 Aralık 2026
 
 ### Kısaca

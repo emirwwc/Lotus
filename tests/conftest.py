@@ -70,6 +70,17 @@ def _internet_yok(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect_ex", engelle)
 
 
+@pytest.fixture(autouse=True)
+def _kayit_defterine_yazma_yok(monkeypatch):
+    """Testler gerçek kayıt defterine yazamaz/silemez (Windows açılış ayarı gibi). Okuma serbest."""
+    import winreg
+
+    def engelle(*a, **k):
+        raise RuntimeError("Testte gerçek kayıt defterine yazma girişimi")
+    for ad in ("SetValueEx", "SetValue", "CreateKey", "CreateKeyEx", "DeleteValue", "DeleteKey", "DeleteKeyEx"):
+        monkeypatch.setattr(winreg, ad, engelle)
+
+
 @pytest.fixture
 def notr_klasor(tmp_path_factory):
     """Adında hassas kelime geçmeyen geçici klasör (pytest test adını klasör adına koyar; 'password' gibi bir
