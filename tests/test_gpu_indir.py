@@ -735,3 +735,77 @@ def test_paket_nvidia_dll_icermez_kontrolu_derlemede():
     assert "nvidia_kontrolu.ps1" in derle
     spec = (KOK / "paket" / "lotus.spec").read_text(encoding="utf-8")
     assert '"nvidia"' in spec and "nvidia_mi" in spec
+
+
+# ---------------------------------------------------------------- doğrulama dalları (kapsam çalışması)
+
+
+def test_diskteki_tam_dosya_hash_dogruysa_yeniden_indirilmez(ortam):
+    """Önceki denemede inip doğrulanmış (ama açılmamış) .whl: ağ isteği yapılmaz."""
+    indirme = ortam.kok / "indirme"
+    indirme.mkdir(parents=True)
+    for t in ortam.paketler:
+        (indirme / t.dosya).write_bytes(ortam.dosyalar[t.url])
+    g = ortam()
+    assert bitir(g)["kod"] == "yeniden_baslat" and g.sunucu.istekler == []
+
+
+def test_diskteki_dosya_bozulmussa_silinir_ve_yeniden_indirilir(ortam):
+    """Diskteki .whl değiştirilmiş (hash tutmuyor): kullanılmaz, silinip PyPI'dan baştan iner."""
+    indirme = ortam.kok / "indirme"
+    indirme.mkdir(parents=True)
+    t = ortam.paketler[0]
+    (indirme / t.dosya).write_bytes(b"degistirilmis" + ortam.dosyalar[t.url][13:])
+    g = ortam()
+    assert bitir(g)["kod"] == "yeniden_baslat"
+    assert (t.url, 0) in g.sunucu.istekler
+    assert (ortam.kok / "bin" / "a1.dll").read_bytes() == DLL_A["a1.dll"]
+
+
+def test_beklenenden_buyuk_yarim_dosya_silinip_bastan_iner(ortam):
+    indirme = ortam.kok / "indirme"
+    indirme.mkdir(parents=True)
+    t = ortam.paketler[0]
+    (indirme / (t.dosya + ".part")).write_bytes(b"x" * (t.boyut + 10))
+    g = ortam()
+    assert bitir(g)["kod"] == "yeniden_baslat" and (t.url, 0) in g.sunucu.istekler
+
+
+def test_paketteki_dosya_bildirilen_boyuttan_fazla_acilirsa_durur(ortam, monkeypatch):
+    """Zip başlığındaki boyut yalan söylüyorsa (zip bombası): açma durur, tekerlek silinir, hiçbir şey kurulmaz."""
+    import zipfile as zf
+    gercek_open = zf.ZipFile.open
+
+    def sisirilmis(self, bilgi, *a, **k):
+        akis = gercek_open(self, bilgi, *a, **k)
+        oku = akis.read
+        akis.read = lambda n=-1: (oku(n) or b"") + b"FAZLA" if not getattr(akis, "_bitti", False) else b""
+        return akis
+    monkeypatch.setattr(zf.ZipFile, "open", sisirilmis)
+    d = bitir(ortam())
+    assert d["kod"] == "hata" and ("beklenmeyen veri" in d["mesaj"] or "boyut" in d["mesaj"])
+    assert not (ortam.kok / "bin").exists() and not list(ortam.kok.rglob("*.whl"))
+
+
+def test_eski_dll_kullanimdaysa_durust_mesaj(ortam, monkeypatch):
+    (ortam.kok / "bin").mkdir(parents=True)
+    (ortam.kok / "bin" / "eski.dll").write_bytes(b"x")
+    gercek = gpu_indir.shutil.rmtree
+
+    def rmtree(yol, *a, **k):
+        if Path(yol).name == "bin" and not k.get("ignore_errors"):
+            raise PermissionError("kullanımda")
+        return gercek(yol, *a, **k)
+    monkeypatch.setattr(gpu_indir.shutil, "rmtree", rmtree)
+    d = bitir(ortam())
+    assert d["kod"] == "hata" and "yeniden başlatıp" in d["mesaj"]
+    assert (ortam.kok / "bin" / "eski.dll").exists()  # eski kurulum bozulmadı
+
+
+def test_beklenmeyen_hata_lotusu_bozmaz_ve_islemcide_kalir(ortam, monkeypatch, caplog):
+    g = ortam()
+    monkeypatch.setattr(g, "_kur", lambda dosyalar: (_ for _ in ()).throw(RuntimeError("beklenmedik")))
+    d = bitir(g)
+    assert d["kod"] == "hata" and "işlemciyle çalışmaya devam" in d["mesaj"]
+    assert not list((ortam.kok / "hazirlik").glob("*.tmp")) if (ortam.kok / "hazirlik").exists() else True
+    assert "RuntimeError" in caplog.text and "beklenmedik" not in caplog.text  # log'a yalnız hata türü

@@ -10,7 +10,7 @@ import numpy as np
 import sounddevice as sd
 from faster_whisper import WhisperModel
 
-from . import config, durum, gpu
+from . import config, durum, gpu, mikrofon
 from .yardimci import tr_sade
 
 ORNEK_HIZI = 16000
@@ -90,6 +90,9 @@ def halusinasyon_mu(metin: str) -> bool:
 
 
 class Kulak:
+    _engel = None  # mikrofon izni denetimi (None: Windows kayıt defteri); testler değiştirir
+    _yeniden_aralik = mikrofon.YENIDEN_DENEME
+
     def __init__(self, agiz, arayuz):
         self.agiz = agiz
         self.arayuz = arayuz
@@ -115,6 +118,8 @@ class Kulak:
         self.kuyruk: queue.Queue = queue.Queue()
         self.gurultu = 0.005
         self.akis = None
+        self.mikrofon_durumu = None  # mikrofon.TAMAM / IZIN_YOK / YOK / MESGUL / HATA
+        self.yeniden = None
         # Canlı altyazı: konuşma sürerken küçük modelle ara metin çıkarılır ve bu fonksiyona verilir
         self.ara_metin = None  # ara_metin(metin: str) ya da None (kapalı)
         self._ara_tur = 0  # her yeni konuşma parçasında artar; eski parçanın geç gelen sonucu atılır
@@ -134,10 +139,38 @@ class Kulak:
     def _geri_cagir(self, indata, frames, zaman, durum):
         self.kuyruk.put(indata[:, 0].copy())
 
+    def _akis_ac(self):
+        akis = sd.InputStream(samplerate=ORNEK_HIZI, channels=1, dtype="float32",
+                              blocksize=BLOK, callback=self._geri_cagir)
+        try:
+            akis.start()
+        except BaseException:
+            akis.close()
+            raise
+        return akis
+
+    def mikrofonu_ac(self) -> bool:
+        """Mikrofonu açmayı dener. Açılamazsa HUD'da nedeni (izin kapalı / mikrofon yok / başka uygulamada) kalıcı
+        uyarı olarak görünür ve False döner; yazı kutusuyla kullanım sürer."""
+        d, akis = mikrofon.dene(self._akis_ac, self._engel)
+        onceki, self.mikrofon_durumu = getattr(self, "mikrofon_durumu", None), d
+        if d == mikrofon.TAMAM:
+            self.akis = akis
+            if onceki not in (None, mikrofon.TAMAM):
+                self.arayuz.mikrofon(None)
+                self.arayuz.bilgi(mikrofon.BAGLANDI)
+            return True
+        if d != onceki:
+            self.arayuz.mikrofon(mikrofon.MESAJLAR[d], d)
+        return False
+
     def basla(self) -> None:
-        self.akis = sd.InputStream(samplerate=ORNEK_HIZI, channels=1, dtype="float32",
-                                   blocksize=BLOK, callback=self._geri_cagir)
-        self.akis.start()
+        """Mikrofonu açar ve ortam sesini ölçer. Mikrofon açılamazsa Lotus çökmez: uyarı gösterilir, mikrofon
+        YENIDEN_DENEME saniyede bir arka planda yeniden denenir (izin sonradan açılırsa yeniden başlatmak gerekmez)."""
+        if not self.mikrofonu_ac():
+            self.yeniden = mikrofon.YenidenDeneyici(self.mikrofonu_ac, self._yeniden_aralik)
+            self.yeniden.basla()
+            return
         self.arayuz.bilgi("Ortam sesi ölçülüyor…")
         olcumler = []
         bas = time.time()
@@ -153,6 +186,8 @@ class Kulak:
         print(f"Mikrofon hazır (gürültü {self.gurultu:.4f}, eşik {self.esik:.4f})")
 
     def durdur(self) -> None:
+        if getattr(self, "yeniden", None) is not None:
+            self.yeniden.durdur()
         if self.akis:
             self.akis.stop()
             self.akis.close()
@@ -279,8 +314,7 @@ class Kulak:
         # ön kontrol bilerek toleranslı (2 harf farkı): yanlış alarmı zaten asıl model eler
         var = uyandirma_ayikla(metin, tolerans=2) is not None
         if not var and metin.strip():
-            from .yetenekler.link_kontrol import kayit_metni
-            print(f"  (ön kontrol eledi, {len(ses) / ORNEK_HIZI:.1f} sn: {kayit_metni(metin.strip()[:80])})")
+            print(f"  (ön kontrol eledi, {len(ses) / ORNEK_HIZI:.1f} sn, {len(metin.strip())} karakter)")  # söz yazılmaz
         return var
 
     def yaziya_dok(self, ses: np.ndarray) -> str:

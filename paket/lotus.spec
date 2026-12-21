@@ -43,7 +43,7 @@ a = Analysis(
     excludes=[
         # kullanılmayan büyük paketler (sanal ortamda kurulu olsalar da pakete girmesin)
         "sherpa_onnx", "torch", "tensorflow", "matplotlib", "pandas", "scipy",
-        "tkinter", "IPython", "jupyter", "pytest",
+        "tkinter", "IPython", "jupyter", "pytest", "pytest_cov", "coverage",
         "nvidia",  # ekran kartı kütüphaneleri (yukarıya bak)
     ],
     noarchive=False,

@@ -5,6 +5,7 @@ from datetime import datetime
 
 from .. import config
 from ..onay import Hata
+from ..yardimci import HASSAS_KAYIT_RED, kayit_siri_mi
 
 DOSYA = config.VERI / "notlar.json"
 
@@ -27,7 +28,10 @@ class Notlar:
 
     def araclar(self) -> list:
         def not_al(metin: str) -> str:
-            """Kullanıcının söylediği bir notu kaydeder ('not al: ...')."""
+            """Kullanıcının söylediği bir notu kaydeder ('not al: ...'). Şifre/PIN, kimlik/kart numarası, IBAN
+            gibi hassas bilgiler kaydedilmez."""
+            if kayit_siri_mi(metin):
+                return Hata(HASSAS_KAYIT_RED.format(ne="not"))
             with self._kilit:
                 self.veri["notlar"].append({"metin": metin.strip(), "tarih": datetime.now().strftime("%d.%m.%Y %H:%M")})
                 self._yaz()
@@ -49,7 +53,9 @@ class Notlar:
             return f"{once - len(self.veri['notlar'])} not silindi."
 
         def yapilacak_ekle(is_tanimi: str) -> str:
-            """Yapılacaklar listesine bir iş ekler."""
+            """Yapılacaklar listesine bir iş ekler (hassas bilgi içeren iş kaydedilmez)."""
+            if kayit_siri_mi(is_tanimi):
+                return Hata(HASSAS_KAYIT_RED.format(ne="iş"))
             with self._kilit:
                 self.veri["yapilacaklar"].append({"metin": is_tanimi.strip(), "tamam": False,
                                                   "tarih": datetime.now().strftime("%d.%m.%Y")})

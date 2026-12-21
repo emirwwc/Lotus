@@ -650,3 +650,28 @@ def test_uctan_uca_arama_turu_ozetle_hafizaya_sizmaz(monkeypatch, ortam):
     u = uh.UzunHafiza(hafiza)
     u._ozetle(date.today(), uh._satirlar(date.today()))
     assert hafiza.kayitlar == [] and onay.kartlar == []
+
+
+# ---------------------------------------------------------------- kapsam çalışması (1.3.0 adım 2)
+
+
+def test_metin_disi_dis_sonuc_da_kirletir():
+    """Dış kaynaklı bir araç sözlük/liste döndürürse işaretlenemez ama oturum yine kirlenir (kapı atlanamaz)."""
+    def pencereleri_listele():
+        """Pencereler."""
+        return [{"baslik": ENJEKSIYON}]
+    f = dis_icerik.sar(pencereleri_listele, None)
+    assert f() == [{"baslik": ENJEKSIYON}] and dis_icerik.kirli()
+
+
+def test_ic_arac_metin_disi_sonucu_kirletmez():
+    def saat_ve_tarih():
+        """Saat."""
+        return {"saat": "10:00"}
+    assert dis_icerik.sar(saat_ve_tarih, None)() == {"saat": "10:00"} and not dis_icerik.kirli()
+
+
+def test_kareli_cevabin_ham_hali_ozgun_metin():
+    c = gorme.KareliCevap(f"Ekranda yazı: {ENJEKSIYON}")
+    c.kare = b"jpeg"
+    assert dis_icerik.ham(dis_icerik.isaretle("ekrana_bak", c)) == f"Ekranda yazı: {ENJEKSIYON}"

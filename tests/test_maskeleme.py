@@ -204,3 +204,45 @@ def test_varsayilan_klasorler_testte_kullanilmaz(betik):
     """Güvenlik: testler betiği hep --klasor ile çalıştırır; varsayılan liste sadece gerçek konumları gösterir."""
     for k in betik.varsayilan_klasorler():
         assert k.name == "veri"
+
+
+def test_kelimeye_bitisik_hassas_kelime_de_yakalanir():
+    """'netflixşifresi' gibi bitişik yazımda da değer gizlenir, kelime kalır."""
+    from lotus.yardimci import hassas_maskele
+    m = hassas_maskele("netflixşifresi: kedi123 tamam mı")
+    assert "kedi123" not in m and "netflixşifresi" in m
+
+
+@pytest.mark.parametrize("olay", [(), ("hatirlatma",), ("bilinmeyen", "x")])
+def test_bilinmeyen_ya_da_eksik_olay_modele_gitmez(olay):
+    from lotus.yardimci import sistem_mesaji
+    assert sistem_mesaji(olay) is None
+
+
+# ---------------------------------------------------------------- 1.3.0: e-posta ve cep telefonu
+
+
+@pytest.mark.parametrize("metin, gizli", [
+    ("mailim ayse.kaya@ornek.com.tr bunu yaz", "ayse.kaya@ornek.com.tr"),
+    ("numaram 532 111 22 33 ara beni", "532 111 22 33"),
+    ("0 (532) 111-22-33 numaralı hat", "(532) 111-22-33"),
+    ("+90 532 1112233 Ahmet'in", "532 1112233"),
+    ("ev 0532.111.22.33", "111.22.33"),
+])
+def test_eposta_ve_cep_telefonu_maskelenir(metin, gizli):
+    m = hassas_maskele(metin)
+    assert gizli not in m and MASKE in m
+
+
+@pytest.mark.parametrize("metin", ["saat 15:30'da", "2026 yılında 5 kişi geldi", "fiyatı 5321 TL", "@lotus selam",
+                                   "puan 532-111"])
+def test_telefon_benzeri_olmayanlar_degismez(metin):
+    assert hassas_maskele(metin) == metin
+
+
+def test_konusma_kaydina_eposta_ve_telefon_yazilmaz(gecici):
+    g = uh.KayitliGecmis()
+    g.append(("Sen", "Ahmet'in numarası 0532 111 22 33, maili ahmet@ornek.com"))
+    dosya = (uh.KLASOR / f"{date.today().isoformat()}.jsonl").read_text(encoding="utf-8")
+    assert "111 22 33" not in dosya and "ahmet@ornek.com" not in dosya and "Ahmet'in numarası" in dosya
+    assert g[0][1].endswith("ahmet@ornek.com")  # bellekteki sohbet bağlamı aynen

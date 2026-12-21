@@ -43,13 +43,99 @@ def hassas_bilgi_mi(metin: str) -> bool:
 
 MASKE = "[gizlendi]"
 _IBAN_TAM = re.compile(r"\btr\s*\d{2}(?:[\s.\-]?\d)*")
+_EPOSTA = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]*\w")
+# Cep telefonu (10 hane, 5 ile başlar; başında 0, +90 ya da 90 olabilir): "532 111 22 33", "0 (532) 111-22-33"
+_CEP = re.compile(r"(?<![\d+])(?:\+?90[\s.\-]?)?(?:0[\s.\-]?)?\(?5\d{2}\)?[\s.\-]?\d{3}[\s.\-]?\d{2}[\s.\-]?\d{2}(?!\d)")
+HASSAS_KAYIT_RED = ("Bu {ne} hassas bilgi içerdiği için (şifre/PIN, kimlik ya da kart numarası, IBAN) güvenlik "
+                    "nedeniyle kaydedilmedi. Böyle bilgileri bir şifre yöneticisinde saklamanı öneririm.")
 # Cümlecik sınırı. "4111.1111" içindeki nokta sınır değil; ":" de değil ("şifrem: kedi" -> değer gizlensin).
 _SINIR = re.compile(r"[,;!?\n]|\.(?=\s|$)")
+
+
+# ---- Not / yapılacak / hatırlatıcı / alarm için DAR süzgeç (hassas_bilgi_mi'den bilerek dar).
+# Notta telefon, e-posta, kargo/fatura numarası, "şifremi değiştir" gibi sırsız cümleler kalabilmeli; yalnız
+# gerçek bir sır (şifre DEĞERİ, geçerli TC kimlik no, Luhn'dan geçen kart no, TR IBAN) reddedilir.
+_SIFRE_KELIME = re.compile(r"^(?:sifre(?!l|siz)|parola|password|passwd|passcode|pin(?=$|['’]|\w{0,4}$))[\w'’]*$")
+_SIFRE_ARA = {"kodu", "kodum", "kod", "kodun", "kodunu", "kodumu", "no", "numarasi", "numaram", "numarami", "de", "da",
+              "ise", "olarak", "su", "sudur", "is", "benim"}
+# Değer sayılmayan sözcük başları: fiiller ve sıradan sözcükler ("şifremi değiştir", "PIN kodunu yenile").
+_SIFRE_DEGER_DEGIL = ("degis", "yenile", "unut", "sifirla", "gir", "ogren", "sor", "kontrol", "guncelle", "olustur",
+                      "koy", "ayarla", "kaydet", "paylas", "gonder", "hatirla", "bul", "iste", "ver", "yaz", "sakla",
+                      "kur", "kaldir", "ac", "kapat", "lazim", "gerek", "ne", "kac", "yok", "var", "sec", "al", "at",
+                      "zayif", "guclu", "hatali", "yanlis", "dogru", "icin", "ile", "gibi", "mi", "mu", "bil", "tut",
+                      "dene", "sifre", "parola", "pin", "yeni", "eski", "wifi", "banka", "telefon", "e-posta")
+_SURE = {"gun", "gunde", "saat", "saatte", "dakika", "hafta", "haftada", "ay", "ayda", "yil", "kere", "defa", "kez"}
+_TC_IBAN = re.compile(r"\btr\s*(\d(?:[\s.\-]?\d)*)")
+
+
+def _tc_gecerli(r: str) -> bool:
+    if len(r) != 11 or r[0] == "0":
+        return False
+    d = [int(c) for c in r]
+    return (sum(d[0:9:2]) * 7 - sum(d[1:8:2])) % 10 == d[9] and sum(d[:10]) % 10 == d[10]
+
+
+def _luhn_gecerli(r: str) -> bool:
+    if not 13 <= len(r) <= 19:
+        return False
+    t = 0
+    for i, c in enumerate(reversed(r)):
+        x = int(c) * (2 if i % 2 else 1)
+        t += x - 9 if x > 9 else x
+    return t % 10 == 0
+
+
+def _sifre_degeri_var(cumle: str) -> bool:
+    """Cümlecikte şifre/parola/PIN kelimesinden sonra bir DEĞER geliyor mu ("şifrem 4821", "parolam: kedi123")?"""
+    toks = re.findall(r"[:=]|[^\s:=]+", cumle)
+    for i, tok in enumerate(toks):
+        if not _SIFRE_KELIME.match(tok):
+            continue
+        belirtme = bool(re.search(r"(?:[^e]i|ni|nu|mi|mu)$", tok)) and tok not in ("sifresi", "parolasi")
+        j, ayrac = i + 1, False
+        while j < len(toks) and (toks[j] in (":", "=") or toks[j] in _SIFRE_ARA):
+            ayrac = ayrac or toks[j] in (":", "=")
+            belirtme = belirtme or toks[j] in ("kodunu", "kodumu", "numarami")
+            j += 1
+        if j >= len(toks):
+            continue
+        t = toks[j].strip("\"'“”.")
+        if not t:
+            continue
+        if any(c.isdigit() for c in t):
+            if re.fullmatch(r"\d+(?:['’](?:d|t)[ae]n?)?", t) and (
+                    "'" in t or "’" in t or (j + 1 < len(toks) and toks[j + 1] in _SURE)):
+                continue  # "şifremi 3 gün sonra değiştir", "PIN'i 9'da yenile": süre/saat, değer değil
+            return True
+        if t.startswith(_SIFRE_DEGER_DEGIL):
+            continue
+        if ayrac:  # "parolam: kedi"
+            return True
+        if not belirtme and (j + 1 == len(toks) or toks[j + 1] in ("olsun", "oldu", "idi", "imis", "dir")):
+            return True  # "parolam kedi", "wifi şifresi elmaarmut olsun"
+    return False
+
+
+def kayit_siri_mi(metin: str) -> bool:
+    """Not/yapılacak/hatırlatıcı/alarm metni kaydedilmemesi gereken bir sır içeriyor mu? (dar süzgeç)
+    - Şifre/parola/PIN kelimesinin ardından bir değer ("şifrem 4821"; "şifremi değiştir" değil),
+    - geçerli TC kimlik no (resmi kontrol haneleri), Luhn'dan geçen 13-19 haneli kart no, TR IBAN (TR + 24 hane).
+    Telefon, e-posta ve sıradan uzun numaralar (kargo, fatura) reddedilmez."""
+    m = tr_sade(unicodedata.normalize("NFC", metin))
+    for e in _TC_IBAN.finditer(m):
+        if len(re.sub(r"\D", "", e.group(1))) == 24:
+            return True
+    for d in _RAKAM_DIZISI.findall(m):
+        r = re.sub(r"\D", "", d)
+        if _tc_gecerli(r) or _luhn_gecerli(r):
+            return True
+    return any(_sifre_degeri_var(c) for c in _SINIR.split(m))
 
 
 def hassas_maskele(metin: str) -> str:
     """Metindeki hassas PARÇALARI '[gizlendi]' ile değiştirir, cümlenin geri kalanını korur (konuşma kayıtları için).
     - 11+ haneli sayı (TC kimlik, kart, telefon) ve TR IBAN: sadece sayının kendisi.
+    - E-posta adresi ve 10 haneli cep telefonu ("532 111 22 33"): sadece kendisi.
     - Şifre/parola/PIN/IBAN gibi bir kelime geçiyorsa, o cümlecikte kelimeden sonrası: rakam içeren sözcük varsa
       sonuncusuna kadar ("şifrem 4821 olsun" -> "olsun" kalır), yoksa cümleciğin sonuna kadar ("parolam kedi").
       Kelimeden ÖNCEKİ rakamlı sözcükler de gizlenir ("4821 benim şifrem"). Kelimenin kendisi kalır."""
@@ -57,6 +143,7 @@ def hassas_maskele(metin: str) -> str:
     sade = "".join((tr_sade(c) or " ")[0] for c in metin)  # metinle aynı uzunlukta: konumlar birebir eşleşir
     araliklar = [e.span() for e in _RAKAM_DIZISI.finditer(sade) if len(re.sub(r"\D", "", e.group())) >= 11]
     araliklar += [e.span() for e in _IBAN_TAM.finditer(sade)]
+    araliklar += [e.span() for e in _EPOSTA.finditer(sade)] + [e.span() for e in _CEP.finditer(sade)]
     for e in _HASSAS_KELIME.finditer(sade):
         bas, son = e.start(), e.end()
         while bas > 0 and sade[bas - 1].isalnum():

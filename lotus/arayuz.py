@@ -15,6 +15,15 @@ def kayit_metni(metin, kim=None):
     return k(metin, kim)
 
 
+def bilgi_gizli(arayuz, metin: str, kayit: str) -> None:
+    """HUD'da metin görünür, log'a (konsola) yalnız kayit yazılır (ör. duyulan söz yerine karakter sayısı)."""
+    f = getattr(arayuz, "bilgi_kayitli", None)
+    if f is not None:
+        f(metin, kayit)
+    else:
+        arayuz.bilgi(metin)
+
+
 def tek_satir(metin) -> str:
     """Konuşma satırları log'a (pythonw'da stdout = lotus.log) TEK satır yazılsın: sorun raporu bir konuşma
     satırını bütünüyle tanıyıp gizleyebilsin (çok satırlı bir cevabın devamı ayrı satırlara taşmasın)."""
@@ -38,6 +47,14 @@ class Arayuz:
 
     def bilgi(self, metin: str) -> None:
         print(f"  [{metin}]")
+
+    def bilgi_kayitli(self, metin: str, kayit: str) -> None:
+        print(f"  [{kayit}]")
+
+    def mikrofon(self, metin: str | None, tur: str = "") -> None:
+        """Mikrofon uyarısı (None: kaldır)."""
+        if metin:
+            print(f"  [{metin}]")
 
     def onay_goster(self, kimlik: int, baslik: str, ayrinti: str, resim: str | None = None) -> None:
         pass
@@ -162,6 +179,16 @@ class HudArayuz(Arayuz):
     def bilgi(self, metin: str) -> None:
         print(f"  [{metin}]")
         self._js(f"lotus.bilgi({json.dumps(metin)})")
+
+    def bilgi_kayitli(self, metin: str, kayit: str) -> None:
+        """HUD'da metin, log'da yalnız kayit (bkz. bilgi_gizli)."""
+        print(f"  [{kayit}]")
+        self._js(f"lotus.bilgi({json.dumps(metin)})")
+
+    def mikrofon(self, metin: str | None, tur: str = "") -> None:
+        """Mikrofona erişilemiyorsa HUD'da kalıcı uyarı şeridi (None: kaldır). Log'a yalnız tür yazılır."""
+        print(f"  [mikrofon: {tur or 'tamam'}]")
+        self._js(f"lotus.mikrofon({json.dumps(metin)})")
 
     def onay_goster(self, kimlik: int, baslik: str, ayrinti: str, resim: str | None = None) -> None:
         print(f"  [onay istendi] {baslik}")

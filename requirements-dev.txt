@@ -1,3 +1,4 @@
 # Geliştirme / test bağımlılıkları (uygulamanın kendisi için gerekmez)
 -r requirements.txt
 pytest>=8
+pytest-cov>=5  # kapsam raporu (yalnız bilgi; exe'ye girmez, paket/lotus.spec hariç tutar)

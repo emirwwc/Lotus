@@ -540,7 +540,7 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                     if not serbest:
                         zaman.iptal()
                         on_iptal()  # asıl model "Lotus"u bulamadı: Gemini'ye hiçbir şey gönderilmez
-                        print(f"  (duyuldu, uyandırma yok: {link_kontrol.kayit_metni(metin)})")
+                        print(f"  (duyuldu, uyandırma yok: {len(metin)} karakter)")  # Lotus'a söylenmeyen söz log'a yazılmaz
                         continue
                     komut = metin
                     if config.SADECE_ISIMLE:

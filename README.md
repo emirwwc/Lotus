@@ -47,7 +47,7 @@
   - Yalnız "Lotus" dediğinde, kısayol tuşuna bastığında ya da Lotus sana bir soru sorduğunda, söylediğin bir sonraki cümle.
 - **⚠️ `SADECE_ISIMLE=0` iken:** Canlı modda "Lotus"tan sonraki sohbet boyunca **mikrofon sesi doğrudan Gemini'ye gider.** Sohbet `TAKIP_SURESI` kadar sessizlikle biter.
 - **Veriler:** Hafıza, konuşma geçmişi, notlar ve ayarlar hazır sürümde `%APPDATA%\Lotus`, kaynak koddan çalışırken proje içindeki `veri\` klasöründe tutulur.
-- **Hassas bilgiler:** Şifre/parola/PIN, TC kimlik numarası, kart numarası ve IBAN kodla süzülür. Bunlar hafızaya ve günlük özetlere alınmaz, konuşma kayıtlarında `[gizlendi]` olarak saklanır. Adres ve sağlık bilgileri ise yalnız modele verilen talimatla korunur; kod bunları ayırt edemez.
+- **Hassas bilgiler:** Şifre/parola/PIN, TC kimlik numarası, kart numarası ve IBAN kodla süzülür. Bunlar hafızaya ve günlük özetlere alınmaz. Notlara, yapılacaklara ve hatırlatıcılara yalnız şifrenin kendisi, geçerli TC kimlik ya da kart numarası ve IBAN alınmaz; "şifremi değiştir" gibi notlar kalır. Konuşma kayıtlarında bunlar, e-posta adresleri ve cep telefonu numaraları `[gizlendi]` olarak saklanır. Adres ve sağlık bilgileri ise yalnız modele verilen talimatla korunur; kod bunları ayırt edemez.
 - **Onay kapısı:** Aşağıdaki işler senin iznin olmadan yapılmaz. HUD'daki düğmelerle ya da sesle onaylanır.
   - Sesli cevapta "hayır", "dur" gibi bir ret kelimesi geçerse ya da cevap karışıksa ret sayılır.
   - 90 saniye içinde cevap gelmezse de ret sayılır.
@@ -450,7 +450,7 @@ Google ya da Groq, Lotus'un kullandığı modeli kapatmış; Lotus da kendiliği
 <details>
 <summary><b>"Lotus" diyorum ama duymuyor.</b></summary>
 
-Windows ses ayarlarında doğru mikrofonun varsayılan olduğundan emin ol. "Lotus" deyip kısa bir es ver, bip sesinden sonra komutunu söyle. HUD'daki mikrofon düğmesinin kapalı olmadığını kontrol et.
+Windows ses ayarlarında doğru mikrofonun varsayılan olduğundan emin ol. "Lotus" deyip kısa bir es ver, bip sesinden sonra komutunu söyle. HUD'daki mikrofon düğmesinin kapalı olmadığını kontrol et. HUD'un üstünde sarı bir mikrofon uyarısı varsa nedeni orada yazar (izin kapalı, mikrofon yok ya da başka bir uygulama kullanıyor); düzeltince Lotus'u yeniden başlatman gerekmez.
 
 </details>
 

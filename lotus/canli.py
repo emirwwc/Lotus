@@ -19,6 +19,7 @@ from google import genai
 from google.genai import types
 
 from . import config, durum, zaman
+from .arayuz import bilgi_gizli
 from .beyin import sistem_metni
 from .yardimci import kapanis_mi, sistem_mesaji, tr_sade
 from .yetenekler import duygu, gorme, link_kontrol
@@ -571,7 +572,7 @@ class Canli:
                 return
             metin = self.kulak.yaziya_dok(veri)
             if metin:
-                self.arayuz.bilgi(f"Duyuldu: {metin}")
+                bilgi_gizli(self.arayuz, f"Duyuldu: {metin}", f"Duyuldu: {len(metin)} karakter")
                 self.onay.sesli_cevap(metin)
 
     def sus(self) -> None:
@@ -602,7 +603,7 @@ class Canli:
             metin = hizli(ses) if hizli else self.kulak.yaziya_dok(ses)
             kelimeler = re.findall(r"\w+", metin.lower())
             if any(k in SUS_KELIMELERI for k in kelimeler) and ("lotus" in kelimeler or len(kelimeler) <= 3):
-                self.arayuz.bilgi(f"Susturuldu: “{metin}”")
+                bilgi_gizli(self.arayuz, f"Susturuldu: “{metin}”", f"Susturuldu: {len(metin)} karakter")
                 self.sus()
         finally:
             self._sus_isleniyor = False

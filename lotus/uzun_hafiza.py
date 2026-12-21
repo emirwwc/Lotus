@@ -227,7 +227,7 @@ class UzunHafiza:
                 logging.info("Günlük özet: dış içerikten gelen bilgi hafızaya alınmadı")
                 continue
             if self.hafiza.ekle(bilgi):
-                print(f"  [hafızaya eklendi] {bilgi}")
+                print(f"  [hafızaya eklendi] ({len(bilgi)} karakter)")  # bilginin kendisi log'a yazılmaz
 
     # ---- araçlar
     def araclar(self, onay=None) -> list:

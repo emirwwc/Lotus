@@ -283,3 +283,34 @@ def test_sesli_karar_karar_vermeyince_onay_beklemeye_devam_eder():
     assert onay.sesli_cevap("bir saniye") is False and not onay._olay.is_set()
     assert onay.sesli_cevap("tamam mı") is False and not onay._olay.is_set()
     assert onay.sesli_cevap("sorun yok") is True and onay._sonuc is True
+
+
+# ---------------------------------------------------------------- konsol onayı (yazı modu)
+
+
+@pytest.mark.parametrize("girdi, beklenen", [("e", True), ("Evet", True), (" E ", True), ("h", False), ("", False),
+                                             ("hayır", False)])
+def test_konsol_onayi_cevaplari(monkeypatch, capsys, girdi, beklenen):
+    from lotus.onay import KonsolOnay
+    monkeypatch.setattr("builtins.input", lambda istem: girdi)
+    assert KonsolOnay().iste("Lotus şunu yapsın mı?", "ayrıntı") is beklenen
+
+
+def test_konsol_onayi_girdi_kapaliysa_reddeder_uzun_ayrintiyi_kisaltir(monkeypatch, capsys):
+    from lotus.onay import KonsolOnay
+
+    def kapali(istem):
+        raise EOFError
+    monkeypatch.setattr("builtins.input", kapali)
+    assert KonsolOnay().iste("Başlık", "x" * 900) is False  # stdin kapalı (arka planda): onaylanmış sayılmaz
+    cikti = capsys.readouterr().out
+    assert "x" * 800 + " …" in cikti and "x" * 801 not in cikti
+
+
+def test_konsol_onayinda_dis_icerik_uyarisi(monkeypatch, capsys):
+    from lotus import dis_icerik
+    from lotus.onay import KonsolOnay
+    monkeypatch.setattr("builtins.input", lambda istem: "h")
+    dis_icerik.kirlet()
+    KonsolOnay().iste("Lotus hafızasına şunu kaydetsin mi?", "bilgi")
+    assert dis_icerik.UYARI in capsys.readouterr().out

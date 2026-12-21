@@ -254,7 +254,7 @@ class DepremTakip:
                 if yer:
                     self._konum = (float(yer["latitude"]), float(yer["longitude"]), yer.get("name") or config.VARSAYILAN_SEHIR)
             except Exception as e:
-                logging.warning("Deprem uzaklığı için şehir konumu bulunamadı: %s", e)
+                logging.warning("Deprem uzaklığı için şehir konumu bulunamadı: %s", type(e).__name__)
         return self._konum
 
     def _uzaklik(self, d: Deprem):

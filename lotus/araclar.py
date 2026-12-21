@@ -266,6 +266,12 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         """Bir klasörü dosya gezgininde açar. 'indirilenler', 'masaüstü', 'belgeler', 'resimler',
         'müzik', 'videolar', 'projeler' gibi bilinen adlar ya da tam bir yol (ör. D:\\Projeler) olabilir."""
         metin = ad_veya_yol.lower().strip()
+        yol = Path(ad_veya_yol.strip())
+        if yol.is_absolute() or yol.drive:  # tam yol verildi: bilinen adlara bakılmaz ('D:\\Projeler\\Lotus')
+            if yol.is_dir():
+                os.startfile(yol)
+                return f"{yol} açıldı."
+            return f"'{ad_veya_yol}' klasörünü bulamadım."
         for adlar, yollar in KLASORLER.items():
             if any(a in metin for a in adlar):
                 yol = _ilk_var_olan(yollar)

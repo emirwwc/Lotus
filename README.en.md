@@ -50,7 +50,7 @@ Say “Lotus” and talk in Turkish: it chats, runs your computer and remembers 
   - When you say only "Lotus", press the shortcut, or Lotus has asked you a question: the next sentence you say.
 - **⚠️ With `SADECE_ISIMLE=0`:** In live mode, during the conversation after "Lotus", **microphone audio goes directly to Gemini.** The conversation ends after `TAKIP_SURESI` seconds of silence.
 - **Data:** Memory, conversation history, notes and settings are kept in `%APPDATA%\Lotus` in the release build, or in the project's `veri\` folder when running from source.
-- **Sensitive information:** Passwords/PINs, Turkish ID numbers, card numbers and IBANs are filtered in code. They are kept out of memory and daily summaries, and stored as `[gizlendi]` in conversation logs. Addresses and health information are protected only by the model's instructions; the code can't recognise them.
+- **Sensitive information:** Passwords/PINs, Turkish ID numbers, card numbers and IBANs are filtered in code. They are kept out of memory and daily summaries. Notes, to-dos and reminders reject only an actual password value, a valid ID or card number and IBANs; a note like "change my password" is kept. In conversation logs, these, e-mail addresses and mobile numbers are stored as `[gizlendi]`. Addresses and health information are protected only by the model's instructions; the code can't recognise them.
 - **Approval gate:** The following never happen without your permission. You approve with the buttons in the window or by voice.
   - A spoken answer containing a refusal word ("no", "stop") or an unclear answer counts as a refusal.
   - No answer within 90 seconds also counts as a refusal.

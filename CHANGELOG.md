@@ -9,6 +9,16 @@
 - Günlük konuşma özeti yalnız senin ve Lotus'un sözlerinden çıkar; dış içerik okunan turlarda Lotus'un söyledikleri özete ve kalıcı hafızaya kaynak olmaz. Kalıcı hafızaya yalnız senin kendi sözlerinden bilgi alınır.
 - Kamera bu kurala girmez: kamera açıkken "sesi aç", "not al" gibi istekler onay istemez.
 
+### Gizlilik
+- **Log dosyasında kişisel bilgi azaldı.** Kullanıcı klasörünün yolu `~` olarak yazılır (`C:\Users\<ad>\Desktop\x.txt` yerine `~\Desktop\x.txt`). Hata adreslerindeki arama sorgusu ve şehir, e-posta adresleri, şifre ve kimlik/kart/telefon numaraları, yedek beynin hata mesajındaki araç argümanları log'a yazılmaz. Lotus'a söylenmemiş ama mikrofonun duyduğu cümleler ve hafızaya eklenen bilgi de log'a yazılmaz; yerlerinde yalnız uzunlukları durur.
+- **Sorun raporunda kullanıcı adı hiç geçmez**; başka bir kelimeye bitişik yazıldığında da (`ad_yedek`) gizlenir.
+- **Konuşma kayıtlarında** e-posta adresleri ve cep telefonu numaraları da `[gizlendi]` olarak saklanır. Eski kayıtlara dokunulmaz.
+- **Notlar, yapılacaklar, hatırlatıcılar ve alarmlar** artık bir sır içeren metni kaydetmez ve Lotus nedenini söyler. Sır sayılanlar: şifre, parola ya da PIN'in kendisi ("şifrem 4821"; "şifremi değiştir" değil), geçerli bir TC kimlik numarası, geçerli bir kart numarası ve TR IBAN. Telefon numarası, e-posta, kargo ya da fatura numarası notta kalır.
+
+### Düzeltmeler
+- **Mikrofon izni:** Windows gizlilik ayarı mikrofonu kapatmışsa, mikrofon yoksa ya da başka bir uygulama mikrofonu özel olarak kullanıyorsa Lotus artık açılışta durmuyor. HUD'un üstünde nedenini söyleyen bir uyarı çıkıyor ve yazı kutusuyla kullanım sürüyor. İzin açılınca ya da mikrofon boşalınca Lotus 10 saniye içinde kendiliğinden bağlanıyor, yeniden başlatmak gerekmiyor.
+- **Klasör açma:** "D:\Projeler\Lotus klasörünü aç" gibi tam bir yol verildiğinde, yolun içinde "projeler" ya da "müzik" gibi bilinen bir klasör adı geçse de artık doğru klasör açılıyor.
+
 ## 1.2.0 — 21 Aralık 2026
 
 ### Önce bunu oku

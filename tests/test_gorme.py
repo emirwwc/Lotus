@@ -1443,3 +1443,19 @@ def test_kamera_oturumu_kirletmez_sesi_ac_ve_not_al_onaysiz(ortam, monkeypatch, 
     assert dis_icerik.BASLANGIC not in takip and not dis_icerik.kirli()
     assert a["sesi_yukselt"](1) == "Ses açıldı."
     assert a["not_al"]("kupa al") and len(onay.istekler) == 1
+
+
+def test_kamera_listesi_alinamazsa_cokmez_durust_soyler(ortam):
+    """Kamera sürücüsü listelenemezse (ffmpeg/dshow hatası) Lotus çökmez: 'kamera bulamadım' der, kamera açılmaz."""
+    def listele():
+        raise RuntimeError("dshow hatası")
+    with pytest.raises(gorme.KameraHatasi) as h:
+        gorme.kamera_ac(listele=listele, engel=lambda: False, ac=lambda ad: pytest.fail("açılmamalı"))
+    assert h.value.kod == "yok" and gorme.etkin() is None
+
+
+def test_kamera_izni_kapaliysa_listelenmeden_reddedilir(ortam):
+    listelendi = []
+    with pytest.raises(gorme.KameraHatasi) as h:
+        gorme.kamera_ac(listele=lambda: listelendi.append(1) or ["Kamera"], engel=lambda: True)
+    assert h.value.kod == "izin" and "Masaüstü uygulamalarının" in str(h.value.mesaj) and listelendi == []

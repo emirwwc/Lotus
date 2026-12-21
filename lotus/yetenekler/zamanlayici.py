@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 
 from .. import config, kartlar
 from ..onay import Hata
+from ..yardimci import HASSAS_KAYIT_RED, kayit_siri_mi
 
 DOSYA = config.VERI / "hatirlaticilar.json"
 TEKRARLAR = ("yok", "her_gun", "hafta_ici", "hafta_sonu", "her_hafta")
@@ -95,6 +96,8 @@ class Zamanlayici:
             Lotus kapanıp açılsa da kaybolmaz."""
             if dakika <= 0:
                 return Hata("Süre sıfırdan büyük olmalı.")
+            if kayit_siri_mi(mesaj):
+                return Hata(HASSAS_KAYIT_RED.format(ne="hatırlatma"))
             simdi = datetime.now()
             zaman = simdi + timedelta(minutes=dakika)
             self.ekle(zaman, mesaj, "yok")
@@ -112,6 +115,8 @@ class Zamanlayici:
                 zaman = gun.replace(hour=ss, minute=dd, second=0, microsecond=0)
             except ValueError:
                 return Hata("Saat 'SS:DD', tarih 'YYYY-AA-GG' biçiminde olmalı.")
+            if kayit_siri_mi(mesaj):
+                return Hata(HASSAS_KAYIT_RED.format(ne="alarm"))
             tekrar = tekrar.strip() if tekrar.strip() in TEKRARLAR else "yok"
             while zaman <= datetime.now() or not _uygun(zaman, tekrar):
                 zaman += timedelta(days=1)

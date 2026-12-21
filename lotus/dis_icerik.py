@@ -246,6 +246,8 @@ def sar(f, onay):
         if kaynak == DIS and isinstance(sonuc, str) and not _hata_mi(sonuc):
             kirlet()
             return isaretle(ad, sonuc)
+        if kaynak == DIS and sonuc is not None and not isinstance(sonuc, str):
+            kirlet()  # metin dışı sonuç (sözlük, liste) işaretlenemez ama dış içerik taşır: oturum yine kirlenir
         return sonuc
 
     kapili.dis_sarili = True

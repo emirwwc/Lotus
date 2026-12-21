@@ -511,3 +511,45 @@ def test_kayit_dosyasi_kisisel_bilgi_tutmaz(kur, tmp_path):
 
 def test_sonuc_surum():
     assert Sonuc("yeni", "v1.2.1").surum == "1.2.1"
+
+
+def test_200_disi_yanitin_govdesi_kullanilmaz(monkeypatch):
+    import httpx
+
+    class Yanit:
+        status_code = 403
+
+        def json(self):
+            raise AssertionError("403 yanıtının gövdesi okunmamalı")
+    monkeypatch.setattr(httpx, "get", lambda adres, **kw: Yanit())
+    assert guncelleme._http_getir(guncelleme.API_ADRESI) == (403, None)
+
+
+def test_arka_plan_dongusu_hatada_surer_ve_durdurulur(monkeypatch, tmp_path):
+    """kontrol_et hata verse de döngü Lotus'u bozmaz, sonraki uyanışta yeniden dener; durdur() bitirir."""
+    import threading
+    monkeypatch.setattr(guncelleme, "ILK_GECIKME", 0)
+    monkeypatch.setattr(guncelleme, "UYANMA", 0.01)
+    g = Guncelleme(getir=SahteAg(), simdi=Saat(), ayar=lambda: True, dosya=tmp_path / "g.json")
+    sayi = []
+    iki_kez = threading.Event()
+
+    def kontrol_et(*a, **k):
+        sayi.append(1)
+        if len(sayi) >= 2:
+            iki_kez.set()
+        raise RuntimeError("ağ yok")
+    monkeypatch.setattr(g, "kontrol_et", kontrol_et)
+    g.basla()
+    assert iki_kez.wait(3)
+    g.durdur()
+    adet = len(sayi)
+    import time
+    time.sleep(0.1)
+    assert len(sayi) <= adet + 1  # durdu
+
+
+def test_durum_dosyasi_yazilamazsa_cokmez(tmp_path):
+    g = Guncelleme(getir=SahteAg(), simdi=Saat(), ayar=lambda: True, dosya=tmp_path / "yok" / "alt" / "g.json")
+    g._yaz({"son_kontrol": 1})  # klasör yok: sessizce geçer
+    assert not (tmp_path / "yok").exists()

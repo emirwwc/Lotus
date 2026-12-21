@@ -1028,3 +1028,67 @@ def test_ana_dongu_panodaki_link_ne_yerelde_kontrol_edilir(link_araclari, liste,
     lotus.kulak.konus("Lotus panoda ne var")  # kontrol istemeyen cümle eski yoldan (Live) gider
     assert bekle(lambda: lotus.sunucu.say("metin") == 1, 5)
     assert link_araclari == [1]
+
+
+# ---------------------------------------------------------------- hata yolları (kapsam çalışması)
+
+
+@pytest.mark.parametrize("kayit_adresi, link", [
+    ("kotu-port.example:8080", "http://kotu-port.example/odeme"),        # listede port var, linkte yok
+    ("https://WWW.Buyuk-Harf.example/", "http://buyuk-harf.example/x"),  # şema, www, büyük harf, sondaki /
+    ("kullanici@gizli-host.example", "https://gizli-host.example"),      # kayıtta kullanıcı@ hilesi
+])
+def test_liste_kaydi_bicim_farklarina_ragmen_eslesir(tmp_path, monkeypatch, kayit_adresi, link):
+    monkeypatch.setattr(lk, "SAYFA_ARASI", 0)
+    l = lk.UsomListesi(tmp_path / "usom", istemci=SahteIstemci([kayit(kayit_adresi, "PH")]), simdi=Saat())
+    l.guncelle()
+    assert l.ara(lk.linkleri_bul(link)[0]) == "Oltalama"
+
+
+def test_liste_karsilastirmasi_coker_ise_yerel_kurallar_yine_calisir(liste, analizsiz, monkeypatch, caplog):
+    monkeypatch.setattr(liste, "ara", lambda link: (_ for _ in ()).throw(RuntimeError("bozuk önbellek")))
+    s = lk.kontrol_et("http://185.12.33.4/odeme güvenli mi")
+    assert s.seviye != lk.ISARET_YOK  # IP adresli link yerel kuralla işaretlenir
+    assert "Liste karşılaştırması: RuntimeError" in caplog.text and "185.12.33.4" not in caplog.text
+
+
+def test_yerel_istek_hatalari_durust_ve_icerik_loga_yazilmaz(caplog):
+    def link_kontrol(metin):
+        raise RuntimeError(f"iç hata: {metin}")
+    assert lk.yerel_istegi_isle(("link",), "gizli-sms-metni", {}) == "Link kontrolü şu an yapılamıyor."
+    assert lk.yerel_istegi_isle(("link",), "gizli-sms-metni", {"link_kontrol": link_kontrol}) == \
+        "Link kontrolü şu an yapılamadı."
+    assert "gizli-sms-metni" not in caplog.text
+    assert lk.yerel_istegi_isle(("ekran",), "", {"ekrandaki_mesaji_kontrol_et": lambda: RED_MESAJI}) == \
+        "Peki, ekrana bakmadım."
+
+
+def test_ekrandaki_mesaj_okunamaz_ya_da_bossa_durust(gemini, liste, monkeypatch, caplog):
+    from PIL import Image
+    monkeypatch.setattr(durum, "kullanici_sozu", "ekrandaki mesaja bak")
+    monkeypatch.setattr(gorme, "sormadan_bakilabilir", lambda metin=None: True)
+    monkeypatch.setattr(config, "ONAY_ONCE", {"ekrana_bak"})
+    f = {x.__name__: x for x in lk.araclar(onay=SahteOnay(True), ekran_yakala=lambda: Image.new("RGB", (8, 8)))}[
+        "ekrandaki_mesaji_kontrol_et"]
+    gemini.hata = RuntimeError("sunucu")
+    monkeypatch.setattr(gorme, "bir_kez_yeniden_dene", lambda is_: is_())
+    assert f() == "Ekrandaki mesajı okuyamadım." and "RuntimeError" in caplog.text
+    gemini.hata, gemini.cevap = None, "   "
+    assert f() == "Ekranda kontrol edilecek bir mesaj ya da link bulamadım."
+
+
+def test_ekran_goruntusu_alinamazsa_hata_ve_gonderim_yok(gemini, monkeypatch):
+    monkeypatch.setattr(durum, "kullanici_sozu", "ekrandaki mesaja bak")
+
+    def ekran():
+        raise OSError("ekran kilitli")
+    f = lk.araclar(onay=SahteOnay(True), ekran_yakala=ekran)[2]
+    sonuc = f()
+    assert isinstance(sonuc, Hata) and sonuc.startswith("Ekran görüntüsü alınamadı") and gemini.gonderilen == []
+
+
+def test_panodan_okunamaz_ya_da_bossa_durust():
+    araclar = {x.__name__: x for x in lk.araclar(pano_oku=lambda: (_ for _ in ()).throw(RuntimeError()))}
+    assert araclar["panodaki_mesaji_kontrol_et"]() == "Pano okunamadı."
+    araclar = {x.__name__: x for x in lk.araclar(pano_oku=lambda: "   ")}
+    assert araclar["panodaki_mesaji_kontrol_et"]() == "Pano boş ya da metin içermiyor."

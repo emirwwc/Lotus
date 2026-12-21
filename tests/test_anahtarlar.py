@@ -400,3 +400,115 @@ def test_derleme_betigi_anahtari_lotusla_ayni_sirayla_okur():
 def test_deneme_betigi_sadece_test_adi_kullanir_ve_configi_ice_aktarmaz():
     betik = (KOK / "paket" / "anahtar_deposu_dene.py").read_text(encoding="utf-8")
     assert 'f"{ONEK}TEST_' in betik and "from lotus import config" not in betik and ".sil(hedef)" in betik
+
+
+# ---------------------------------------------------------------- hata yolları (1.3.0 kapsam çalışması)
+
+
+class _OkumaHatasiDepo(anahtarlar.BellekDeposu):
+    def oku(self, hedef_adi):
+        raise anahtarlar.AnahtarHatasi(f"CredReadW başarısız; değer {GEMINI}")
+
+
+def test_depo_okunamazsa_env_den_okunur_ve_uyari_maskeli(depo, monkeypatch, caplog):
+    monkeypatch.setattr(anahtarlar, "_depo", _OkumaHatasiDepo())
+    depo.ayar.write_text(f"GEMINI_API_KEY={GEMINI}\n", encoding="utf-8")
+    assert anahtarlar.kaynakli_oku("GEMINI_API_KEY") == (GEMINI, "dosya")
+    uyarilar = caplog.text + " ".join(m for _, m in anahtarlar.bekleyen_uyarilar)
+    assert "Credential Manager'dan okunamadı" in uyarilar
+    _sizmadi(uyarilar)
+
+
+def test_logging_kurulmadan_once_uyarilar_bekler_sonra_sirayla_yazilir(depo, monkeypatch, caplog):
+    kok = logging.getLogger()
+    monkeypatch.setattr(kok, "handlers", [])
+    anahtarlar._uyar(f"birinci {GROQ}")
+    anahtarlar._uyar("ikinci", logging.INFO)
+    assert [m for _, m in anahtarlar.bekleyen_uyarilar] == [f"birinci {anahtarlar.GIZLI}", "ikinci"]
+    monkeypatch.setattr(kok, "handlers", [caplog.handler])
+    with caplog.at_level(logging.INFO, logger="lotus.anahtarlar"):
+        anahtarlar.bekleyenleri_yaz()
+    assert anahtarlar.bekleyen_uyarilar == []
+    assert [r.getMessage() for r in caplog.records][-2:] == [f"birinci {anahtarlar.GIZLI}", "ikinci"]
+
+
+def test_tasima_coker_ise_lotus_acilir_ve_env_kullanilir(depo, monkeypatch):
+    depo.ayar.write_text(f"GEMINI_API_KEY={GEMINI}\n", encoding="utf-8")
+    monkeypatch.setattr(anahtarlar, "tasi", lambda dosya: (_ for _ in ()).throw(RuntimeError("beklenmedik")))
+    assert anahtarlar.baslat(depo.ayar) == {}
+    assert anahtarlar.basarisiz == set(anahtarlar.ADLAR)  # depoya gidilmez
+    depo.veri["Lotus/GEMINI_API_KEY"] = "depodaki-eski-deger-123"
+    assert anahtarlar.kaynakli_oku("GEMINI_API_KEY") == (GEMINI, "dosya")
+    assert depo.ayar.read_text(encoding="utf-8") == f"GEMINI_API_KEY={GEMINI}\n"  # dokunulmadı
+
+
+@pytest.mark.parametrize("ad, deger, depo_var, mesaj", [
+    ("BASKA_ANAHTAR", "x" * 20, True, "bilinmeyen anahtar adı"),
+    ("GEMINI_API_KEY", "   ", True, "boş anahtar"),
+    ("GEMINI_API_KEY", GEMINI, False, "Credential Manager kullanılamıyor"),
+])
+def test_yaz_gecersiz_durumlar(depo, monkeypatch, ad, deger, depo_var, mesaj):
+    if not depo_var:
+        monkeypatch.setattr(anahtarlar, "_depo", None)
+    with pytest.raises(anahtarlar.AnahtarHatasi, match=mesaj):
+        anahtarlar.yaz(ad, deger)
+    assert depo.veri == {}
+
+
+def test_yaz_basarili_ama_env_temizlenemezse_depodaki_kullanilir(depo, monkeypatch, caplog):
+    depo.ayar.write_text(f"GEMINI_API_KEY={GEMINI}\n", encoding="utf-8")
+    monkeypatch.setattr(anahtarlar, "dosyadan_kaldir", lambda *a, **k: (_ for _ in ()).throw(PermissionError()))
+    yeni = "AIzaSy" + "Y" * 33
+    anahtarlar.yaz("GEMINI_API_KEY", yeni)
+    assert depo.veri["Lotus/GEMINI_API_KEY"] == yeni
+    assert anahtarlar.kaynakli_oku("GEMINI_API_KEY") == (yeni, "depo")  # .env'deki eski değer değil
+    assert "kaldırılamadı" in caplog.text + str(anahtarlar.bekleyen_uyarilar)
+
+
+def test_sil_env_silinemezse_depodan_yine_siler(depo, monkeypatch, caplog):
+    depo.veri["Lotus/GROQ_API_KEY"] = GROQ
+    monkeypatch.setattr(anahtarlar, "dosyadan_kaldir", lambda *a, **k: (_ for _ in ()).throw(PermissionError()))
+    assert anahtarlar.sil("GROQ_API_KEY") is True and depo.veri == {}
+    assert "silinemedi" in caplog.text + str(anahtarlar.bekleyen_uyarilar)
+
+
+def test_bozuk_env_cokertmez(depo):
+    depo.ayar.write_bytes(b"GEMINI_API_KEY=\xff\xfe bozuk\n")
+    assert anahtarlar.dosya_degerleri() == {} or "GEMINI_API_KEY" in anahtarlar.dosya_degerleri()
+    assert anahtarlar.tasi(depo.ayar) in ({}, {"GEMINI_API_KEY": "tasindi"})
+
+
+def test_env_yoksa_bir_sey_yapilmaz(depo):
+    assert anahtarlar.dosya_degerleri(depo.ayar) == {} and anahtarlar.tasi(depo.ayar) == {}
+    assert anahtarlar.dosyadan_kaldir(["GEMINI_API_KEY"], depo.ayar) is False
+    depo.ayar.write_text("LOTUS_SES=x\n", encoding="utf-8")
+    assert anahtarlar.dosyadan_kaldir(["GEMINI_API_KEY"], depo.ayar) is False  # satır yok: dosya aynen
+    assert depo.ayar.read_text(encoding="utf-8") == "LOTUS_SES=x\n"
+
+
+def test_windows_deposu_acilamazsa_env_ile_devam(monkeypatch):
+    """Credential Manager açılamazsa (advapi32 yok vb.) depo None olur, uyarı verilir; Lotus çökmez."""
+    monkeypatch.setattr(anahtarlar, "_depo_kuruldu", False)
+    monkeypatch.setattr(anahtarlar, "_depo", None)
+    monkeypatch.setattr(anahtarlar, "bekleyen_uyarilar", [])
+    monkeypatch.delenv("LOTUS_ANAHTAR_DEPOSU", raising=False)
+    monkeypatch.setattr(anahtarlar.sys, "platform", "win32")
+    monkeypatch.setattr(anahtarlar, "WindowsDeposu", lambda: (_ for _ in ()).throw(OSError("advapi32 yok")))
+    monkeypatch.setattr(logging.getLogger(), "handlers", [])
+    assert anahtarlar.depo() is None
+    assert any("Credential Manager açılamadı" in m for _, m in anahtarlar.bekleyen_uyarilar)
+
+
+def test_maskeli_akis_metin_disini_aynen_gecirir():
+    class Akis:
+        def __init__(self):
+            self.yazilan = []
+            self.encoding = "utf-8"
+
+        def write(self, s):
+            self.yazilan.append(s)
+    a = Akis()
+    m = anahtarlar.MaskeliAkis(a)
+    m.write(f"x {GROQ}")
+    m.write(b"bayt")
+    assert a.yazilan == [f"x {anahtarlar.GIZLI}", b"bayt"] and m.encoding == "utf-8"

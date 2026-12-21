@@ -190,3 +190,32 @@ def test_zamani_gelmemis_dokunulmaz(saat):
     kayit = {"zaman": "2026-03-10T09:05:00", "mesaj": "x", "tekrar": "yok"}
     z, gelen = _kontrol(saat, [dict(kayit)], bekleniyor=False)
     assert gelen == [] and z.kayitlar == [kayit]
+
+
+# ---------------------------------------------------------------- hassas bilgi (1.3.0)
+
+
+@pytest.mark.parametrize("mesaj", ["banka şifrem 4821", "TC kimlik no 10000000146",
+                                   "IBAN TR33 0006 1005 1978 6457 8413 26", "kart 4111 1111 1111 1111"])
+def test_hassas_bilgili_hatirlatma_ve_alarm_kurulmaz(tmp_path, monkeypatch, mesaj):
+    from lotus.onay import Hata
+    from lotus.yardimci import HASSAS_KAYIT_RED
+    monkeypatch.setattr(zm, "DOSYA", tmp_path / "z.json")
+    z = zm.Zamanlayici(lambda m: None)
+    a = {f.__name__: f for f in z.araclar()}
+    sonuc = a["hatirlatici_kur"](10, mesaj)
+    assert isinstance(sonuc, Hata) and sonuc == HASSAS_KAYIT_RED.format(ne="hatırlatma")
+    assert isinstance(a["alarm_kur"]("07:30", mesaj, "yok", ""), Hata)
+    assert z.kayitlar == [] and not (tmp_path / "z.json").exists()
+
+
+@pytest.mark.parametrize("mesaj", ["annemi ara 0532 111 22 33", "wifi şifresini değiştir", "yarın PIN kodunu yenile",
+                                   "kargo takip 12345678901", "fatura no 2026000012345 öde"])
+def test_sirsiz_hatirlatma_ve_alarm_kurulur(tmp_path, monkeypatch, mesaj):
+    monkeypatch.setattr(zm, "DOSYA", tmp_path / "z.json")
+    monkeypatch.setattr(zm.kartlar, "goster", lambda *a, **k: None)
+    z = zm.Zamanlayici(lambda m: None)
+    a = {f.__name__: f for f in z.araclar()}
+    assert not isinstance(a["hatirlatici_kur"](10, mesaj), Hata)
+    assert not isinstance(a["alarm_kur"]("07:30", mesaj, "yok", ""), Hata)
+    assert [k["mesaj"] for k in z.kayitlar] == [mesaj, mesaj]

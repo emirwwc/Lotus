@@ -30,7 +30,8 @@ jobs:
 
       # Testler mikrofon, internet, API anahtarı ya da ekran kartı gerektirmez; gerçek veriye dokunmaz
       # (tests/conftest.py kullanıcı klasörünü geçici bir klasöre yönlendirir, ağı engeller).
-      - name: Testleri çalıştır
+      # Kapsam raporu yalnız bilgi içindir: eşik yok, kapsam düşse de CI kırılmaz (--cov-fail-under kullanılmaz).
+      - name: Testleri çalıştır (kapsam raporuyla)
         env:
           PYTHONIOENCODING: utf-8
-        run: python -m pytest -p no:cacheprovider
+        run: python -m pytest -p no:cacheprovider --cov=lotus --cov=main --cov-branch --cov-report=term:skip-covered --cov-report=markdown-append:$env:GITHUB_STEP_SUMMARY

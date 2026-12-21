@@ -4,6 +4,7 @@ import json
 import logging
 import re
 import subprocess
+import types
 from datetime import datetime
 from pathlib import Path
 
@@ -209,6 +210,10 @@ _KAYNAK_GUVENLI = {
     "Ses tanıma modeli yükleniyor ({})…", "Ortam sesi ölçülüyor…", "Araç: {}", "Başlatılamadı: {}", "Hata: {}",
     "Ses üretilemedi: {}", "“Lotus” diye seslen ya da {}",
     "  [link kontrolü: {}]",  # yalnız sonuç seviyesi (link_kontrol.SEVIYE_ADI); link/SMS içeriği yok
+    "  [mikrofon: {}]",  # yalnız mikrofon durumu kodu (mikrofon.TAMAM / IZIN_YOK / YOK / MESGUL / HATA)
+    # 1.3.0: Lotus'a söylenmemiş duyulan söz ve hafıza bilgisi yerine yalnız uzunluk
+    "  (duyuldu, uyandırma yok: {} karakter)", "  (ön kontrol eledi, {} sn, {} karakter)",
+    "  [hafızaya eklendi] ({} karakter)", "Duyuldu: {} karakter", "Susturuldu: {} karakter",
 }
 
 
@@ -223,6 +228,9 @@ def _kaynak_bicimleri():
         for m in re.finditer(r"""(\bprint|\.mesaj|\.bilgi)\((?:"([^"]*)",\s*)?f?(["'])(.*?)\3""", kaynak):
             bicimler.append((yol.name, m.group(1).lstrip("."), m.group(2) or "{}",
                              re.sub(r"\{[^{}]*\}", "{}", m.group(4))))
+        # bilgi_gizli(arayuz, hud_metni, kayit): log'a yalnız üçüncü argüman (kayit) yazılır
+        for m in re.finditer(r"""\bbilgi_gizli\([^,]+,\s*f?(["']).*?\1,\s*f?(["'])(.*?)\2\)""", kaynak):
+            bicimler.append((yol.name, "bilgi", "{}", re.sub(r"\{[^{}]*\}", "{}", m.group(3))))
     return bicimler
 
 
@@ -283,6 +291,7 @@ _LOG_GUVENLI = {
                                                                        "failed_generation maskelenir)",
     ("yedek.py", "Groq geçersiz araç çağrısı üretti, araçsız tekrar deneniyor: %s"): "aynı",
     ("deprem.py", "Deprem kaynağı (%s) okunamadı: %s"): "kaynak adı (AFAD/Kandilli)",
+    ("mikrofon.py", "Mikrofon açılamadı: %s (%s)"): "durum kodu (izin_yok/yok/mesgul/hata), hata türü",
     ("yedek.py", "Groq isteği: tahmini %d jeton (araç: %d, çıktı sınırı: %d), gerçek girdi: %s"): "sayılar",
     ("yedek.py", "Groq dakikalık sınırda, %.1f sn bekleyip bir kez daha deneniyor"): "süre",
     ("zaman.py", "%s"): "tur zaman çizelgesi (kaynak, milisaniyeler, yol)",
@@ -373,7 +382,8 @@ def test_raporda_groq_kimligi_kalmaz(ortam):
 
 def test_kaynak_taramasi_bilinen_konusma_ciktilarini_buluyor():
     bicimler = {b for *_, b in _kaynak_bicimleri()}
-    for beklenen in ("{}: {}", "  (duyuldu, uyandırma yok: {})", "  [hafızaya eklendi] {}", "Duyuldu: {}"):
+    for beklenen in ("{}: {}", "  (duyuldu, uyandırma yok: {} karakter)", "  [hafızaya eklendi] ({} karakter)",
+                     "Duyuldu: {} karakter", "Susturuldu: {} karakter"):
         assert beklenen in bicimler, beklenen
 
 
@@ -483,3 +493,190 @@ def test_zaman_isleyicisi_ayni_doner_akisi_kullanir():
 
 def test_varsayilan_sinirlar():
     assert log_dosyasi.SINIR == 2 * 1024 * 1024 and log_dosyasi.YEDEK == 3
+
+
+# ---------------------------------------------------------------- log dosyasının kendisi (1.3.0 kuralları)
+
+EV = f"C:\\Users\\{KULLANICI}"
+
+
+@pytest.fixture
+def log_akisi(tmp_path, monkeypatch):
+    """Gerçek main.py zinciri: MaskeliAkis -> DonenAkis (dosya). Kullanıcı klasörü sahte (ayse.kaya)."""
+    monkeypatch.setattr(log_dosyasi, "_EV", log_dosyasi._ev_desenleri(EV))
+    monkeypatch.setattr(anahtarlar, "_bilinen", set(), raising=False)
+    akis = log_dosyasi.DonenAkis(tmp_path / "lotus.log")
+    yield anahtarlar.MaskeliAkis(akis), tmp_path / "lotus.log"
+    akis.close()
+
+
+def test_dosya_oku_onayindaki_yol_logda_kisaltilir(log_akisi, capsys):
+    """Bulunan örnek: dosya_oku onay başlığı tam yolu log'a yazıyordu. Artık kullanıcı klasörü '~'."""
+    import sys
+    from lotus.arayuz import HudArayuz
+    akis, dosya = log_akisi
+    h = HudArayuz.__new__(HudArayuz)
+    h.kompakt, h._js = False, lambda kod: None
+    eski = sys.stdout
+    sys.stdout = akis
+    try:
+        h.onay_goster(1, f"Bu dosyanın içeriği Google'a gönderilsin mi?\n{EV}\\OneDrive\\Desktop\\toplanti.txt", "")
+    finally:
+        sys.stdout = eski
+    log = dosya.read_text(encoding="utf-8")
+    assert "~\\OneDrive\\Desktop\\toplanti.txt" in log
+    assert KULLANICI not in log.lower() and "users" not in log.lower()
+
+
+@pytest.mark.parametrize("ham, beklenen", [
+    (f"{EV}\\Desktop\\a.txt", "~\\Desktop\\a.txt"),
+    (f"{EV.lower()}\\desktop\\a.txt", "~\\desktop\\a.txt"),                 # büyük/küçük harf
+    (f"C:/Users/{KULLANICI}/Lotus/main.py", "~/Lotus/main.py"),            # ileri eğik çizgi (traceback)
+    (f'"C:\\\\Users\\\\{KULLANICI}\\\\x.json"', '"~\\\\x.json"'),            # JSON içinde kaçışlı
+    (f"file:///C:/Users/{KULLANICI}/x.html", "file:///~/x.html"),
+    (f"{EV}", "~"),
+    (f"C:\\Users\\{KULLANICI}2\\x", f"C:\\Users\\{KULLANICI}2\\x"),        # başka kullanıcının klasörü: aynen
+])
+def test_logda_kullanici_klasoru_tilde(log_akisi, ham, beklenen):
+    akis, dosya = log_akisi
+    print(f"yol: {ham}", file=akis)
+    assert dosya.read_text(encoding="utf-8") == f"yol: {beklenen}\n"
+
+
+def test_logda_sorgu_eposta_ve_hassas_parcalar_gizlenir(log_akisi):
+    akis, dosya = log_akisi
+    lg = logging.getLogger("test.log_kurallari")
+    isleyici = logging.StreamHandler(akis)
+    isleyici.setFormatter(anahtarlar.MaskeliBicim("%(levelname)s %(message)s"))
+    lg.addHandler(isleyici)
+    lg.propagate = False
+    try:
+        lg.warning("Kart verisi alınamadı: Client error '404' for url "
+                   "'https://geocoding-api.open-meteo.com/v1/search?name=Eskişehir&count=1'")
+        lg.warning("Haber araması: https://news.google.com/rss/search?q=boşanma+avukatı&hl=tr")
+        print("Sen: e-postam ayse@example.com, telefon numaram 0532 111 22 33", file=akis)
+        print("Sen: TC kimlik 12345678901 ve şifrem kedi123 olsun", file=akis)
+        print(f"Lotus: {EV}\\Belgeler\\özgeçmiş.docx dosyasını buldum", file=akis)
+    finally:
+        lg.removeHandler(isleyici)
+    log = dosya.read_text(encoding="utf-8")
+    for gizli in ("Eskişehir", "boşanma", "ayse@example.com", "0532 111 22 33", "12345678901", "kedi123",
+                  KULLANICI):
+        assert gizli not in log, gizli
+    assert "search?…" in log and "[e-posta]" in log and "~\\Belgeler\\özgeçmiş.docx" in log
+    assert "Sen: TC kimlik" in log  # satırın kendisi kalır (yalnız hassas parça gizlenir)
+
+
+def test_log_suzgeci_konsolu_degistirmez(capsys):
+    """Konsolda (yazı modu) kullanıcı kendi yazdığını aynen görür; süzgeç yalnız log dosyasında."""
+    import io
+    tampon = io.StringIO()
+    print("Sen: ayse@example.com", file=anahtarlar.MaskeliAkis(tampon))
+    assert tampon.getvalue() == "Sen: ayse@example.com\n"
+
+
+def test_gercek_kullanici_klasoru_logda_kalmaz(tmp_path):
+    """Varsayılan desen gerçek kullanıcı klasörünü (bu bilgisayarda) tanır: adı log dosyasına yazılmaz."""
+    akis = log_dosyasi.DonenAkis(tmp_path / "lotus.log")
+    ev = str(Path.home())
+    akis.write(f"File \"{ev}\\Lotus\\main.py\", line 1\n")
+    akis.close()
+    log = (tmp_path / "lotus.log").read_text(encoding="utf-8")
+    assert log == 'File "~\\Lotus\\main.py", line 1\n' and Path(ev).name not in log
+
+
+def test_rapor_kullanici_adini_hicbir_bicimde_icermez(ortam):
+    """Sorun raporunda kullanıcı adı hiç geçmez: yolda, kelimeye bitişik, büyük harfle, kısa (8.3) yolda."""
+    veri, sahte_ortam = ortam
+    (veri / "lotus.log").write_text("\n".join([
+        f"2026-12-12 09:00:00,000 WARNING Okunamadı: C:\\Users\\{KULLANICI}\\Desktop\\x.txt",
+        f"2026-12-12 09:00:01,000 WARNING Okunamadı: D:\\Yedek\\{KULLANICI}_eski\\x.txt",
+        f"2026-12-12 09:00:02,000 WARNING Okunamadı: D:\\{KULLANICI}2\\x.txt",
+        f"2026-12-12 09:00:03,000 WARNING hesap {KULLANICI.upper()} bulunamadı",
+        "2026-12-12 09:00:04,000 WARNING Okunamadı: C:\\Users\\AYSEKA~1\\AppData\\Local\\Temp\\x",
+        f"2026-12-12 09:00:05,000 WARNING kaçışlı: \"C:\\\\Users\\\\{KULLANICI}\\\\x\"",
+        f'  File "c:/users/{KULLANICI}/Lotus/main.py", line 3, in <module>',
+        "2026-12-12 09:00:06,000 WARNING log zaten kısaltılmış: ~\\Desktop\\x.txt",
+    ]) + "\n", encoding="utf-8")
+    rapor = _rapor(ortam)
+    assert KULLANICI not in rapor.lower() and "AYSEKA" not in rapor
+    assert "~\\Desktop\\x.txt" in rapor and "[kullanıcı]_eski" in rapor
+
+
+# ---------------------------------------------------------------- hata yolları (kapsam çalışması)
+
+
+def test_log_dondurulemezse_yazmaya_devam_eder(tmp_path, monkeypatch):
+    """Başka bir program (ör. Not Defteri) eski log dosyasını tutuyorsa döndürme başarısız olur: satır kaybolmaz."""
+    akis = log_dosyasi.DonenAkis(tmp_path / "lotus.log", sinir=50, yedek=3)
+    monkeypatch.setattr(log_dosyasi.os, "replace", lambda a, b: (_ for _ in ()).throw(PermissionError("kilitli")))
+    for i in range(5):
+        akis.write(f"satır {i} " + "x" * 20 + "\n")
+    akis.close()
+    icerik = "".join(p.read_text(encoding="utf-8") for p in sorted(tmp_path.iterdir()))
+    assert all(f"satır {i} " in icerik for i in range(5))
+
+
+def test_yedeksiz_log_sinirda_silinir_ve_akis_dosya_tanitici_vermez(tmp_path):
+    akis = log_dosyasi.DonenAkis(tmp_path / "lotus.log", sinir=10, yedek=0)
+    akis.write("eski eski eski\n")
+    akis.write(123)  # metin olmayan da yazılır
+    akis.write("\n")
+    akis.close()
+    assert [p.name for p in tmp_path.iterdir()] == ["lotus.log"]
+    assert (tmp_path / "lotus.log").read_text(encoding="utf-8") == "123\n"
+    with pytest.raises(OSError):
+        akis.fileno()  # faulthandler vb. gerçek tanıtıcı sanmasın
+    assert akis.isatty() is False and akis.closed is False
+
+
+def test_rapor_okunamayan_eski_log_dosyasini_atlar(ortam, monkeypatch):
+    veri, _ = ortam
+    (veri / "lotus.log.1").write_text("ESKI-SATIR\n", encoding="utf-8")
+    gercek = Path.read_text
+
+    def oku(self, *a, **k):
+        if self.name == "lotus.log.1":
+            raise PermissionError("kilitli")
+        return gercek(self, *a, **k)
+    monkeypatch.setattr(Path, "read_text", oku)
+    rapor = _rapor(ortam)
+    assert "ESKI-SATIR" not in rapor and "Whisper cihazı" in rapor  # güncel log yine okundu
+
+
+def test_rapor_model_degisiklikleri_ve_gpu_yeniden_deneme(ortam):
+    veri, _ = ortam
+    (veri / "modeller.json").write_text(json.dumps({"secim": {"live": {"eski": "eski-model", "model": "yeni-model"}}}),
+                                        encoding="utf-8")
+    (veri / "gpu_denemesi.json").write_text(json.dumps({"tarih": "2026-12-12", "yeniden_dene": 1797000000,
+                                                        "sonuc": {"ok": False, "neden": "cuDNN yok"}}),
+                                            encoding="utf-8")
+    rapor = _rapor(ortam)
+    assert "Model değişiklikleri: live: eski-model -> yeni-model" in rapor
+    assert "başarısız (cuDNN yok)" in rapor and "yeniden deneme: 2026-" in rapor
+
+
+def test_masaustu_bulunamazsa_ev_klasoru_desktop(monkeypatch):
+    import ctypes
+    monkeypatch.setattr(ctypes, "windll", types.SimpleNamespace(shell32=types.SimpleNamespace(
+        SHGetFolderPathW=lambda *a: 1)), raising=False)
+    assert sr.masaustu() == Path.home() / "Desktop"
+
+
+def test_gezgin_acilamazsa_rapor_yine_yazilir(tmp_path, ortam, monkeypatch, caplog):
+    monkeypatch.setattr(sr, "masaustu", lambda: tmp_path / "Masaustu")
+
+    def calistir(komut):
+        raise OSError("explorer yok")
+    yol = sr.raporla(calistir)
+    assert yol.exists() and "Gezgin açılamadı" in caplog.text
+
+
+def test_logda_groq_arac_argumanlari_yazilmaz(log_akisi):
+    """Groq geçersiz araç çağrısı hatası modelin ürettiği çağrıyı (not/hafıza metni) içerir: log'a yazılmaz."""
+    akis, dosya = log_akisi
+    print('2026-12-12 09:00:00,000 WARNING Groq geçersiz araç çağrısı üretti, araçsız tekrar deneniyor: 400 '
+          '{"error":{"code":"tool_use_failed","failed_generation":"not_al(metin=\'annemi ara ilacını sor\')"}}',
+          file=akis)
+    log = dosya.read_text(encoding="utf-8")
+    assert "annemi" not in log and "failed_generation\":[gizlendi]" in log and "tool_use_failed" in log

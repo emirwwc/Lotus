@@ -66,6 +66,16 @@ def _bicimler(kelime: str) -> set:
     return {b for x in bicimler for b in (x, x.translate(_SADE))}
 
 
+def _alt_dize_deseni(kelimeler):
+    """Kullanıcı adı raporda HİÇ geçmesin: kelimenin içinde de ('ayse_yedek', 'ayse2') aranır. Çok kısa adlar
+    (3 harf) yalnız ayrı kelime olarak aranır (her kelimenin içinde geçebilir); daha kısası aranmaz (yolu ayrıca
+    gizlenir)."""
+    uzun = sorted({re.escape(b) for k in kelimeler if len(k.strip()) >= 4 for b in _bicimler(k)}, key=len, reverse=True)
+    kisa = _kelime_deseni([k for k in kelimeler if len(k.strip()) == 3], ek_izinli=False)
+    parcalar = ([f"(?:{'|'.join(uzun)})"] if uzun else []) + ([kisa.pattern] if kisa is not None else [])
+    return re.compile("|".join(parcalar), re.IGNORECASE) if parcalar else None
+
+
 def _kelime_deseni(kelimeler, ek_izinli: bool = True):
     alternatifler = sorted({re.escape(b) for k in kelimeler if len(k.strip()) >= 3 for b in _bicimler(k)},
                            key=len, reverse=True)
@@ -102,7 +112,7 @@ class Temizleyici:
 
     def __init__(self, sehirler=(), kullanicilar=(), bilgisayarlar=(), hafiza=(), anahtarlar=()):
         self.sehir = _kelime_deseni([*ILLER, *sehirler])
-        self.kullanici = _kelime_deseni(kullanicilar, ek_izinli=False)
+        self.kullanici = _alt_dize_deseni(kullanicilar)
         self.bilgisayar = _kelime_deseni(bilgisayarlar, ek_izinli=False)
         self.hafiza = sorted({h.strip() for h in hafiza if len(h.strip()) >= 4}, key=len, reverse=True)
         self.anahtarlar = sorted({a for a in anahtarlar if a and len(a) >= 8}, key=len, reverse=True)
