@@ -1,8 +1,7 @@
 """Hafıza: Lotus'un kullanıcı hakkında hatırladığı bilgiler (veri/hafiza.json)."""
-import json
 from datetime import datetime
 
-from . import config
+from . import config, kalici
 from .yardimci import hassas_bilgi_mi, tr_kucuk
 
 DOSYA = config.VERI / "hafiza.json"
@@ -11,15 +10,11 @@ KAYNAKLAR = ("kullanici", "onayli_dis")
 
 class Hafiza:
     def __init__(self):
-        self.kayitlar = []
-        if DOSYA.exists():
-            try:
-                self.kayitlar = json.loads(DOSYA.read_text(encoding="utf-8"))
-            except json.JSONDecodeError:
-                print("[uyarı] hafiza.json okunamadı, boş hafızayla başlanıyor")
+        # bozuksa yedekten açılır; boş listeyle açılıp üzerine yazılmaz (lotus/kalici.py)
+        self.kayitlar = kalici.oku(DOSYA, [])
 
-    def _yaz(self) -> None:
-        DOSYA.write_text(json.dumps(self.kayitlar, ensure_ascii=False, indent=2), encoding="utf-8")
+    def _yaz(self, silme: bool = False) -> None:
+        kalici.yaz(DOSYA, self.kayitlar, silme=silme)
 
     def ekle(self, bilgi: str, kaynak: str = "kullanici") -> bool:
         """Bilgiyi kaydeder. Hassas bilgi (şifre, kimlik/kart no, IBAN...) içeriyorsa kaydetmez ve False döner.
@@ -38,7 +33,7 @@ class Hafiza:
         once = len(self.kayitlar)
         aranan = tr_kucuk(anahtar)
         self.kayitlar = [k for k in self.kayitlar if aranan not in tr_kucuk(k["bilgi"])]
-        self._yaz()
+        self._yaz(silme=True)  # silinen bilgi yedekte de kalmasın
         return once - len(self.kayitlar)
 
     def ozet(self) -> str:

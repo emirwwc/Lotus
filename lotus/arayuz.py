@@ -110,11 +110,10 @@ def rozet_metni(acik: bool, tek: bool = False) -> str:
 
 def hud_ayarlari() -> dict:
     """veri/hud.json (kompakt görünüm, anahtarsız deneme seçimi)."""
-    try:
-        d = json.loads(HUD_AYAR.read_text(encoding="utf-8"))
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError, AttributeError):
+    if HUD_AYAR is None:
         return {}
+    from . import kalici
+    return kalici.oku(HUD_AYAR, {})
 
 
 def hud_ayari_yaz(ad: str, deger) -> None:
@@ -122,8 +121,9 @@ def hud_ayari_yaz(ad: str, deger) -> None:
         return
     ayarlar = hud_ayarlari()
     ayarlar[ad] = deger
+    from . import kalici
     try:
-        HUD_AYAR.write_text(json.dumps(ayarlar), encoding="utf-8")
+        kalici.yaz(HUD_AYAR, ayarlar, girinti=None)
     except OSError:
         pass
 
@@ -300,17 +300,15 @@ class HudArayuz(Arayuz):
         if HUD_AYAR is None:
             return
         try:
+            from . import kalici
             ayarlar = hud_ayarlari()
             ayarlar["kompakt"] = self.kompakt
-            HUD_AYAR.write_text(json.dumps(ayarlar), encoding="utf-8")
+            kalici.yaz(HUD_AYAR, ayarlar, girinti=None)
         except OSError:
             pass
 
     def kayitli_kompakt(self) -> bool:
-        try:
-            return bool(json.loads(HUD_AYAR.read_text(encoding="utf-8")).get("kompakt"))
-        except (OSError, ValueError, AttributeError):
-            return False
+        return bool(hud_ayarlari().get("kompakt"))
 
     def _seviye_dongusu(self) -> None:
         son = -1.0

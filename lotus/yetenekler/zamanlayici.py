@@ -1,11 +1,10 @@
 """Kalıcı hatırlatıcılar ve alarmlar (veri/hatirlaticilar.json). Lotus kapansa da kaybolmaz."""
-import json
 import logging
 import threading
 import time
 from datetime import datetime, timedelta
 
-from .. import config, kartlar
+from .. import config, kalici, kartlar
 from ..onay import Hata
 from ..yardimci import HASSAS_KAYIT_RED, kayit_siri_mi
 
@@ -36,15 +35,10 @@ class Zamanlayici:
         """hatirlat(mesaj): zamanı gelince çağrılır."""
         self.hatirlat = hatirlat
         self._kilit = threading.Lock()
-        self.kayitlar = []
-        if DOSYA.exists():
-            try:
-                self.kayitlar = json.loads(DOSYA.read_text(encoding="utf-8"))
-            except json.JSONDecodeError:
-                logging.warning("hatirlaticilar.json okunamadı")
+        self.kayitlar = kalici.oku(DOSYA, [])
 
-    def _yaz(self) -> None:
-        DOSYA.write_text(json.dumps(self.kayitlar, ensure_ascii=False, indent=2), encoding="utf-8")
+    def _yaz(self, silme: bool = False) -> None:
+        kalici.yaz(DOSYA, self.kayitlar, silme=silme)
 
     def basla(self) -> None:
         threading.Thread(target=self._dongu, daemon=True).start()
@@ -142,7 +136,7 @@ class Zamanlayici:
                 if not 1 <= int(numara) <= len(self.kayitlar):
                     return Hata("Böyle bir numara yok.")
                 k = self.kayitlar.pop(int(numara) - 1)
-                self._yaz()
+                self._yaz(silme=True)
             return f"Silindi: {k['mesaj']}."
 
         return [hatirlatici_kur, alarm_kur, hatirlaticilari_listele, hatirlatici_sil]

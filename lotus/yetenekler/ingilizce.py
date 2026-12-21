@@ -1,9 +1,8 @@
 """İngilizce pratik modu ve kelime haznesi (aralıklı tekrar, veri/kelimeler.json)."""
-import json
 import threading
 from datetime import date, timedelta
 
-from .. import config, durum
+from .. import config, durum, kalici
 from ..onay import Hata
 
 DOSYA = config.VERI / "kelimeler.json"
@@ -15,15 +14,11 @@ class Ingilizce:
     def __init__(self):
         self._kilit = threading.Lock()
         self.veri = {"seviye": "A2", "kelimeler": []}
-        if DOSYA.exists():
-            try:
-                self.veri.update(json.loads(DOSYA.read_text(encoding="utf-8")))
-            except json.JSONDecodeError:
-                pass
+        self.veri.update(kalici.oku(DOSYA, {}))
         durum.ek_talimatlar.append(self.talimat)
 
     def _yaz(self) -> None:
-        DOSYA.write_text(json.dumps(self.veri, ensure_ascii=False, indent=2), encoding="utf-8")
+        kalici.yaz(DOSYA, self.veri)
 
     def tekrari_gelenler(self) -> list:
         bugun = date.today().isoformat()

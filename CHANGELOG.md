@@ -9,6 +9,9 @@
 - **Okunan bir içerikten sonra VS Code'a** (ve türevlerine) yazı yazılmıyor, tuş basılmıyor: içindeki terminal ayrı bir pencere olmadığı için ayırt edilemiyor.
 - **Windows ile açılma artık kabuk kullanmıyor:** ayar kayıt defterindeki Run anahtarına yazılıyor. Eski sürümlerin Başlangıç klasörüne koyduğu Lotus kısayolu kendiliğinden bu yönteme taşınıyor, böylece Lotus iki kez açılmıyor.
 
+### Düzeltmeler
+- **Hafıza ve notlar artık yarım kalan bir yazımda kaybolmuyor.** Hafıza, notlar, günlük özetler, hatırlatıcılar, kişilik ve kelime defteri ayarları ile pencere ayarları önce geçici bir dosyaya yazılıyor, sonra eskisinin yerine geçiyor; her dosyanın bir de yedeği (`.bak`) tutuluyor. Dosya bozulursa Lotus artık boş başlayıp üzerine yazmıyor: yedekten açıyor, yedek de bozuksa bozuk dosyayı `.bozuk-<tarih>` adıyla kenara alıyor ve bunu ekranda söylüyor. Silinen bir bilgi ya da not yedekte de kalmıyor.
+
 ## 1.3.0 — 21 Aralık 2026
 
 ### Kısaca

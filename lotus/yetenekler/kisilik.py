@@ -1,9 +1,8 @@
 """Kişilik ve ruh hali: Lotus'un konuşma tarzı (veri/kisilik.json) ve her gün değişen ruh hali."""
-import json
 import random
 from datetime import date, datetime
 
-from .. import config, durum
+from .. import config, durum, kalici
 from ..onay import Hata
 
 DOSYA = config.VERI / "kisilik.json"
@@ -43,11 +42,7 @@ class Kisilik:
     def __init__(self, arayuz=None):
         self.arayuz = arayuz
         self.veri = {"mod": "esprili", "espri": 8, "sakalar": [], "ruh_hali": None, "ruh_tarihi": None}
-        if DOSYA.exists():
-            try:
-                self.veri.update(json.loads(DOSYA.read_text(encoding="utf-8")))
-            except json.JSONDecodeError:
-                pass
+        self.veri.update(kalici.oku(DOSYA, {}))
         self._ruh_degistir()  # her açılışta yeni ruh hali: kapatıp açınca aynı şeyler tekrarlanmasın
         durum.ek_talimatlar.append(self.talimat)
         self.ifade_guncelle()
@@ -101,7 +96,7 @@ class Kisilik:
             self.arayuz.ifade(self.ifade())
 
     def _yaz(self) -> None:
-        DOSYA.write_text(json.dumps(self.veri, ensure_ascii=False, indent=2), encoding="utf-8")
+        kalici.yaz(DOSYA, self.veri)
 
     def ruh_hali(self) -> str:
         if self.veri.get("ruh_hali") not in RUH_HALLERI:

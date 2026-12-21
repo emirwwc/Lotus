@@ -1126,7 +1126,12 @@ def test_kare_diske_ve_loga_yazilmaz(klasik, monkeypatch, tmp_path, caplog):
         b.sor_ham("gizli soru metni")
         o.kapat("kullanici")
     assert len(kayitlar) >= 3 and set(kayitlar) == {"BytesIO"}  # yalnız bellek tamponu
-    assert sorted(p.name for p in tmp_path.rglob("*")) == once
+    yeni = sorted(set(p.name for p in tmp_path.rglob("*")) - set(once))
+    # yalnız önceden var olan ayar dosyasının yedeği (lotus/kalici.py) yeni olabilir; içinde kare yok, düz JSON
+    assert set(yeni) <= {f"{ad}.bak" for ad in once}, yeni
+    for ad in yeni:
+        import json as _json
+        _json.loads(next(tmp_path.rglob(ad)).read_text(encoding="utf-8"))
     satirlar = [r.getMessage() for r in caplog.records if r.name == "lotus.gorme"]
     assert satirlar == ["kamera: açıldı", "kamera: kapandı (kullanici)"]
     assert "gizli soru" not in caplog.text and "kupa" not in caplog.text and "base64" not in caplog.text

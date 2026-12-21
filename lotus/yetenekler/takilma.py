@@ -4,13 +4,12 @@ Kullanıcı hareketsizken (klavye/fare) ya da Lotus o an meşgulken konuşmaz. S
 (veri/takilma.json); 0 tamamen kapatır.
 """
 import ctypes
-import json
 import logging
 import threading
 import time
 from datetime import datetime
 
-from .. import config, durum
+from .. import config, durum, kalici
 from ..onay import Hata
 
 DOSYA = config.VERI / "takilma.json"
@@ -37,11 +36,10 @@ class Takilma:
         self.gonder = gonder
         self.musait = musait
         self.siklik = 2
-        if DOSYA.exists():
-            try:
-                self.siklik = int(json.loads(DOSYA.read_text(encoding="utf-8")).get("siklik", 2))
-            except (json.JSONDecodeError, ValueError):
-                pass
+        try:
+            self.siklik = int(kalici.oku(DOSYA, {}).get("siklik", 2))
+        except (TypeError, ValueError):
+            pass
         simdi = time.time()
         self.son_takilma = simdi  # açılır açılmaz konuşmasın
         self.oyun_baslangic = None
@@ -53,7 +51,7 @@ class Takilma:
         self.uzun_bosta = False
 
     def _yaz(self) -> None:
-        DOSYA.write_text(json.dumps({"siklik": self.siklik}), encoding="utf-8")
+        kalici.yaz(DOSYA, {"siklik": self.siklik}, girinti=None)
 
     def basla(self) -> None:
         threading.Thread(target=self._dongu, daemon=True, name="takilma").start()

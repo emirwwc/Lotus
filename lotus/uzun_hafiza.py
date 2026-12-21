@@ -12,7 +12,7 @@ import threading
 import time
 from datetime import date, datetime, timedelta
 
-from . import config, durum
+from . import config, durum, kalici
 from .onay import RED_MESAJI, Hata
 from .yardimci import hassas_bilgi_mi, hassas_cumleleri_cikar, hassas_maskele, tr_sade
 
@@ -118,16 +118,11 @@ class UzunHafiza:
     def __init__(self, hafiza):
         self.hafiza = hafiza
         KLASOR.mkdir(parents=True, exist_ok=True)
-        self.ozetler = {}
-        if OZETLER.exists():
-            try:
-                self.ozetler = json.loads(OZETLER.read_text(encoding="utf-8"))
-            except json.JSONDecodeError:
-                pass
+        self.ozetler = kalici.oku(OZETLER, {})
         durum.ek_talimatlar.append(self.talimat)
 
-    def _yaz(self) -> None:
-        OZETLER.write_text(json.dumps(self.ozetler, ensure_ascii=False, indent=2), encoding="utf-8")
+    def _yaz(self, silme: bool = False) -> None:
+        kalici.yaz(OZETLER, self.ozetler, silme=silme)
 
     # ---- bağlam
     def talimat(self, kisa: bool = False) -> str:
@@ -289,7 +284,7 @@ class UzunHafiza:
                 for p in dosyalar:
                     p.unlink(missing_ok=True)
                     self.ozetler.pop(p.stem, None)
-                self._yaz()
+                self._yaz(silme=True)  # silinen günün özeti yedekte de kalmasın
             return "Konuşma geçmişi silindi."
 
         konusma_gecmisini_sil.kendi_onayi = True

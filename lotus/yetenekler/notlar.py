@@ -1,9 +1,8 @@
 """Notlar ve yapılacaklar listesi (veri/notlar.json)."""
-import json
 import threading
 from datetime import datetime
 
-from .. import config
+from .. import config, kalici
 from ..onay import Hata
 from ..yardimci import HASSAS_KAYIT_RED, kayit_siri_mi
 
@@ -14,14 +13,10 @@ class Notlar:
     def __init__(self):
         self._kilit = threading.Lock()
         self.veri = {"notlar": [], "yapilacaklar": []}
-        if DOSYA.exists():
-            try:
-                self.veri.update(json.loads(DOSYA.read_text(encoding="utf-8")))
-            except json.JSONDecodeError:
-                pass
+        self.veri.update(kalici.oku(DOSYA, {}))
 
-    def _yaz(self) -> None:
-        DOSYA.write_text(json.dumps(self.veri, ensure_ascii=False, indent=2), encoding="utf-8")
+    def _yaz(self, silme: bool = False) -> None:
+        kalici.yaz(DOSYA, self.veri, silme=silme)
 
     def acik_isler(self) -> list:
         return [y["metin"] for y in self.veri["yapilacaklar"] if not y["tamam"]]
@@ -49,7 +44,7 @@ class Notlar:
             with self._kilit:
                 once = len(self.veri["notlar"])
                 self.veri["notlar"] = [n for n in self.veri["notlar"] if anahtar_kelime.lower() not in n["metin"].lower()]
-                self._yaz()
+                self._yaz(silme=True)
             return f"{once - len(self.veri['notlar'])} not silindi."
 
         def yapilacak_ekle(is_tanimi: str) -> str:

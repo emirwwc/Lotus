@@ -23,7 +23,7 @@ if sys.argv[1:2] == ["--gpu-dene"]:
     from lotus import gpu as _gpu
     os._exit(_gpu.alt_surec_ana(sys.argv[2:]))
 
-from lotus import anahtarlar, config, durum, log_dosyasi, zaman
+from lotus import anahtarlar, config, durum, kalici, log_dosyasi, zaman
 
 LOG = config.VERI / "lotus.log"
 
@@ -165,6 +165,7 @@ def korumali_araclar(araclar):
 
 def yazi_modu(sessiz: bool) -> None:
     arayuz = Arayuz()
+    kalici.bildirici_ayarla(arayuz.bilgi)  # bozuk bulunup yedekten açılan dosyalar kullanıcıya söylenir
     agiz = Agiz(arayuz, sessiz=sessiz)
     hafiza = Hafiza()
     araclar, servis = tum_araclar(arayuz, hafiza, KonsolOnay(),
@@ -242,6 +243,7 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
     canli = None
     try:
         arayuz.durum("baslatiliyor")
+        kalici.bildirici_ayarla(arayuz.bilgi)  # bozuk bulunup yedekten açılan dosyalar HUD'da söylenir
         agiz = Agiz(arayuz)
         hafiza = Hafiza()
         onay = Onay(arayuz)

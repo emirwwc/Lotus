@@ -292,6 +292,11 @@ _LOG_GUVENLI = {
     ("yedek.py", "Groq geçersiz araç çağrısı üretti, araçsız tekrar deneniyor: %s"): "aynı",
     ("deprem.py", "Deprem kaynağı (%s) okunamadı: %s"): "kaynak adı (AFAD/Kandilli)",
     ("mikrofon.py", "Mikrofon açılamadı: %s (%s)"): "durum kodu (izin_yok/yok/mesgul/hata), hata türü",
+    # kalici.py: yalnız Lotus'un kendi veri dosyasının adı (hafiza.json, notlar.json...; yol ya da içerik değil)
+    ("kalici.py", "%s ve yedeği bozuk, boş başlanıyor"): "Lotus veri dosyasının adı",
+    ("kalici.py", "Bozuk dosya kenara alınamadı: %s"): "Lotus veri dosyasının adı",
+    ("kalici.py", "%s bozuk bulundu, yedekten açıldı"): "Lotus veri dosyasının adı",
+    ("kalici.py", "%s yedekten geri yazılamadı"): "Lotus veri dosyasının adı",
     ("yedek.py", "Groq isteği: tahmini %d jeton (araç: %d, çıktı sınırı: %d), gerçek girdi: %s"): "sayılar",
     ("yedek.py", "Groq dakikalık sınırda, %.1f sn bekleyip bir kez daha deneniyor"): "süre",
     ("zaman.py", "%s"): "tur zaman çizelgesi (kaynak, milisaniyeler, yol)",
