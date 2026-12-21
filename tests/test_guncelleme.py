@@ -506,7 +506,13 @@ def test_kayit_dosyasi_kisisel_bilgi_tutmaz(kur, tmp_path):
     g.secim("v1.2.1", "sonra")
     d = json.loads((tmp_path / "guncelleme.json").read_text(encoding="utf-8"))
     assert set(d) <= {"son_kontrol", "bulunan", "atlanan", "ertele", "soylenen"}
-    assert not re.search(r"emirc|Users|@", json.dumps(d))
+    import getpass
+    import os
+    metin = json.dumps(d, ensure_ascii=False)
+    adlar = {getpass.getuser(), Path(os.environ.get("USERPROFILE") or Path.home()).name} - {""}
+    for ad in adlar:  # çalışan bilgisayarın kullanıcı adı (koda gömülü değil)
+        assert ad.lower() not in metin.lower(), "kayıtta kullanıcı adı var"
+    assert not re.search(r"Users|@", metin)
 
 
 def test_sonuc_surum():

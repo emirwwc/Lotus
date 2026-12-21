@@ -145,11 +145,12 @@ Say “Lotus” and talk in Turkish: it chats, runs your computer and remembers 
 
 ## What's new?
 
-**1.2.0**
-- **Live camera:** "Elimdekine bak", "bu ne?", "elimdekini oku" (read what I'm holding). The camera is off by default and asks before turning on; while it's on, images and audio go to Google.
-- **Link and SMS check:** "Bu link güvenli mi?" (is this link safe?), "Panodaki link ne?" (what's the link on the clipboard?). The link is never opened.
-- **Update notice** and **optional NVIDIA acceleration**. NVIDIA files download from PyPI under the NVIDIA license.
-- If you're on 1.1.x, download this version manually once; Lotus will tell you about later versions itself.
+**1.3.0**
+- **Approval against instructions hidden in content Lotus reads:** after reading a web page, the clipboard, a file or on-screen text, Lotus asks before saving anything, changing a setting or opening/closing something; the approval card shows a ⚠ warning.
+- **Sensitive data hiding:** the log file and issue reports no longer contain your username, personal paths, e-mail addresses or numbers. Notes and reminders don't store passwords, ID or card numbers, or IBANs.
+- **Microphone permission warning:** if microphone access is off, there's no microphone or it's busy, Lotus says why, keeps working with the text box and reconnects by itself once it's fixed.
+- **Fix:** full paths like "D:\Projeler\Lotus klasörünü aç" now open the right folder.
+- If you're on 1.1.x, download this version manually once; from 1.2.0 on, Lotus tells you about new versions itself.
 
 Earlier versions: [CHANGELOG](CHANGELOG.md) (Turkish).
 
@@ -427,7 +428,7 @@ powershell -ExecutionPolicy Bypass -File paket\derle.ps1
 Each release's notes list the zip's **SHA-256 hash**. In PowerShell, in the folder with the zip, run:
 
 ```powershell
-Get-FileHash Lotus-1.2.0.zip
+Get-FileHash Lotus-1.3.0.zip
 ```
 
 The `Hash` value must match the one in the release notes. If it doesn't, don't open the file; download it again from the [official page](https://github.com/emirwwc/Lotus/releases).

@@ -142,11 +142,12 @@
 
 ## Neler yeni?
 
-**1.2.0**
-- **Canlı kamera:** "Elimdekine bak", "bu ne?", "elimdekini oku". Kamera varsayılan olarak kapalıdır, açmadan önce sorar; açıkken görüntü ve ses Google'a gider.
-- **Link ve SMS kontrolü:** "Bu link güvenli mi?", "Bana böyle bir SMS geldi, dolandırıcılık mı?", "Panodaki link ne?". Link hiç açılmaz.
-- **Yeni sürüm bildirimi** ve **isteğe bağlı NVIDIA hızlandırması**. NVIDIA dosyaları NVIDIA lisansıyla PyPI'dan iner.
-- 1.1.x kullanıyorsan bu sürümü bir kez elle indir; sonraki sürümleri Lotus kendisi haber verir.
+**1.3.0**
+- **Okunan içerikteki talimatlara karşı onay:** Lotus bir sayfa, pano, dosya ya da ekran yazısı okuduktan sonra bir şey kaydetmeden, ayar değiştirmeden ya da açıp kapatmadan önce sorar; onay kartında ⚠ uyarısı görünür.
+- **Hassas veri gizleme:** Log dosyası ve sorun raporu kullanıcı adını, kişisel yolları, e-postaları ve numaraları içermez. Notlar ve hatırlatıcılar şifre, kimlik, kart numarası ya da IBAN kaydetmez.
+- **Mikrofon izni uyarısı:** Mikrofon izni kapalıysa, mikrofon yoksa ya da meşgulse Lotus nedenini söyler, yazı kutusuyla çalışmaya devam eder ve sorun düzelince kendiliğinden bağlanır.
+- **Düzeltme:** "D:\Projeler\Lotus klasörünü aç" gibi tam yollar artık doğru açılıyor.
+- 1.1.x kullanıyorsan bu sürümü bir kez elle indir; 1.2.0'dan itibaren yeni sürümleri Lotus kendisi haber verir.
 
 Önceki sürümler: [CHANGELOG](CHANGELOG.md).
 
@@ -423,7 +424,7 @@ powershell -ExecutionPolicy Bypass -File paket\derle.ps1
 Her sürümün notlarında zip dosyasının **SHA-256 özeti** yazar. Zip'in bulunduğu klasörde PowerShell'de şunu çalıştır:
 
 ```powershell
-Get-FileHash Lotus-1.2.0.zip
+Get-FileHash Lotus-1.3.0.zip
 ```
 
 Çıkan `Hash` değeri sürüm notlarındakiyle aynı olmalı. Farklıysa dosyayı açma, [resmî sayfadan](https://github.com/emirwwc/Lotus/releases) yeniden indir.

@@ -1,6 +1,12 @@
 # Değişiklikler
 
-## Yayımlanmamış
+## 1.3.0 — 21 Aralık 2026
+
+### Kısaca
+- **Okunan içerikteki talimatlara karşı onay:** Lotus bir web sayfası, pano, dosya ya da ekrandaki yazıyı okuduktan sonra hafızaya ya da notlara yazmadan, ayar değiştirmeden ya da bir şey açıp kapatmadan önce sana sorar. Onay kartında ⚠ "Bu istek okunan bir içerikten gelmiş olabilir" uyarısı görünür. Böylece okunan bir metnin içine gizlenmiş bir talimat senin adına iş yaptıramaz.
+- **Hassas veriler daha iyi gizleniyor:** Log dosyası ve sorun raporu artık kullanıcı adını, kişisel klasör yollarını, e-postaları ve numaraları içermiyor. Konuşma kayıtlarında e-posta ve telefon da gizleniyor. Notlar ve hatırlatıcılar şifre, kimlik, kart numarası ya da IBAN kaydetmiyor.
+- **Mikrofon izni uyarısı:** Windows mikrofon iznini kapatmışsa, mikrofon yoksa ya da başka bir uygulama kullanıyorsa Lotus durmuyor. Nedenini söylüyor, yazı kutusuyla çalışmaya devam ediyor ve sorun düzelince kendiliğinden bağlanıyor.
+- **Klasör açma düzeltmesi:** Tam bir yol verildiğinde ("D:\Projeler\Lotus klasörünü aç") artık o klasör açılıyor.
 
 ### Güvenlik
 - **Dış içerik koruması:** İnternet araması, pano, dosya, ekran görüntüsündeki yazı, pencere ve sekme başlıkları ya da şarkı adları gibi okunan bir içeriğin içine gizlenmiş talimatlar artık kendiliğinden uygulanamaz. Böyle bir içerik okunduktan sonra Lotus hafızaya, notlara ya da hatırlatıcılara yazmadan, ayar değiştirmeden ya da bir şey açıp kapatmadan önce sorar; onay kartında "Bu istek okunan bir içerikten gelmiş olabilir" uyarısı görünür. Bu durum Canlı modda sohbet bitene kadar, klasik modda ve yedek beyinde o komut ve sonraki iki komut boyunca sürer. "Sormadan bak" ayarı bunu değiştirmez.
