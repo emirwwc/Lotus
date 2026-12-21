@@ -1,40 +1,71 @@
-LOTUS - Türkçe sesli asistan
+LOTUS - Türkçe konuşan sesli Windows asistanı
 Geliştirici: Emir Çelik
+https://github.com/emirwwc/Lotus
 
-UYARI: Resmî sürümler yalnızca https://github.com/emirwwc/Lotus/releases adresinde yayımlanır.
-Başka sitelerden indirilen Lotus dosyaları değiştirilmiş ya da zararlı olabilir. İndirdiğin zip'in SHA-256
-özetini sürüm notlarındakiyle karşılaştırabilirsin (PowerShell: Get-FileHash Lotus-1.1.0.zip).
+"Lotus" de, Türkçe konuş: sohbet eder, bilgisayarını yönetir ve konuştuklarınızı hatırlar.
 
-KURULUM
-1. Bu klasörü istediğin bir yere çıkar (ör. Belgeler\Lotus). Klasördeki dosyaları ayırma.
+
+İLK AÇILIŞ
+1. Bu klasörü istediğin bir yere çıkar (ör. Belgeler\Lotus). İçindeki dosyaları ayırma.
 2. Lotus.exe'yi çalıştır.
-   Windows "Bilgisayarınız korundu" derse: "Ek bilgi" > "Yine de çalıştır".
-3. Açılan ekranda "Anahtar al" düğmesine bas, Google hesabınla ücretsiz bir Gemini API anahtarı oluştur,
-   kutuya yapıştırıp "Kaydet"e bas.
-   Önce denemek istersen "Şimdilik anahtarsız dene"ye bas: saat, hava, döviz kuru, deprem, hatırlatıcı,
-   not ve hesap gibi komutlar anahtarsız çalışır. Anahtarı sonra ⚙ (Ayarlar) düğmesinden ekleyebilirsin.
-4. İLK AÇILIŞTA ses tanıma modeli internetten indirilir (yaklaşık 500 MB). Bağlantına göre birkaç dakika
+3. İlk açılışta ses tanıma modeli bir kez iner (yaklaşık 500 MB). Bağlantına göre birkaç dakika
    sürebilir; bu sırada "Ses tanıma modeli yükleniyor" yazar. Sonraki açılışlar hızlıdır.
+
+
+WINDOWS "BİLGİSAYARINIZ KORUNDU" DERSE
+Lotus imzasız bir uygulama olduğu için Windows SmartScreen bu uyarıyı gösterir; bu normal.
+"Ek bilgi" > "Yine de çalıştır" de.
+Yalnız resmî sayfadan indirdiğin dosyayı çalıştır: https://github.com/emirwwc/Lotus/releases
+Dosyanın resmî olduğunu doğrulamak için zip'in bulunduğu klasörde PowerShell'de:
+   Get-FileHash Lotus-<sürüm>.zip
+Çıkan özet, sürüm notlarındaki SHA-256 ile aynı olmalı. Farklıysa dosyayı açma.
+
+
+ANAHTAR ALMA (ÜCRETSİZ)
+1. Açılan ekranda "Anahtar al"a bas, Google hesabınla giriş yap.
+2. "Create API key" de ve anahtarı kopyala.
+3. Kutuya yapıştır, "Kaydet"e bas.
+Önce denemek istersen "Şimdilik anahtarsız dene"yi seç: saat, hava, döviz kuru, deprem, hatırlatıcı,
+not ve hesap komutları anahtarsız çalışır. Anahtarı sonra ⚙ (Ayarlar) düğmesinden ekleyebilirsin.
+Gemini API'yi kullanmak için 18 yaşından büyük olmalısın.
+
 
 KULLANIM
 - "Lotus" diye seslen, sonra ne istediğini söyle. Ya da alttaki kutuya yaz.
-- Kısayol: CTRL+ALT+L
-- Anahtarı veya şehri değiştirmek için üstteki ⚙ (Ayarlar) düğmesi.
-- Lotus'a "Windows açılınca başla" dersen bilgisayar açılışında kendiliğinden başlar.
-- Bir sorun olursa: ⚙ > "Sorun raporu oluştur". Rapor masaüstüne kaydedilir; içinde konuşmaların, hafızan
-  ve anahtarların olmaz. Göndermeden önce açıp bakabilirsin.
+- Kısayol: Ctrl+Alt+L (konuşuyorsa susturur, konuşmuyorsa dinler).
+- "Lotus, Windows açılınca başla" dersen bilgisayar açılınca kendiliğinden başlar.
 
-GİZLİLİK
-- Ayarların, hafızan ve konuşma geçmişin sadece bu bilgisayarda, %APPDATA%\Lotus klasöründe tutulur.
-- Gemini API'yi kullanmak için 18 yaşından büyük olmalısın. Ücretsiz kullanımda Google, konuşma metinlerini
-  modellerini geliştirmek için kullanabilir. Hassas bilgi paylaşma.
+
+GİZLİLİK (KISACA)
+- Bilgisayarında kalır: "Lotus" kelimesinin yakalanması ve sesinin yazıya dökülmesi, hafıza,
+  konuşma geçmişi, notlar ve ayarlar (%APPDATA%\Lotus). Anahtarların Windows Kimlik Bilgileri
+  Yöneticisi'nde şifreli durur.
+- Google'a (Gemini) gider: "Lotus"tan sonra söylediğin cümlenin metni (ses kaydı gitmez),
+  onayladığın ekran görüntüsü/dosya/pano içeriği, kamera açıkken görüntü ve ses.
+  Ücretsiz kullanımda Google bu metinleri modellerini geliştirmek için kullanabilir;
+  hassas bilgi paylaşma.
+- Kamera ve "sormadan bak" varsayılan olarak kapalıdır. Lotus kameraya ya da ekrana
+  kendiliğinden bakmaz, açmadan önce sorar.
+- Telemetri yok. Yeni sürüm kontrolü GitHub'a kimliksiz tek bir istektir; ayarlardan kapatılabilir.
+Ayrıntılar: https://github.com/emirwwc/Lotus#gizlilik
+
+
+SORUN BİLDİRME
+1. ⚙ (Ayarlar) > "Sorun raporu oluştur". Rapor masaüstüne kaydedilir.
+   İçinde konuşmaların, hafızan, şehrin, kullanıcı adın ve anahtarların olmaz.
+   Göndermeden önce açıp bakabilirsin.
+2. https://github.com/emirwwc/Lotus/issues adresinde yeni bir konu aç ve raporu ekle.
+
 
 GEREKSİNİMLER
 Windows 10/11 (64 bit), mikrofon, internet bağlantısı.
 
+
 LİSANS
-© 2026 Emir Çelik. Tüm hakları saklıdır. Kişisel ve ticari olmayan amaçlarla ücretsiz kullanılabilir.
-İzinsiz kopyalanması, değiştirilerek dağıtılması, satılması ya da geliştirici bilgilerinin kaldırılması yasaktır.
+© 2026 Emir Çelik. Tüm hakları saklıdır. Lotus açık kaynak değildir.
+Resmî sürümler kişisel ve ticari olmayan amaçlarla ücretsiz kullanılabilir. Yazılı izin olmadan
+kopyalanması, değiştirilerek dağıtılması, ticari amaçla kullanılması ya da geliştirici bilgilerinin
+kaldırılması yasaktır. Ayrıntılar: https://github.com/emirwwc/Lotus/blob/main/LICENSE
 
 ##### GELISTIRICI: WINDOWS SANDBOX DENEMESI #####
 (Bu bölüm pakete girmez: derle.ps1 "BENİ OKU.txt"yi bu satırdan önce keser.)
