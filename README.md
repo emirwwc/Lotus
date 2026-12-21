@@ -10,7 +10,7 @@ Adını söyle, konuş, gerisini o halletsin.
 ![Gemini](https://img.shields.io/badge/beyin-Gemini%20Live-8E75B2?logo=googlegemini&logoColor=white)
 ![Dil](https://img.shields.io/badge/dil-T%C3%BCrk%C3%A7e-E30A17)
 [![Testler](https://github.com/emirwwc/Lotus/actions/workflows/test.yml/badge.svg)](https://github.com/emirwwc/Lotus/actions/workflows/test.yml)
-[![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.1.1-5eead4)](https://github.com/emirwwc/Lotus/releases)
+[![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.2.0-5eead4)](https://github.com/emirwwc/Lotus/releases)
 ![Lisans](https://img.shields.io/badge/lisans-t%C3%BCm%20haklar%C4%B1%20sakl%C4%B1-lightgrey)
 
 <img src="docs/hud.png" alt="Lotus HUD" width="340">
@@ -42,10 +42,18 @@ Lotus, bilgisayarında arka planda bekleyen ve **"Lotus"** diye seslendiğinde u
 - 🔒 **Mikrofonun bilgisayarında kalır:** "Lotus" kelimesi bilgisayarında, yerel bir modelle yakalanır. Adını söylemediğin sürece hiçbir şey dışarı gitmez.
 - 🧠 **Uzun süreli hafıza:** Günlük konuşma özetleri çıkarır, seni zamanla tanır. "Dün ne konuşmuştuk?" sorusuna cevap verir.
 - 🎭 **Kişilik:** Esprili, alaycı, dramatik ya da ciddi olabilir. Her gün başka bir ruh halinde uyanır, bazen de sana kendiliğinden takılır.
+- 📷 **Canlı kamera ve link kontrolü:** Elindekine bakar, şüpheli link ve SMS'leri linki açmadan inceler.
 - 🛡️ **Onay kapısı:** Ekranına bakmak, dosya okumak ya da klavyeni kullanmak gibi riskli her işten önce izin ister.
 - 💸 **Ücretsiz:** Gemini'nin ücretsiz API anahtarıyla çalışır.
 
 ## Neler yeni?
+**1.2.0** ([tüm değişiklikler](CHANGELOG.md)):
+- **Canlı kamera:** "Elimdekine bak", "bu ne?", "elimdekini oku". Kamera açıkken "Lotus" demeden arka arkaya soru sorabilirsin. Kamera varsayılan olarak kapalıdır, yalnız istediğinde açılır; açıkken görüntü ve ses Google'a (Gemini) gider.
+- **Link ve SMS kontrolü:** "Bu link güvenli mi?", "Bana böyle bir SMS geldi, dolandırıcılık mı?", "Panodaki link ne?". Link hiç açılmaz; USOM listesiyle karşılaştırma bilgisayarında yapılır.
+- **Yeni sürüm bildirimi:** Yeni sürüm çıkınca küçük bir kartla haber verir; hiçbir şeyi kendiliğinden indirmez.
+- **İsteğe bağlı NVIDIA hızlandırması:** NVIDIA ekran kartın varsa ayarlardan ses tanımayı hızlandıran dosyaları indirebilirsin (NVIDIA lisansıyla, PyPI'dan).
+- **1.1.x kullanıyorsan** bu sürümü bir kez elle indir. Yeni sürüm bildirimi 1.2.0 ile geldi; sonraki sürümleri Lotus kendisi haber verir.
+
 **1.1.1:** Anlık duygular ve gözler: nilüferin ortasında küçük gözler var; Lotus konuşmaya göre birkaç saniyeliğine sevinir, utanır, şaşırır, üzülür ya da heyecanlanır (kıskançlık ve küslük kısa ve şakacı; deprem ve kötü haberde ciddi).
 
 **1.1.0** ([tüm değişiklikler](CHANGELOG.md)):
@@ -61,6 +69,7 @@ Lotus, bilgisayarında arka planda bekleyen ve **"Lotus"** diye seslendiğinde u
 | 💬 **Sohbet ve bilgi** | "Günaydın" (günün özeti), "Saat kaç?", "Yarın hava nasıl?" |
 | 🌐 **İnternet** | "Galatasaray'ın son maçı kaç kaç bitti?", "Dune'un yazarı kim?", "Dolar kaç?", "Bitcoin ne kadar?" |
 | 🧠 **Hafıza** | "Benim hakkımda ne biliyorsun?", "Geçen hafta önerdiğin kitap neydi?", "Dünkü konuşmaları sil" |
+| 🔔 **Güncelleme** | "Güncelleme var mı?" Yeni sürüm çıkınca ekranda kart: "Sayfayı aç", "Daha sonra", "Bu sürümü atla" |
 | 🖥️ **Ekran** | "Ekranda ne var?", "Bu hatayı açıkla" |
 | 🛡️ **Link ve SMS kontrolü** | "Bu link güvenli mi?", "Bana böyle bir SMS geldi, dolandırıcılık mı?", "Panodaki link ne?", "Panodaki linke bak", "Ekrandaki mesaja bak". Link **hiç açılmaz**. Sonuç "Büyük olasılıkla dolandırıcılık / Şüpheli / Belirgin bir tehlike işareti yok", en fazla 3 neden ve ne yapman gerektiğiyle ekranda kart olarak gelir. Lotus "güvenli" diye kesin hüküm vermez ([ayrıntılar](#gizlilik-ve-güvenlik)) |
 | 📷 **Canlı kamera** | "Kamerayı aç", "Elimdekine bak", "Bu ne?", "Elimdekini oku", "Nasıl görünüyorum?", "Kamerayı kapat". Kamera açılır, HUD'da canlı görüntüsü görünür ve "Lotus" demeden takip soruları sorabilirsin ("peki bu ne?"). ✕ ile hemen kapanır. Görüntü diske kaydedilmez. Kişileri tanımaz; nesneyi, yazıyı, rengi ve ortamı anlatır |
@@ -233,6 +242,8 @@ flowchart LR
   - **Girişler:** Sesle ya da yazıyla verdiğin metin bilgisayarında işlenir; Gemini'ye ya da Groq'a sohbet olarak gitmez. Pano **yalnız "panodaki linke/mesaja bak" dediğinde ve bir kez** okunur, metni kartta görünür; pano izlenmez. "Ekrandaki mesaja bak" ekran kurallarına uyar (önizlemeli onay ya da "sormadan bak" ayarı); ekran görüntüsünü Gemini okur. ⚠️ Canlı modda sohbet sürerken sesle okuduğun mesaj sesle Gemini'ye gider; kişisel bilgi içeren bir mesajı kopyalayıp "panodaki mesaja bak" demek daha iyidir.
   - **Kayıt yok:** Kontrol edilen link ya da mesaj log'a, konuşma geçmişine ve sorun raporuna yazılmaz; log'a yalnız "link kontrolü: <sonuç>" girer.
   - **İhbar:** Oltalama siteleri için [siberguvenlik.gov.tr/ihbar](https://siberguvenlik.gov.tr/ihbar) ya da `ihbar@siberguvenlik.gov.tr`; istenmeyen SMS için BTK [Tüketici Şikâyet](https://tuketicisikayet.btk.gov.tr/). Para gönderdiysen ya da bilgi girdiysen hemen bankanı ara.
+- **Yeni sürüm kontrolü:** Açılıştan ~30 sn sonra, sonra en fazla günde bir kez GitHub'daki son yayına (`api.github.com/repos/emirwwc/Lotus/releases/latest`) bakılır. İstekte kimlik, istatistik ya da anahtar yok; tek başlık `User-Agent: Lotus/<sürüm>`. Hiçbir şey kendiliğinden indirilmez ya da kurulmaz. ⚙ ayarlarındaki "Yeni sürümleri kontrol et" kapalıysa hiç istek atılmaz.
+- **NVIDIA dosyaları (isteğe bağlı):** Yalnız sen ⚙'den "İndir"e basınca, NVIDIA lisansıyla PyPI'dan (`files.pythonhosted.org`) iner; kimlik gönderilmez. Ayrıntı: [NVIDIA ekran kartı](#nvidia-ekran-kartı).
 - **API anahtarları:** `.env`'de düz metin olarak değil, **Windows Kimlik Bilgileri Yöneticisi**'nde (Credential Manager) `Lotus/GEMINI_API_KEY`, `Lotus/GROQ_API_KEY`, `Lotus/TAVILY_API_KEY` adlarıyla saklanır.
   - **Koruma:** Windows bunları kullanıcı hesabına bağlı olarak şifreler. Başka bir Windows hesabından ya da başka bir bilgisayardan (dosyalar kopyalansa bile) okunamaz.
   - **Sınır:** Aynı Windows hesabında çalışan programlar okuyabilir. Bilgisayarına kötü amaçlı bir program girerse anahtarlarını koruyamaz. Böyle bir şüphede anahtarı Google AI Studio'dan / Groq konsolundan iptal edip yenisini al.
@@ -405,7 +416,7 @@ powershell -ExecutionPolicy Bypass -File paket\derle.ps1
 Resmî sürümler yalnızca [GitHub Releases](https://github.com/emirwwc/Lotus/releases) sayfasında yayımlanır. Her sürümün notlarında zip dosyasının **SHA-256 özeti** yazar. İndirdiğin dosyanın özetini PowerShell'de şöyle hesapla (komutu zip'in bulunduğu klasörde çalıştır):
 
 ```powershell
-Get-FileHash Lotus-1.1.0.zip
+Get-FileHash Lotus-1.2.0.zip
 ```
 
 Çıkan `Hash` değeri, Releases sayfasındaki özetle **harfi harfine aynı** olmalı (büyük/küçük harf fark etmez). Farklıysa dosya değiştirilmiş ya da bozuk inmiştir; açma, resmî sayfadan yeniden indir.

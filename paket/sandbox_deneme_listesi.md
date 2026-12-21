@@ -1,4 +1,4 @@
-# Lotus · Windows Sandbox deneme listesi (1.1.0 ve sonrası)
+# Lotus · Windows Sandbox deneme listesi (1.1.0 ve sonrası; son güncelleme 1.2.0)
 
 Hazırlık: `paket\BENI_OKU.txt` → "GELISTIRICI: WINDOWS SANDBOX DENEMESI". Sandbox'ı `paket\sandbox_deneme.wsb` ile aç, masaüstünde **Lotus** klasörü belirince başla. Sandbox'ın ekran kartı yok, temiz bir kullanıcı bilgisayarı gibidir.
 
@@ -72,12 +72,32 @@ Her komuttan önce "Lotus" de (ya da Ctrl+Alt+L'ye bas, bip sesinden sonra konu�
 | [ ] | "YouTube'da lo-fi aç", 10 sn sonra "videoyu kapat" | Edge'de video açılır, sonra o sekme kapanır; Lotus "kapattım" der. |
 | [ ] | Edge'de birkaç sekme açıp başka sekmeye geç, sonra "YouTube'da lo-fi aç" ve "videoyu kapat" | Yalnız Lotus'un açtığı video sekmesi kapanır, diğer sekmeler kalır. Kapatamazsa nedenini söyler. |
 
+### 6b. 1.2.0: NVIDIA, kamera, link kontrolü, yeni sürüm kartı, USOM listesi
+Sandbox'ın ekran kartı ve kamerası yok (`sandbox_deneme.wsb`: `VGpu` ve `VideoInput` kapalı); bu adımlar o durumda Lotus'un dürüst davrandığını sınar.
+
+| | Söyle / yap | Beklenen |
+|---|---|---|
+| [ ] | ⚙ › **Ekran kartı hızlandırması (NVIDIA)** | "NVIDIA ekran kartı bulunamadı; ses tanıma işlemciyle çalışıyor." **İndir** düğmesi YOK. Hata ya da donma yok. |
+| [ ] | "Lotus, ekran kartı kullanıyor musun" | Ekran kartı olmadığını, işlemciyle çalıştığını söyler; indirme başlatmaz. |
+| [ ] | (Deneme modundayken, 4. bölümde) "Lotus, elimdekine bak" | "Deneme modunda kameraya ya da ekrana bakamıyorum…" Kamera açılmaz. |
+| [ ] | (Normal modda) "Lotus, elimdekine bak" | Önce "Kamerayı açayım mı?" onayı gelir (varsayılan: sorar). **Evet** de. Ardından "Bu bilgisayarda kullanılabilir bir kamera bulamadım." (ya da Windows'un kamera gizlilik ayarı kapalıysa o ayarın yolunu söyler). "Açtım" ya da görüntü uydurmaz; "● Canlı" yazısı çıkmaz. |
+| [ ] | ⚙ › **Görme** | "Açıkça istediğimde sormadan bak" **kapalı** (varsayılan). Kamera listesinde "Kamera bulunamadı". |
+| [ ] | Sandbox'ta Not Defteri'ne şunu yazıp kopyala: `PTT: Kargonuz gümrükte bekliyor. 24 saat içinde ptt-gumruk-odeme.xyz/a adresinden 49 TL ödeyin. Sayın Ayşe Yılmaz` | — |
+| [ ] | "Lotus, panodaki link ne" | Onay sormadan (eski "Panodaki metin Google'a gönderilsin mi?" kartı ÇIKMAZ) link kontrolü kartı: **Büyük olasılıkla dolandırıcılık**, nedenlerde "resmî PTT adresi değil", panodaki metin kartta düz metin, linke tıklanamaz. Sesli kısa özet. |
+| [ ] | İlk kontrolde kartın altı | "USOM listesi alınamadı: liste şu an ilk kez indiriliyor…" yazabilir; bu normal. 1-2 dk sonra aynı soruyu tekrarla: bu not kaybolur. |
+| [ ] | Gezgin'de `%LOCALAPPDATA%\Lotus\usom` | `liste.bin` (~4 MB) ve `bilgi.json` var. `bilgi.json`'da indirme zamanı (`indirildi`), kayıt sayısı (`adet`) ve kaynak (USOM API adresi) var; kontrol ettiğin link YOK. `liste.bin` metin değil (özetler). |
+| [ ] | "Lotus, panoda ne var" | Eski davranış: "Panodaki metin Google'a gönderilsin mi?" onayı sorulur (link kontrolü DEĞİL). **Hayır** de. |
+| [ ] | ⚙ › **Kayıt klasörünü aç** › `lotus.log` | "ptt-gumruk", "Ayşe", "49 TL" YOK. Yerinde "[link/SMS kontrolü istendi; içerik kaydedilmedi]" ve "link kontrolü: Büyük olasılıkla dolandırıcılık". |
+| [ ] | Açılıştan 1 dk sonra | Yeni sürüm kartı ÇIKMAZ (Sandbox'taki 1.2.0, GitHub'daki son yayından eski değil). |
+| [ ] | "Lotus, güncelleme var mı" | "Lotus güncel: kullandığın sürüm 1.2.0, bundan yenisi yok." (GitHub'a ulaşılamazsa bunu söyler, kart çıkmaz.) |
+| [ ] | ⚙ › "Yeni sürümleri kontrol et" | Açık (varsayılan). |
+
 ## 7. Sorun raporu
 | | Adım | Beklenen |
 |---|---|---|
 | [ ] | ⚙ › **Sorun raporu oluştur** | "Rapor masaüstüne kaydedildi: Lotus_sorun_raporu_….txt". Gezgin açılır, dosya seçili. |
-| [ ] | Raporu Not Defteri'nde aç | Başta sürüm **1.1.0**, Windows, "exe (hazır sürüm)", mod, beyin, WHISPER_DEVICE, "Kayıtlı anahtarlar: Gemini var, Groq yok, Tavily yok". |
-| [ ] | Raporun içinde ara (Ctrl+F) | 4. ve 6. bölümde söylediğin cümlelerden hiçbiri YOK ("şiir", "nehri", "çay demlemeyi"…). Yerlerinde `[konuşma gizlendi]`. |
+| [ ] | Raporu Not Defteri'nde aç | Başta sürüm **1.2.0**, Windows, "exe (hazır sürüm)", mod, beyin, WHISPER_DEVICE, "Kayıtlı anahtarlar: Gemini var, Groq yok, Tavily yok". |
+| [ ] | Raporun içinde ara (Ctrl+F) | 4. ve 6. bölümde söylediğin cümlelerden hiçbiri YOK ("şiir", "nehri", "çay demlemeyi"…). Yerlerinde `[konuşma gizlendi]`. 6b'deki "ptt-gumruk" ve "Ayşe" de YOK. |
 | [ ] | Yine ara | `WDAGUtilityAccount` (Sandbox kullanıcı adı) yok, yollarda `[kullanıcı]`. Şehir adı yok, `[şehir]`. Anahtarın hiçbir parçası yok. |
 | [ ] | ⚙ › **Kayıt klasörünü aç** | `%APPDATA%\Lotus\veri` açılır (lotus.log, hud.json…). |
 
@@ -98,7 +118,7 @@ Her komuttan önce "Lotus" de (ya da Ctrl+Alt+L'ye bas, bip sesinden sonra konu�
 | [ ] | Kompakt modda kapatıp açtıysan | Kompakt modda açılır (seçim hatırlanır). |
 
 ## 10. Bittiğinde
-- [ ] Sandbox'ı kapat: içindeki her şey (anahtar, `%APPDATA%\Lotus`, modeller) silinir. Senin bilgisayarına bir şey yazılmaz.
+- [ ] Sandbox'ı kapat: içindeki her şey (anahtar, `%APPDATA%\Lotus`, `%LOCALAPPDATA%\Lotus\usom`, modeller) silinir. Senin bilgisayarına bir şey yazılmaz.
 
 ## 11. Bir şey ters giderse
 - ⚙ › **Sorun raporu oluştur**. Raporu Sandbox'tan kopyala-yapıştırla dışarı al ve hangi adımda olduğunu not et.

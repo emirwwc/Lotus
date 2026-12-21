@@ -1,12 +1,57 @@
 # Değişiklikler
 
-## Yayımlanmamış
+## 1.2.0 — 21 Aralık 2026
+
+### Önce bunu oku
+- **1.1.x kullanıyorsan bu sürümü bir kez elle indir.** Releases sayfasından **Lotus-1.2.0.zip**'i indir, eski Lotus'u kapat ve yeni klasörü eskisinin yerine koy. Anahtarların, ayarların ve hafızan bilgisayarında kalır, yeniden girmen gerekmez. Yeni sürüm bildirimi 1.2.0 ile geldi; sonraki sürümleri Lotus sana kendisi haber verir.
+- **Kamera ve "sormadan bak" varsayılan olarak kapalı.** Lotus kamerayı yalnız sen istediğinde açar ve açmadan önce bir kez sorar.
+- **Kamera açıkken görüntü ve ses Google'a (Gemini) gider.** Pencerede bu süre boyunca "● Canlı, Gemini görüyor" yazar. 30 saniye konuşmazsan gönderim duraklar.
+- **NVIDIA dosyaları Lotus'un içinde gelmez.** İstersen ayarlardan indirirsin; dosyalar NVIDIA'nın lisansıyla PyPI'dan (files.pythonhosted.org) iner.
 
 ### Yeni
-- **Yeni sürüm bildirimi:** Lotus günde en fazla bir kez GitHub'daki son sürüme bakar. Yeni bir sürüm çıktıysa ekranda küçük bir kart gösterir ve bir kez kısaca söyler (oyun modunda ve deprem bildirimi varken yalnız kart). Kartta "Sayfayı aç", "Daha sonra" (3 gün sonra yeniden) ve "Bu sürümü atla" var. "Lotus, güncelleme var mı?" diye de sorabilirsin. Hiçbir şey kendiliğinden indirilmez ya da kurulmaz; istekte kimlik ya da istatistik gönderilmez. Ayarlardaki "Yeni sürümleri kontrol et" ile kapatabilirsin.
-- **Ekran kartı hızlandırması (NVIDIA):** NVIDIA ekran kartın varsa ⚙ Ayarlar'dan ses tanımayı hızlandıran NVIDIA dosyalarını (~1,3 GB indirme, diskte ~1,9 GB) indirebilirsin. NVIDIA dosyaları NVIDIA lisansıyla PyPI'dan indirilir; her dosya Lotus'ta yazılı SHA-256 özetiyle doğrulanır. İndirme arka planda sürer, iptal edilebilir ve kaldığı yerden devam eder. Ardından ekran kartı denenir; çalışırsa Lotus'u yeniden başlatınca ses tanıma ekran kartında çalışır, çalışmazsa Lotus işlemciyle devam eder ve nedenini söyler. "Kaldır" ile istediğin an silebilirsin.
-- **Canlı kamera:** "Lotus, elimdekine bak", "bu ne?", "elimdekini oku" ya da "nasıl görünüyorum?" dediğinde kamera açılır ve ekranda canlı görüntüsü görünür. Kamera açıkken "Lotus" demeden arka arkaya soru sorabilirsin; Lotus en son görüntüye bakar, sormadığın sürece yorum yapmaz. Yalnız "kamerayı aç" ya da "kameraya bak" dersen "Açtım." deyip sorunu bekler. Pencerede sürekli "● Canlı, Gemini görüyor" yazar. Kamera sen kapatana kadar açık kalır; 30 saniye konuşma olmazsa Google'a görüntü ve ses gönderimi duraklar, konuşunca kendiliğinden sürer. Bağlantı koparsa Lotus yeniden bağlanır. "Kamerayı kapat" deyince ya da ✕ ile hemen kapanır; oyun modunda, deprem bildiriminde, bilgisayar kilitlenince ya da uyuyunca da kapanır. Görüntüler kaydedilmez; Lotus kendiliğinden asla bakmaz ve kişileri tanımaz. Varsayılan olarak kamerayı açmadan önce bir kez sorar; ⚙ Ayarlar › Görme'deki "Açıkça istediğimde sormadan bak" ile açık isteklerde sormaz (ekran için de geçerli). Birden çok kameran varsa ayarlardan seçebilirsin; varsayılan olarak sanal kameralar (OBS, Iriun, DroidCam…) değil fiziksel kamera kullanılır. Kameradan görüntü gelmezse (kapak kapalı, siyah ekran) Lotus boş kareyi göndermez, söyler. Görüntü yokken de "Lotus" demeden konuşabilirsin. Kamera açıkken yalnız açık gürültü (konuşma olmayan ses) ve yazıya dökülemeyen ses elenir.
-- **Link ve SMS kontrolü:** "Lotus, bu link güvenli mi?", "Bana böyle bir SMS geldi, dolandırıcılık mı?", "Panodaki link ne?", "Panodaki linke bak" ya da "Ekrandaki mesaja bak" diyebilirsin. Lotus linki **asla açmaz**. Önce adresi kendi kurallarıyla inceler: kurum taklidi (e-Devlet, PTT, kargo firmaları, bankalar, GİB, SGK…), benzer görünen harf hilesi, "turkiye.gov.tr.xyz.com" gibi alt alan adı hilesi, IP adresli link, @ hilesi, kısaltılmış link, şifresiz bağlantı ve .apk gibi dosyalar. Sonra adresi USOM'un (Siber Güvenlik Başkanlığı) zararlı bağlantı listesiyle bilgisayarında karşılaştırır. Link listeye ya da başka bir yere gönderilmez. Liste yalnız senin bilgisayarında tutulur; günde en fazla bir kez yeni kayıtlar alınır, ayda bir baştan indirilir. Mesajın dilini (acele ettirme, ücret/ceza, şifre ya da SMS kodu isteme, kurum taklidi) Gemini değerlendirir; telefon, TC kimlik, kart, IBAN, linkler ve "Sayın …", "Merhaba …" gibi hitaplardan sonraki adlar gönderilmeden önce gizlenir (kurum adları kalır). Sonuç "Büyük olasılıkla dolandırıcılık", "Şüpheli" ya da "Belirgin bir tehlike işareti yok" olarak verilir, en fazla üç nedenle ve ne yapman gerektiğiyle birlikte. Lotus "güvenli" diye kesin hüküm vermez. Ayrıntılar ekrandaki kartta, kısa özeti sesli. Pano yalnız istediğinde ve bir kez okunur. Kontrol edilen link ya da mesaj kayıtlara, konuşma geçmişine ve sorun raporuna yazılmaz. Anahtarsız deneme modunda ve yedek beyinde (Groq) adres kuralları ve liste yine çalışır; metin analizi yapılamadığı söylenir.
+- **Canlı kamera:** "Lotus, elimdekine bak", "bu ne?", "elimdekini oku" ya da "nasıl görünüyorum?" de. Kamera açılır, canlı görüntüsü ekranda görünür.
+  - Kamera açıkken "Lotus" demeden arka arkaya soru sorabilirsin. Lotus en son görüntüye bakar; sormadığın sürece yorum yapmaz.
+  - Yalnız "kamerayı aç" ya da "kameraya bak" dersen "Açtım." der ve sorunu bekler.
+  - Kamera sen kapatana kadar açık kalır. "Kamerayı kapat" deyince ya da ✕ ile hemen kapanır. Oyun modunda, deprem bildiriminde, bilgisayar kilitlenince ya da uyuyunca kendiliğinden kapanır. Bağlantı koparsa Lotus yeniden bağlanır.
+  - Kameradan görüntü gelmezse (kapak kapalı, siyah ekran) Lotus boş kareyi göndermez ve bunu söyler. Bu sırada da "Lotus" demeden konuşabilirsin.
+  - Kamera açıkken yalnız açık gürültü (kapı, klavye gibi konuşma olmayan sesler) elenir.
+  - Görüntüler kaydedilmez. Lotus kendiliğinden asla bakmaz ve kişileri tanımaya çalışmaz.
+  - ⚙ Ayarlar › Görme'den "Açıkça istediğimde sormadan bak"ı açabilirsin; bu ayar ekran için de geçerlidir. Birden çok kameran varsa hangisinin kullanılacağını da buradan seçersin; varsayılan, sanal kameralar (OBS, Iriun, DroidCam…) değil fiziksel kameradır.
+- **Link ve SMS kontrolü:** "Lotus, bu link güvenli mi?", "Bana böyle bir SMS geldi, dolandırıcılık mı?", "Panodaki link ne?", "Panodaki linke bak" ya da "Ekrandaki mesaja bak" diyebilirsin.
+  - Lotus linki **asla açmaz**.
+  - Adresi önce kendi kurallarıyla inceler. Arananlar:
+    - kurum taklidi (e-Devlet, PTT, kargo firmaları, bankalar, GİB, SGK…),
+    - benzer görünen harf hilesi,
+    - "turkiye.gov.tr.xyz.com" gibi alt alan adı hilesi,
+    - IP adresli link, @ hilesi, kısaltılmış link, şifresiz bağlantı,
+    - .apk gibi dosyalar.
+  - Ardından adresi Siber Güvenlik Başkanlığı'nın (USOM) zararlı bağlantı listesiyle **bilgisayarında** karşılaştırır.
+    - Link hiçbir yere gönderilmez.
+    - Liste yalnız senin bilgisayarında tutulur: günde en fazla bir kez yeni kayıtlar alınır, ayda bir baştan indirilir.
+  - Mesajın dilini (acele ettirme, ücret ya da ceza, şifre veya SMS kodu isteme, kurum taklidi) Gemini değerlendirir. Gönderilmeden önce gizlenenler:
+    - telefon, TC kimlik, kart, IBAN, e-posta, kodlar ve linkler,
+    - "Sayın …", "Merhaba …" gibi hitaplardan sonra gelen adlar.
+
+    Kurum adları gizlenmez, çünkü taklit tespiti onlara bakar.
+  - Sonuç üç düzeyde verilir: "Büyük olasılıkla dolandırıcılık", "Şüpheli" ya da "Belirgin bir tehlike işareti yok". En fazla üç neden, ne yapman gerektiği ve ihbar adresleri de söylenir. Lotus "güvenli" diye kesin hüküm vermez.
+  - Ayrıntılar ekrandaki kartta yer alır; kısa özeti sesli söylenir.
+  - Pano yalnız sen istediğinde ve bir kez okunur.
+  - Kontrol edilen link ya da mesaj kayıtlara, konuşma geçmişine ve sorun raporuna yazılmaz.
+  - Anahtarsız deneme modunda ve yedek beyinde (Groq) adres kuralları ve liste yine çalışır; metin analizinin yapılamadığı söylenir.
+- **Yeni sürüm bildirimi:** Lotus günde en fazla bir kez GitHub'daki son sürüme bakar.
+  - Yeni sürüm varsa ekranda küçük bir kart gösterir ve bunu bir kez kısaca söyler. Oyun modunda ve deprem bildirimi varken yalnız kart görünür.
+  - Kartta "Sayfayı aç", "Daha sonra" (3 gün sonra yeniden hatırlatır) ve "Bu sürümü atla" seçenekleri var. "Lotus, güncelleme var mı?" diye de sorabilirsin.
+  - Hiçbir şey kendiliğinden indirilmez ya da kurulmaz; bu kontrolde kimlik ya da istatistik gönderilmez.
+  - Ayarlardaki "Yeni sürümleri kontrol et" ile kapatabilirsin.
+- **Ekran kartı hızlandırması (NVIDIA), isteğe bağlı:** NVIDIA ekran kartın varsa ⚙ Ayarlar › Ekran kartı hızlandırması'ndan ses tanımayı hızlandıran dosyaları indirebilirsin (~1,3 GB indirme, diskte ~1,9 GB).
+  - Her dosya Lotus'ta yazılı SHA-256 özetiyle doğrulanır.
+  - İndirme arka planda sürer, iptal edilebilir ve kaldığı yerden devam eder.
+  - İndirme bitince ekran kartı denenir. Deneme başarılıysa Lotus'u yeniden başlattığında ses tanıma ekran kartında çalışır. Başarısızsa Lotus işlemciyle devam eder ve nedenini söyler.
+  - "Kaldır" ile dosyaları istediğin an silebilirsin.
+  - NVIDIA kartı olmayan bilgisayarlarda ayarlarda "NVIDIA ekran kartı bulunamadı" yazar; Lotus işlemciyle çalışır.
+
+### Düzeltmeler
+- **Deneme modunda döviz:** "Yeni", "yeniden", "yendi" gibi kelimeler artık Japon yeni sanılmıyor, "ethernet" de ethereum sanılmıyor. Örneğin "yeni dolar kuru ne kadar" artık doğru cevaplanıyor. "100 yen kaç lira" gibi gerçek yen soruları yine çalışır.
 
 ## 1.1.1
 
