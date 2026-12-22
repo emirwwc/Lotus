@@ -243,6 +243,7 @@ def test_dosya_acan_her_cagri_bilinen_ve_kapili():
         ("spotify.py", 'os.startfile("spotify:search:" + urllib.parse.quote(sorgu))'),
         ("vscode.py", "os.startfile(uri)"),  # yalnız vscode://file/… (yol_izinli_mi'den geçmiş, yüzde kodlu)
         ("spotify.py", "os.startfile(uri)"),  # _uri_ac: yalnız spotify:<tür>:<22 karakter> (ikinci kat denetimli)
+        ("discord.py", "os.startfile(uri)"),  # _ac: yalnız discord://-/channels/<rakam>/<rakam> ya da sabit @me
     }
 
 

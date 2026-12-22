@@ -47,6 +47,9 @@ KONSOL_SINIFLARI = frozenset({"ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLA
 # İçinde terminal olan düzenleyiciler (VS Code ve türevleri): terminal ayrı pencere olmadığı için ayırt edilemez;
 # okunan bir dış içerikten sonra (kirli tur) bunlara yazılmaz, temizken mevcut onayla devam edilir.
 EDITOR_ISLEMLERI = frozenset({"code.exe", "code - insiders.exe", "codium.exe", "cursor.exe", "windsurf.exe"})
+# Discord (1.4.0 adım 13): penceresine yazı/tuş gönderilmez (mesaj gönderme yok), başlığı okunmaz (mesaj okuma yok).
+DISCORD_ISLEMLERI = frozenset({"discord.exe", "discordptb.exe", "discordcanary.exe", "discorddevelopment.exe"})
+DISCORD_BASLIGI = "Discord"
 _BASLAT_ISLEMLERI = frozenset({"searchhost.exe", "searchapp.exe", "startmenuexperiencehost.exe",
                                "searchui.exe", "shellexperiencehost.exe"})
 
@@ -147,6 +150,22 @@ def _pencere_bilgisi(h) -> tuple[str, str]:
     return sinif, islem
 
 
+def pencere_basligi(h, bilgi=None) -> str:
+    """Pencere başlığı. Lotus'ta başlık okuyan her yer bunu kullanır: Discord pencerelerinin başlığı HİÇ okunmaz
+    (kanal/sunucu adı, mesaj önizlemesi olabilir), yerine 'Discord' döner. bilgi: testler için (sınıf, işlem)."""
+    if not h:
+        return ""
+    if (bilgi or _pencere_bilgisi)(h)[1] in DISCORD_ISLEMLERI:
+        return DISCORD_BASLIGI
+    u = ctypes.windll.user32
+    n = u.GetWindowTextLengthW(h)
+    if n <= 0:
+        return ""
+    tampon = ctypes.create_unicode_buffer(n + 1)
+    u.GetWindowTextW(h, tampon, n + 1)
+    return tampon.value
+
+
 def yasak_pencere(h, bilgi=None, kirli: bool = False) -> str | None:
     """Bu pencereye yazı/tuş gönderilmemeli mi? Nedeni ('konsol ya da terminal penceresine') ya da None.
     kirli: bu turda dış içerik okundu mu (dis_icerik.kirli()). bilgi: testler için (sınıf, işlem) veren işlev."""
@@ -165,6 +184,8 @@ def yasak_pencere(h, bilgi=None, kirli: bool = False) -> str | None:
         return "Dosya Gezgini'ne (adres çubuğu komut çalıştırabilir)"
     if islem == "taskmgr.exe":
         return "Görev Yöneticisi'ne"
+    if islem in DISCORD_ISLEMLERI:
+        return "Discord'a (Lotus Discord'da yazı yazmaz, mesaj göndermez)"
     return None
 
 

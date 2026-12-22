@@ -61,6 +61,11 @@
 - **Adıyla çalma:** "Spotify'da Duman çal" Spotify'da arama sayfasını açıyor. Lotus bunu açıkça söylüyor; "çaldım" demiyor.
 - Exe'ye bunun için küçük bir Windows medya paketi (winrt) eklendi. Derleme, paketlenmiş exe'de bu paketin yüklendiğini ayrıca denetliyor.
 
+### Discord (mesaj okuma ve gönderme yok)
+- **Discord'u aç, sustur, sağırlaştır:** Discord öne getiriliyor, Ctrl+Shift+M / Ctrl+Shift+D basılıyor, sonra önceki pencereye dönülüyor. Tuştan hemen önce öndeki pencere yeniden denetleniyor. Lotus durumu göremediği için "değiştirdim" diyor.
+- **Kanal kısayolları:** ⚙ › Genel › Discord kanalları'ndan bir ad ve kanal bağlantısı kaydedilince "oyun kanalına git" denebiliyor. Bağlantıdan yalnız rakam kimlikli bir Discord adresi üretiliyor. Liste sesle değiştirilemiyor.
+- **Discord'un metni okunmuyor:** Discord'un pencere başlığı ve mesajları Lotus'un hiçbir yerinde okunmuyor (UI Automation dahil); pencere listesinde yalnız "Discord" görünüyor. Lotus Discord'a yazı yazamıyor, tuş gönderemiyor (sustur/sağırlaştır kısayolları hariç). Bunu bir kaynak taraması testi denetliyor. "Ekrana bak" dediğinde Discord ekrandaysa onay kartı bunu ayrıca söylüyor: "Ekranda Discord açık; mesajlar da görüntüye girecek."
+
 ### Düzeltmeler
 - **Hafıza ve notlar artık yarım kalan bir yazımda kaybolmuyor.** Hafıza, notlar, günlük özetler, hatırlatıcılar, kişilik ve kelime defteri ayarları ile pencere ayarları önce geçici bir dosyaya yazılıyor, sonra eskisinin yerine geçiyor; her dosyanın bir de yedeği (`.bak`) tutuluyor. Dosya bozulursa Lotus artık boş başlayıp üzerine yazmıyor: yedekten açıyor, yedek de bozuksa bozuk dosyayı `.bozuk-<tarih>` adıyla kenara alıyor ve bunu ekranda söylüyor. Silinen bir bilgi ya da not yedekte de kalmıyor.
 

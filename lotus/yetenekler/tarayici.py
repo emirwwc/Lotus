@@ -122,7 +122,7 @@ def _tarayici_pencereleri() -> list:
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     def cb(h, _):
-        if u.IsWindowVisible(h) and u.GetWindowTextLengthW(h) > 0 and _islem_adi(h) in KISAYOL_TARAYICILARI:
+        if u.IsWindowVisible(h) and _islem_adi(h) in KISAYOL_TARAYICILARI and u.GetWindowTextLengthW(h) > 0:
             bulunan.append(int(h))
         return True
     u.EnumWindows(cb, 0)

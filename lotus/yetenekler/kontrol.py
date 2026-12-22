@@ -17,10 +17,7 @@ GIZLI_BASLIKLAR = {"Program Manager", "Lotus", "Windows Input Experience", "Micr
 
 
 def _baslik(h) -> str:
-    n = u.GetWindowTextLengthW(h)
-    tampon = ctypes.create_unicode_buffer(n + 1)
-    u.GetWindowTextW(h, tampon, n + 1)
-    return tampon.value
+    return kapilar.pencere_basligi(h)  # Discord'un başlığı okunmaz
 
 
 def _gercek_pencere(h) -> bool:

@@ -140,13 +140,15 @@ def _gercek_tus(*a, **k):
 
 @pytest.fixture(autouse=True)
 def _medya_ve_tuslar_sahte(monkeypatch):
-    """Spotify (1.4.0 adım 12): gerçek SMTC, gerçek tuş, gerçek pencere komutu ve gerçek URI açma yok."""
-    from lotus.yetenekler import medya, odak, spotify
+    """Spotify/Discord (1.4.0 adım 12-13): gerçek SMTC, gerçek tuş, gerçek pencere komutu ve gerçek URI açma yok."""
+    from lotus.yetenekler import discord, medya, odak, spotify
     monkeypatch.setattr(medya, "SAGLAYICI", _KapaliSmtc())
     monkeypatch.setattr(odak, "bas", _gercek_tus)
     monkeypatch.setattr(odak, "one_getir", _gercek_tus)
     monkeypatch.setattr(spotify, "_uygulama_komutu", _gercek_tus)
     monkeypatch.setattr(spotify, "_uri_ac", _gercek_tus)
+    monkeypatch.setattr(discord, "_ac", _gercek_tus)
+    monkeypatch.setattr(discord, "ekranda_mi", lambda: False)  # gerçek pencerelere bakılmaz
 
 
 @pytest.fixture(autouse=True)

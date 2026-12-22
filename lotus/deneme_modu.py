@@ -564,7 +564,7 @@ class Anlayici:
         if re.search(r"\b(sessize al|mute)\w*", s):
             return Niyet("sessiz", {})
 
-        # Spotify (1.4.0 adım 12): hedefli
+        # Spotify (1.4.0 adım 12) ve Discord (adım 13): hedefli; mesaj okuma/gönderme yok
         spotify = re.search(r"\bspotify", s)
         if re.search(r"\b(ne caliyor|calan (sarki|parca)\w*|bu (sarki|parca)\w* (ne|hangisi|kimin)|"
                      r"kim (soyluyor|okuyor))\b", s):
@@ -583,6 +583,18 @@ class Anlayici:
                                  (r"\b(devam|oynat|baslat|cal)\w*", "oynat")):
                 if re.search(kalip, s) and not re.search(r"\b(ac|kapat)\w*$", s):
                     return Niyet("spotify_kontrol", {"komut": komut})
+        discord = re.search(r"\bdiscord", s)
+        if discord and re.search(r"\b(sagir\w*)", s):
+            return Niyet("discord_ses", {"islem": "sagirlastir"})
+        if discord and re.search(r"\b(sustur\w*|mikrofon\w*|mute)", s):
+            return Niyet("discord_ses", {"islem": "sustur"})
+        if discord and re.fullmatch(r"(lotus,? )?discord\S*\s+(uygulamasini |programini )?(ac|getir|goster)\w*"
+                                    r"( misin)?\??", s):
+            return Niyet("discord_ac", {})
+        m = re.fullmatch(r"(?:lotus,? )?(?:discord\S* )?(.+?) kanal\w* (?:git|gec|ac|gir)\w*(?: misin)?\??", s)
+        if m:
+            bas, son = m.span(1)
+            return Niyet("discord_kanal", {"ad": k[bas:son]})
 
         # tarayıcı (1.4.0 adım 11): güvenli kısayollar (adres niyeti anla()'nın başında, ham metinde)
         for kalip, islem in ((r"\byeni (bir )?sekme\w* (ac|olustur)\w*", "yeni_sekme"),
@@ -981,6 +993,15 @@ class Anlayici:
 
     def _spotify_ac_cevabi(self, adres: str) -> str:
         return str(self._arac("spotify_ac", adres))
+
+    def _discord_ac_cevabi(self) -> str:
+        return str(self._arac("discord_ac"))
+
+    def _discord_ses_cevabi(self, islem: str) -> str:
+        return str(self._arac("discord_ses", islem))
+
+    def _discord_kanal_cevabi(self, ad: str) -> str:
+        return str(self._arac("discord_kanala_git", ad))
 
 
 class DenemeYonlendirici:

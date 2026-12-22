@@ -109,11 +109,8 @@ def youtube_videolari(sorgu: str, adet: int = 10) -> list:
 
 
 def _on_pencere_basligi() -> str:
-    h = u.GetForegroundWindow()
-    n = u.GetWindowTextLengthW(h)
-    t = ctypes.create_unicode_buffer(n + 1)
-    u.GetWindowTextW(h, t, n + 1)
-    return t.value
+    from .. import kapilar
+    return kapilar.pencere_basligi(u.GetForegroundWindow())  # Discord'un başlığı okunmaz
 
 
 # ---- Lotus'un açtığı son videoyu kontrol etme (aynı sekmede başka video, duraklat, kapat).
@@ -137,18 +134,14 @@ def _video_onde(video: str) -> bool:
 
 def _video_penceresi(video: str) -> int:
     """Başlığında bu video olan görünür tarayıcı penceresi (videonun sekmesi o pencerede etkinse)."""
+    from .. import kapilar
     bulunan = []
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     def cb(h, _):
-        if u.IsWindowVisible(h):
-            n = u.GetWindowTextLengthW(h)
-            if n:
-                t = ctypes.create_unicode_buffer(n + 1)
-                u.GetWindowTextW(h, t, n + 1)
-                if _video_basligi_mi(t.value, video):
-                    bulunan.append(h)
-                    return False
+        if u.IsWindowVisible(h) and _video_basligi_mi(kapilar.pencere_basligi(h), video):
+            bulunan.append(h)
+            return False
         return True
     u.EnumWindows(cb, 0)
     return bulunan[0] if bulunan else 0

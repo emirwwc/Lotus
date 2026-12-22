@@ -92,9 +92,8 @@ class Sistem:
         u.GetClassNameW(h, sinif, 64)
         if sinif.value in ("Progman", "WorkerW", "Shell_TrayWnd"):
             return False
-        baslik = ctypes.create_unicode_buffer(64)
-        u.GetWindowTextW(h, baslik, 64)
-        if baslik.value == "Lotus":
+        from .. import kapilar
+        if kapilar.pencere_basligi(h) == "Lotus":  # Discord'un başlığı okunmaz
             return False
         r = wintypes.RECT()
         u.GetWindowRect(h, ctypes.byref(r))

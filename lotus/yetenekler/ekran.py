@@ -39,7 +39,9 @@ def araclar(onay, arayuz=None) -> list:
         # açık istekte onayı atlar.
         if onay is not None and (("ekrana_bak" in config.ONAY_ONCE and not gorme.sormadan_bakilabilir())
                                  or dis_icerik.kirli()):
-            if not onay.iste(f"Bu ekran görüntüsü {durum.gonderilecek_yer()} gönderilsin mi?", f"Soru: {soru}",
+            from . import discord
+            ayrinti = f"Soru: {soru}" + (f"\n\n⚠ {discord.EKRAN_NOTU}" if discord.ekranda_mi() else "")
+            if not onay.iste(f"Bu ekran görüntüsü {durum.gonderilecek_yer()} gönderilsin mi?", ayrinti,
                              resim=gorme.onizleme(goruntu)):
                 return RED_MESAJI
         else:  # sorulmadan gönderiliyor: gönderilen görüntünün küçük hali önizleme kutusunda (geri sayım yok)

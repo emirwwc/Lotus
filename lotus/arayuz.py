@@ -521,6 +521,21 @@ class Api:
         ok, mesaj = yollar.ek_klasor_cikar(str(yol or ""))
         return {"ok": ok, "mesaj": mesaj, **yollar.liste()}
 
+    # ---- ⚙ Genel › Discord kanalları (lotus/yetenekler/discord.py): yalnız buradan eklenir, sesle eklenmez
+    def discord_kanallari(self):
+        from .yetenekler import discord
+        return {"ok": True, "kanallar": [{"ad": k["ad"]} for k in discord.kanallar()]}
+
+    def discord_kanal_ekle(self, ad, link):
+        from .yetenekler import discord
+        ok, mesaj = discord.kanal_ekle(str(ad or ""), str(link or ""))
+        return {**self.discord_kanallari(), "ok": ok, "mesaj": mesaj}
+
+    def discord_kanal_sil(self, ad):
+        from .yetenekler import discord
+        ok, mesaj = discord.kanal_sil(str(ad or ""))
+        return {**self.discord_kanallari(), "ok": ok, "mesaj": mesaj}
+
     # ---- ⚙ › Hafıza paneli (lotus/hafiza_paneli.py). Hata olursa panel çökmesin: dürüst bir mesaj döner.
     def _panel(self, islem, *args):
         from . import hafiza_paneli

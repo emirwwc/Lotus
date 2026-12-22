@@ -381,6 +381,10 @@
   .k-izinli li .yol { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
   .k-izinli li b { font-weight: 600; white-space: nowrap; }
   .k-izinli li button { padding: 2px 8px; font-size: 11.5px; }
+  #kDiscordListe li b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #kDiscordKutu .kdugmeler { flex-wrap: wrap; }
+  #kDiscordKutu input { flex: 1 1 140px; min-width: 0; font: inherit; font-size: 12px; padding: 5px 8px; border-radius: 6px;
+    border: 1px solid var(--line, rgba(255,255,255,.15)); background: transparent; color: inherit; }
   #hBildirim { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 25; display: flex; align-items: center;
     justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 10px; font-size: 12.5px;
     background: #0d2a2a; border: 1px solid rgba(94, 234, 212, .45); box-shadow: 0 6px 24px rgba(0, 0, 0, .6); }
@@ -538,6 +542,17 @@
       <ul id="kIzinliListe" class="k-izinli"></ul>
       <div class="kdugmeler"><button class="kd" id="kIzinliEkle" type="button">Klasör ekle…</button></div>
       <p class="kucuk" id="kIzinliMesaj" role="status" aria-live="polite"></p>
+    </div>
+    <div class="guncel" id="kDiscordKutu">
+      <label>DISCORD KANALLARI</label>
+      <p class="kucuk">“Oyun kanalına git” demek için kanala bir ad ver ve Discord'daki bağlantısını yapıştır (kanala sağ tık › Bağlantıyı Kopyala). Liste sesle değiştirilemez. Lotus Discord'da mesaj okumaz ve göndermez.</p>
+      <ul id="kDiscordListe" class="k-izinli"></ul>
+      <div class="kdugmeler">
+        <input id="kDiscordAd" type="text" maxlength="40" placeholder="Ad (ör. oyun)" aria-label="Kanal kısayolunun adı">
+        <input id="kDiscordLink" type="text" placeholder="https://discord.com/channels/…" aria-label="Discord kanal bağlantısı">
+        <button class="kd" id="kDiscordEkle" type="button">Ekle</button>
+      </div>
+      <p class="kucuk" id="kDiscordMesaj" role="status" aria-live="polite"></p>
     </div>
     <div class="gorme" id="kGormeKutu">
       <label>GÖRME (KAMERA VE EKRAN)</label>
@@ -1286,7 +1301,7 @@ function kurulumAc(mod, bilgi) {
   $('kGpuDurum').textContent = 'Durum okunuyor…';
   $('kurulum').classList.add('acik');
   // gpuGuncelle "ayarlar açık mı" diye bakar: bu yüzden ancak 'acik' eklendikten SONRA çağrılmalı
-  if (!ilk) { gpuGuncelle(); kameraDoldur(); windowsDoldur(); izinliDoldur(); }
+  if (!ilk) { gpuGuncelle(); kameraDoldur(); windowsDoldur(); izinliDoldur(); discordDoldur(); }
   setTimeout(() => $('kAnahtar').focus(), 50);
 }
 // Kayıtlı anahtarın kendisi HUD'a hiç gelmez: sadece kayıtlı olduğu ve son 4 hanesi
@@ -1871,6 +1886,29 @@ async function izinliDoldur() { izinliCiz(await hCagir('izinli_klasorler')); }
 $('kIzinliEkle').onclick = async () => {
   const b = $('kIzinliEkle'); b.disabled = true;
   izinliCiz(await hCagir('izinli_klasor_ekle'));
+  b.disabled = false;
+};
+
+// ---- ⚙ Genel: Discord kanalları (lotus/yetenekler/discord.py). Bağlantı Lotus'a geri gösterilmez, yalnız adlar.
+function discordCiz(r) {
+  if (!r) return;
+  $('kDiscordListe').replaceChildren(...(r.kanallar || []).map(k => {
+    const li = oge('li');
+    const b = Object.assign(oge('button', 'kd', 'Sil'), { type: 'button' });
+    b.setAttribute('aria-label', k.ad + ' kanal kısayolunu sil');
+    b.onclick = async () => { b.disabled = true; discordCiz(await hCagir('discord_kanal_sil', k.ad)); };
+    li.append(oge('b', '', k.ad), b);
+    return li;
+  }));
+  $('kDiscordMesaj').textContent = r.mesaj || '';
+  $('kDiscordMesaj').classList.toggle('kotu', r.ok === false);
+}
+async function discordDoldur() { discordCiz(await hCagir('discord_kanallari')); }
+$('kDiscordEkle').onclick = async () => {
+  const b = $('kDiscordEkle'); b.disabled = true;
+  const r = await hCagir('discord_kanal_ekle', $('kDiscordAd').value, $('kDiscordLink').value);
+  if (r && r.ok) { $('kDiscordAd').value = ''; $('kDiscordLink').value = ''; }
+  discordCiz(r);
   b.disabled = false;
 };
 

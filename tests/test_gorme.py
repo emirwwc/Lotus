@@ -223,6 +223,21 @@ def test_ekran_ayar_kapaliyken_onay_acikken_sormadan(ortam, monkeypatch):
     assert len(onay.istekler) == 1 and len(ortam.gonderilen) == 2
 
 
+def test_discord_ekrandayken_kartta_not_ve_reddetmez(ortam, monkeypatch):
+    """1.4.0 adım 13: Discord görünürken ekrana_bak reddetmez; onay kartı mesajların da gideceğini söyler."""
+    from lotus.yetenekler import discord
+    monkeypatch.setattr(ekran.ImageGrab, "grab", lambda *a, **k: Image.new("RGB", (800, 600)))
+    monkeypatch.setattr(durum, "kullanici_sozu", "ekranda ne var")
+    monkeypatch.setattr(discord, "ekranda_mi", lambda: True)
+    onay = SahteOnay(True)
+    ekran.araclar(onay)[0]("ne var")
+    assert onay.istekler[0][1] == "Soru: ne var\n\n⚠ Ekranda Discord açık; mesajlar da görüntüye girecek."
+    assert len(ortam.gonderilen) == 1  # reddetmedi, onaylanınca gönderildi
+    monkeypatch.setattr(discord, "ekranda_mi", lambda: False)
+    ekran.araclar(onay)[0]("ne var")
+    assert onay.istekler[1][1] == "Soru: ne var"
+
+
 def test_ekran_onay_once_listesinden_cikarilmissa_eskisi_gibi_sormaz(ortam, monkeypatch):
     monkeypatch.setattr(ekran.ImageGrab, "grab", lambda *a, **k: Image.new("RGB", (100, 100)))
     monkeypatch.setattr(config, "ONAY_ONCE", set())
