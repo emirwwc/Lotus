@@ -35,6 +35,14 @@
 - **Özetler ve hafıza da aranıyor;** her sonucun türü yazıyor (konuşma, günlük özet, hafıza). Okunan bir içerikten gelen satırlar "dış içerik" diye işaretleniyor. 90 günlük sınır kalktı.
 - **Hızlı ve gizli dizin:** Arama için `veri\arama.db` dizini kuruluyor (yalnız kelime kökleri ve satır konumu; asıl kayıt yine konuşma dosyaları). Unutulan, silinen ya da "her şeyi unut" ile kaldırılan bilgiler dizinden de hemen ve iz bırakmadan siliniyor; dizin bozulursa kendiliğinden yeniden kuruluyor. Unutulan satırlar aramada hiçbir zaman dönmüyor.
 
+### Dosya işlemleri
+- **Yeni araçlar:** Lotus artık dosya ve klasörleri taşıyabiliyor, kopyalayabiliyor, yeniden adlandırabiliyor, yeni klasör oluşturabiliyor ve Geri Dönüşüm Kutusu'na atabiliyor. Hepsi yalnız izinli klasörlerde çalışıyor (yukarıdaki ortak kural).
+- **Onay:** Taşıma, yeniden adlandırma ve Geri Dönüşüm Kutusu her zaman önce soruyor. Kopyalama ve klasör oluşturma sıradan bir sohbette sormadan yapılıyor; okunan bir dış içerikten sonra hepsi uyarılı bir kartla soruluyor. Birden çok dosyada kartta sayı, ilk 10 ad ve toplam boyut görünüyor; tek onayla en fazla 200 dosya (klasörlerin içindekiler dahil). 2 GB'ı aşan işlemlerde ve yalnız OneDrive bulutunda duran (önce indirilecek) dosyalarda kartta uyarı var.
+- **Hiçbir şeyin üzerine yazılmıyor:** Hedefte aynı ad varsa yeni öğe "ad (2).uzantı" oluyor. Bir dosyanın adı `.exe`, `.bat`, `.ps1`, `.lnk` gibi program ya da betik uzantısına çevrilemiyor. Uzantı değişiyorsa kartta açıkça yazıyor.
+- **Kalıcı silme yok:** Silme yalnız Geri Dönüşüm Kutusu'na yapılıyor. USB bellekte, ağ sürücüsünde, Geri Dönüşüm Kutusu kapalıyken ya da dosya kutuya sığmayacak kadar büyükken Lotus hiç silmiyor ve nedenini söylüyor. Başka bir sürücüye taşırken önce kopyalıyor, kopyayı doğruluyor, sonra kaynağı kaldırıyor.
+- **Geri al:** İşlem bitince altta "3 dosya taşındı · Geri al" bildirimi çıkıyor. "Geri al" demek de yetiyor. Son 50 işlem 7 gün boyunca `veri\geri_al.json`'da tutuluyor. Taşıma ve yeniden adlandırma geri çevriliyor; kopyalar ve oluşturulan klasörler Geri Dönüşüm Kutusu'na gidiyor (boş klasör doğrudan kaldırılıyor). Kutuya atılanlar eski yerine getiriliyor; bulunamazsa Lotus kutudan elle geri yüklemeni söylüyor. Öğe işlemden sonra değiştiyse geri almadan önce soruyor.
+- **Log'da dosya adı yok:** Dosya işlemleri log'a yalnız işlem türü ve sayıyla yazılıyor.
+
 ### Düzeltmeler
 - **Hafıza ve notlar artık yarım kalan bir yazımda kaybolmuyor.** Hafıza, notlar, günlük özetler, hatırlatıcılar, kişilik ve kelime defteri ayarları ile pencere ayarları önce geçici bir dosyaya yazılıyor, sonra eskisinin yerine geçiyor; her dosyanın bir de yedeği (`.bak`) tutuluyor. Dosya bozulursa Lotus artık boş başlayıp üzerine yazmıyor: yedekten açıyor, yedek de bozuksa bozuk dosyayı `.bozuk-<tarih>` adıyla kenara alıyor ve bunu ekranda söylüyor. Silinen bir bilgi ya da not yedekte de kalmıyor.
 

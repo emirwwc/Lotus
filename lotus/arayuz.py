@@ -85,6 +85,10 @@ class Arayuz:
     def kart(self, tur: str, veri: dict) -> None:
         """Bilgi kartı (hava, kur, arama, şarkı, sayaç, deprem)."""
 
+    def dosya_bildirimi(self, metin: str, kimlik: str) -> None:
+        """Dosya işlemi bitti: "3 dosya taşındı · Geri al" (lotus/dosya_islemleri.py)."""
+        print(f"  [{metin} · geri almak için: geri al]")
+
     def kompakt_yap(self, acik: bool) -> str:
         return "Bu modda HUD penceresi yok."
 
@@ -246,6 +250,11 @@ class HudArayuz(Arayuz):
 
     def kart(self, tur: str, veri: dict) -> None:
         self._js(f"lotus.kart({json.dumps(tur)}, {json.dumps(veri, ensure_ascii=False, default=str)})")
+
+    def dosya_bildirimi(self, metin: str, kimlik: str) -> None:
+        """Alttaki bildirim (7. adımdaki Geri al bileşeni). Kompakt görünümde gösterilmez (küçük pencereyi örter)."""
+        if not self.kompakt:
+            self._js(f"lotus.dosyaBildirimi({json.dumps(str(metin))}, {json.dumps(str(kimlik))})")
 
     # ---- kompakt mod: ekranın köşesinde, her zaman üstte duran küçük pencere
     # NOT: Boyut/konum/"her zaman üstte" doğrudan Win32 SetWindowPos (ctypes) ile yapılır. pywebview'in
@@ -473,6 +482,18 @@ class Api:
         from .yetenekler.sistem import baslangic_ayarla, baslangicta_acik_mi
         ok, mesaj = baslangic_ayarla(bool(acik))
         return {"ok": ok, "mesaj": mesaj, "acik": baslangicta_acik_mi()}
+
+    # ---- dosya işlemi bildirimindeki "Geri al" (model aracıyla aynı yol; değişmiş hedefte onay kartı açılır)
+    def dosya_geri_al(self, kimlik):
+        from . import dosya_islemleri
+        from .onay import Hata
+        try:
+            sonuc = dosya_islemleri.geri_al_islemi(str(kimlik or ""), self._onay)
+        except Exception:
+            logging.exception("Dosya işlemi geri alınamadı")
+            return {"ok": False, "mesaj": "Geri alınamadı."}
+        hata = isinstance(sonuc, Hata) or sonuc.startswith("Kullanıcı bunu onaylamadı")
+        return {"ok": not hata, "mesaj": "Geri almadım." if sonuc.startswith("Kullanıcı") else str(sonuc)}
 
     # ---- ⚙ Genel › İzinli klasörler (lotus/yollar.py): yalnız buradan değişir, sesle/modelle değişmez
     def izinli_klasorler(self):

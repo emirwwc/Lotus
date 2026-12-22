@@ -43,7 +43,7 @@ from lotus.araclar import araclari_olustur  # noqa: E402
 from lotus.arayuz import Api, Arayuz, HudArayuz  # noqa: E402
 from lotus.beyin import Beyin, hata_mesaji  # noqa: E402
 from lotus.hafiza import Hafiza  # noqa: E402
-from lotus import dis_icerik, model_koruma  # noqa: E402
+from lotus import dis_icerik, dosya_islemleri, model_koruma  # noqa: E402
 from lotus.onay import KonsolOnay, Onay  # noqa: E402
 from lotus.yardimci import kapanis_mi, sistem_mesaji  # noqa: E402
 from lotus.deneme_modu import DenemeYonlendirici  # noqa: E402
@@ -117,7 +117,7 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
           + Duygu(arayuz, kisilik.sakaya_acik, kisilik).araclar() + Ingilizce().araclar()
           + bakim.araclar(onay) + hesap.araclar() + takilma.araclar() + internet.araclar()
           + uzun.araclar(onay) + deprem.araclar() + guncelleme.araclar() + gpu_indirici.araclar()
-          + link_kontrol.araclar(onay, arayuz))
+          + link_kontrol.araclar(onay, arayuz) + dosya_islemleri.araclar(onay, arayuz))
     araclar = araclari_olustur(hafiza, onay, ek)
     ada_gore = {f.__name__: f for f in araclar}
     araclar += gunluk.araclar(ada_gore["saat_ve_tarih"], ada_gore["hava_durumu"], zamanlayici, notlar)

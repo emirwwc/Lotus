@@ -1741,12 +1741,15 @@ $('hPanel').addEventListener('keydown', e => {
 
 // ---- "Geri al" bildirimi: işlem Python'da 6,5 sn bekletilir; bildirim 6 sn görünür. Panel kapanınca bekleyenler
 // hemen uygulanır (Lotus kapanırken de).
+// Dosya işlemleri de aynı bileşeni kullanır (lotus.dosyaBildirimi): geri al günlüğü 7 gün tutulduğu için orada süre
+// yalnız bildirimin görünme süresidir; sonucu bildirimin kendisinde kısa süre gösterilir.
 let bildirim = null;
-function geriAlBildirimi(metin, belirtec, geriAlininca) {
+function geriAlBildirimi(metin, belirtec, geriAlininca, tur = 'hafiza') {
   if (!belirtec) return;
   if (bildirim) clearTimeout(bildirim.zaman);  // öncekinin süresi Python'da işler; o da kendiliğinden uygulanır
-  bildirim = { belirtec, geriAlininca, zaman: setTimeout(bildirimKapat, 6000) };
+  bildirim = { belirtec, geriAlininca, tur, zaman: setTimeout(bildirimKapat, tur === 'dosya' ? 7000 : 6000) };
   $('hBildirimMetin').textContent = metin;
+  $('hGeriAl').hidden = false;
   $('hBildirim').hidden = false;
 }
 function bildirimKapat() { if (bildirim) clearTimeout(bildirim.zaman); bildirim = null; $('hBildirim').hidden = true; }
@@ -1754,12 +1757,20 @@ $('hGeriAl').onclick = async () => {
   const b = bildirim;
   if (!b) return;
   bildirimKapat();
+  if (b.tur === 'dosya') {
+    const r = await hCagir('dosya_geri_al', b.belirtec);
+    $('hBildirimMetin').textContent = r.mesaj || (r.ok ? 'Geri alındı.' : 'Geri alınamadı.');
+    $('hGeriAl').hidden = true; $('hBildirim').hidden = false;
+    bildirim = { zaman: setTimeout(bildirimKapat, 4000) };
+    return;
+  }
   const r = await hCagir('hafiza_geri_al', b.belirtec);
   hMesaj(r.mesaj, !r.ok);
   if (r.ok) b.geriAlininca();
 };
+lotus.dosyaBildirimi = (metin, kimlik) => geriAlBildirimi(metin, kimlik, null, 'dosya');
 function hafizaPaneliKapandi() {
-  bildirimKapat();
+  if (!bildirim || bildirim.tur !== 'dosya') bildirimKapat();  // dosya işlemi bildirimi panelden bağımsız
   hCagir('hafiza_bekleyenleri_uygula');
 }
 $('hBilgiDugme').onclick = () => {

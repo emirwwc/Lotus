@@ -57,6 +57,9 @@ RISK: dict[str, tuple[str, str]] = {
     "oyun_modu_ayarla": (IC, SISTEM), "windows_ile_acilsin": (IC, SISTEM), "hud_gorunumu": (IC, SISTEM),
     "video_kapat": (IC, SISTEM), "spotify_ara": (IC, SISTEM), "gecici_dosyalari_temizle": (IC, SISTEM),
     "geri_donusum_kutusunu_bosalt": (IC, SISTEM),
+    # dosya işlemleri (1.4.0 adım 10): kartlarını kendileri açar (kirliyken ⚠ ile); lotus/dosya_islemleri.py
+    "dosya_tasi": (IC, SISTEM), "dosya_kopyala": (IC, SISTEM), "yeniden_adlandir": (IC, SISTEM),
+    "klasor_olustur": (IC, SISTEM), "geri_donusum_kutusuna_at": (IC, SISTEM), "geri_al": (IC, SISTEM),
     # --- hem dış metin döndüren hem sistem etkili
     "sekme_kapat": (DIS, SISTEM), "sarki_cal": (DIS, SISTEM), "video_oynat": (DIS, SISTEM),
     "ekrana_bak": (DIS, SISTEM), "ekrandaki_mesaji_kontrol_et": (DIS, SISTEM),
@@ -85,7 +88,9 @@ _EYLEM = {
     "oyun_modu_ayarla": "oyun modunu değiştirsin", "windows_ile_acilsin": "Windows açılışı ayarını değiştirsin",
     "hud_gorunumu": "pencere görünümünü değiştirsin", "video_kapat": "videoyu kapatsın",
     "spotify_ara": "Spotify'da şunu arasın", "sekme_kapat": "bu sekmeleri kapatsın", "sarki_cal": "şu şarkıyı çalsın",
-    "video_oynat": "şu videoyu açsın",
+    "video_oynat": "şu videoyu açsın", "dosya_tasi": "bu dosyaları taşısın", "dosya_kopyala": "bu dosyaları kopyalasın",
+    "yeniden_adlandir": "bunu yeniden adlandırsın", "klasor_olustur": "bu klasörü oluştursun",
+    "geri_donusum_kutusuna_at": "bunları Geri Dönüşüm Kutusu'na atsın", "geri_al": "son dosya işlemini geri alsın",
 }
 
 UYARI = "⚠ Bu istek okunan bir içerikten (ör. internet araması) gelmiş olabilir."

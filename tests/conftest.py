@@ -102,6 +102,28 @@ def _yol_kurallari_gecici_klasorde(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(yollar, "_lotus_klasorleri", lambda: [])
 
 
+class _KapaliKutu:
+    """Testlerde gerçek Geri Dönüşüm Kutusu hiç kullanılmaz; sahte kutu kuran testler kendi sahtesini verir."""
+
+    def engel(self, yol, boyut):
+        return "Test: gerçek Geri Dönüşüm Kutusu kapalı."
+
+    def at(self, yollar):
+        raise AssertionError("testte gerçek Geri Dönüşüm Kutusu'na atılmaya çalışıldı")
+
+    def geri_getir(self, orijinal, zaman):
+        return None
+
+
+@pytest.fixture(autouse=True)
+def _dosya_islemleri_gecici(monkeypatch, tmp_path_factory):
+    """Dosya işlemleri (lotus/dosya_islemleri.py): geri al günlüğü geçici dosyada; gerçek kutu kapalı."""
+    import uuid
+    from lotus import dosya_islemleri
+    monkeypatch.setattr(dosya_islemleri, "GUNLUK", tmp_path_factory.getbasetemp() / f"geri_al_{uuid.uuid4().hex}.json")
+    monkeypatch.setattr(dosya_islemleri, "KUTU", _KapaliKutu())
+
+
 @pytest.fixture(autouse=True)
 def _dis_icerik_temiz():
     """Dış içerik koruması (kirli tur) testler arasında taşınmasın."""

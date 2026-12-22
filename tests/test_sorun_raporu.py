@@ -214,6 +214,8 @@ _KAYNAK_GUVENLI = {
     # 1.3.0: Lotus'a söylenmemiş duyulan söz ve hafıza bilgisi yerine yalnız uzunluk
     "  (duyuldu, uyandırma yok: {} karakter)", "  (ön kontrol eledi, {} sn, {} karakter)",
     "  [hafızaya eklendi] ({} karakter)", "Duyuldu: {} karakter", "Susturuldu: {} karakter",
+    # 1.4.0 dosya işlemleri: yalnız sayı ve sabit sözcükler ("3 dosya taşındı"); dosya adı ya da yol yok
+    "  [{} · geri almak için: geri al]",
 }
 
 
@@ -297,6 +299,7 @@ _LOG_GUVENLI = {
     ("hafiza.py", "Hafızada okunamayan %d kayıt atlandı"): "yalnız sayı",
     ("hafiza.py", "Hafıza yeni biçime yazılamadı (bir sonraki kayıtta denenecek)"): "sabit metin",
     ("arama.py", "Arama dizini açılamadı (%s); yeniden kuruluyor"): "yalnız hata türünün adı",
+    ("dosya_islemleri.py", "Dosya işlemi: %s, %d öğe%s"): "koddaki sabit işlem adı, sayı, sabit ek; dosya adı/yol yok",
     ("kalici.py", "Bozuk dosya kenara alınamadı: %s"): "Lotus veri dosyasının adı",
     ("kalici.py", "%s bozuk bulundu, yedekten açıldı"): "Lotus veri dosyasının adı",
     ("kalici.py", "%s yedekten geri yazılamadı"): "Lotus veri dosyasının adı",
