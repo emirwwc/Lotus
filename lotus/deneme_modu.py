@@ -33,6 +33,11 @@ YETENEKLER = ("Deneme modundayım. Saati, tarihi, hava durumunu, döviz kurunu v
 _SADE = str.maketrans("çğıöşü", "cgiosu")
 
 
+# "youtube.com'u aç", "https://github.com/x sayfasını aç", "eksisozluk.com'a git" (sade yazımda; uzunluk aynı)
+_ADRES = re.compile(r"^(?:lotus,? )?((?:https?://)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:/\S*?)?)(?:['’]\w{0,4})?\s+"
+                    r"(?:sitesini |adresini |sayfasini |sayfasina |sitesine )?(?:ac|git|gir)\w*(?: misin)?\??$")
+
+
 def sade(metin: str) -> str:
     """Türkçe küçük harf + aksansız; uzunluk değişmez (eşleşme konumları orijinal metinle aynı kalır)."""
     return tr_kucuk(metin).translate(_SADE)
@@ -401,6 +406,9 @@ class Anlayici:
 
     # ---- anlama
     def anla(self, metin: str) -> Niyet | None:
+        adres = _ADRES.search(sade(str(metin or "").strip()))  # sayı çevirici "youtube.com"u bozmasın: ham metin
+        if adres:
+            return Niyet("adres", {"adres": str(metin).strip()[adres.start(1):adres.end(1)]})
         k, s = _hizali(sayilari_cevir(metin))
         simdi = self._simdi()
         if not s:
@@ -544,6 +552,17 @@ class Anlayici:
                 return Niyet("ses_sor", {})
         if re.search(r"\b(sessize al|mute)\w*", s):
             return Niyet("sessiz", {})
+
+        # tarayıcı (1.4.0 adım 11): güvenli kısayollar (adres niyeti anla()'nın başında, ham metinde)
+        for kalip, islem in ((r"\byeni (bir )?sekme\w* (ac|olustur)\w*", "yeni_sekme"),
+                             (r"\bkapat(tigim|ilan|tigim son) sekme\w* (geri )?(ac|getir)\w*", "kapatilani_ac"),
+                             (r"\b(sayfa\w* )?yenile\w*$|\bsayfa\w* yenile\w*", "yenile"),
+                             (r"^(sayfada )?geri (git|gel|don)\w*$|\bonceki sayfa\w*", "geri"),
+                             (r"^(sayfada )?ileri (git|gel)\w*$|\bsonraki sayfa\w*", "ileri"),
+                             (r"\byakinlastirma\w* (sifirla|normal)\w*", "sifirla"),
+                             (r"\byakinlastir\w*", "yakinlastir"), (r"\buzaklastir\w*", "uzaklastir")):
+            if re.search(kalip, s):
+                return Niyet("tarayici", {"islem": islem})
 
         # medya
         if re.search(r"\b(sonraki|siradaki|bir sonraki|ileri sar|next)\b|\b(sarki\w*|parca\w*|video\w*) "
@@ -913,6 +932,12 @@ class Anlayici:
 
     def _uygulama_cevabi(self, ad: str) -> str:
         return str(self._arac("uygulama_ac", ad))
+
+    def _adres_cevabi(self, adres: str) -> str:
+        return str(self._arac("adres_ac", adres))
+
+    def _tarayici_cevabi(self, islem: str) -> str:
+        return str(self._arac("tarayici_kisayolu", islem))
 
 
 class DenemeYonlendirici:

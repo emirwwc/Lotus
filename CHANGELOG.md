@@ -44,6 +44,12 @@
 - **Geri al:** İşlem bitince altta "3 dosya taşındı · Geri al" bildirimi çıkıyor. "Geri al" demek de yetiyor. Son 50 işlem 7 gün boyunca `veri\geri_al.json`'da tutuluyor. Taşıma ve yeniden adlandırma geri çevriliyor; kopyalar ve oluşturulan klasörler Geri Dönüşüm Kutusu'na gidiyor (boş klasör doğrudan kaldırılıyor). Kutuya atılanlar eski yerine getiriliyor; bulunamazsa Lotus kutudan elle geri yüklemeni söylüyor. Öğe işlemden sonra değiştiyse geri almadan önce soruyor.
 - **Log'da dosya adı yok:** Dosya işlemleri log'a yalnız işlem türü ve sayıyla yazılıyor.
 
+### Tarayıcı
+- **Adres açma:** "youtube.com'u aç" gibi isteklerde yalnız `http`/`https` adresleri açılıyor. `file:`, `javascript:`, `data:`, `vbscript:`, `ms-…` ve diğer şemalar ile yerel yollar reddediliyor. Açmadan önce bağlantı denetiminin yerel kuralları çalışıyor (benzer harf ve punycode, kurum taklidi, IP adresi, kısaltılmış link, indirilmiş USOM listesi; ağ kullanılmıyor). Şüpheli adreste kartta nedenler yazıyor ve onay isteniyor; Lotus böyle bir adrese "güvenli" demiyor.
+- **Bilgi sızdırmaya karşı:** Okunan bir dış içerikten sonra açılacak her adres uyarılı bir kartla soruluyor. Kartta adresin tamamı (sorgu dizesi dahil) görünüyor.
+- **Sekmeye geçme:** "Gmail sekmesine geç" Chrome, Edge, Brave, Opera ve Vivaldi'de Windows erişilebilirlik arayüzüyle çalışıyor. Firefox sekmeleri desteklenmiyor; Lotus bunu söylüyor. Tarayıcının uzaktan hata ayıklama portu kullanılmıyor.
+- **Güvenli tarayıcı kısayolları:** Yeni sekme, kapatılan sekmeyi geri açma, yenile, geri, ileri, yakınlaştır, uzaklaştır ve sıfırla; başka tuş yok. Tarayıcı önce öne getiriliyor. Tuştan hemen önce öndeki pencere yeniden denetleniyor; tarayıcı değilse tuşa basılmıyor. Bunlar deneme modunda da çalışıyor ("yeni sekme aç", "sayfayı yenile", "geri git").
+
 ### Düzeltmeler
 - **Hafıza ve notlar artık yarım kalan bir yazımda kaybolmuyor.** Hafıza, notlar, günlük özetler, hatırlatıcılar, kişilik ve kelime defteri ayarları ile pencere ayarları önce geçici bir dosyaya yazılıyor, sonra eskisinin yerine geçiyor; her dosyanın bir de yedeği (`.bak`) tutuluyor. Dosya bozulursa Lotus artık boş başlayıp üzerine yazmıyor: yedekten açıyor, yedek de bozuksa bozuk dosyayı `.bozuk-<tarih>` adıyla kenara alıyor ve bunu ekranda söylüyor. Silinen bir bilgi ya da not yedekte de kalmıyor.
 

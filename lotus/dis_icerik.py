@@ -60,6 +60,8 @@ RISK: dict[str, tuple[str, str]] = {
     # dosya işlemleri (1.4.0 adım 10): kartlarını kendileri açar (kirliyken ⚠ ile); lotus/dosya_islemleri.py
     "dosya_tasi": (IC, SISTEM), "dosya_kopyala": (IC, SISTEM), "yeniden_adlandir": (IC, SISTEM),
     "klasor_olustur": (IC, SISTEM), "geri_donusum_kutusuna_at": (IC, SISTEM), "geri_al": (IC, SISTEM),
+    # tarayıcı (adım 11): adres_ac kartını kendisi açar (kirliyken tam adresle ⚠); sekme başlıkları dış metindir
+    "adres_ac": (IC, SISTEM), "tarayici_kisayolu": (IC, SISTEM), "sekmeye_gec": (DIS, SISTEM),
     # --- hem dış metin döndüren hem sistem etkili
     "sekme_kapat": (DIS, SISTEM), "sarki_cal": (DIS, SISTEM), "video_oynat": (DIS, SISTEM),
     "ekrana_bak": (DIS, SISTEM), "ekrandaki_mesaji_kontrol_et": (DIS, SISTEM),
@@ -91,6 +93,8 @@ _EYLEM = {
     "video_oynat": "şu videoyu açsın", "dosya_tasi": "bu dosyaları taşısın", "dosya_kopyala": "bu dosyaları kopyalasın",
     "yeniden_adlandir": "bunu yeniden adlandırsın", "klasor_olustur": "bu klasörü oluştursun",
     "geri_donusum_kutusuna_at": "bunları Geri Dönüşüm Kutusu'na atsın", "geri_al": "son dosya işlemini geri alsın",
+    "adres_ac": "bu adresi açsın", "tarayici_kisayolu": "tarayıcıda bu kısayola bassın",
+    "sekmeye_gec": "bu sekmeye geçsin",
 }
 
 UYARI = "⚠ Bu istek okunan bir içerikten (ör. internet araması) gelmiş olabilir."

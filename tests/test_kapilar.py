@@ -256,6 +256,7 @@ def test_tarayici_acan_her_cagri_bilinen():
         ("arayuz.py", "webbrowser.open(GROQ_ANAHTAR_SAYFASI)"),
         ("arayuz.py", "webbrowser.open(surum.SORUN_ADRESI)"),
         ("guncelleme.py", "webbrowser.open(adres)"),     # _tarayicida_ac: kapilar.guvenli_adres_mi denetimli
+        ("tarayici.py", "webbrowser.open(adres)"),       # adres_ac: adres_hazirla + _ac içinde guvenli_adres_mi
     }
 
 
