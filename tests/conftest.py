@@ -103,3 +103,15 @@ def _arama_dizini_test_basina(tmp_path, monkeypatch):
     from lotus import arama
     monkeypatch.setattr(arama, "DOSYA", tmp_path / "arama_dizini" / "arama.db")
     monkeypatch.setattr(arama, "_fts_yok", False)
+
+
+@pytest.fixture(autouse=True)
+def _bekleyen_hafiza_islemi_tasinmaz():
+    """⚙ › Hafıza 'Geri al' zamanlayıcıları test bitince UYGULANMADAN iptal edilir (sonraki testin ya da gerçek
+    yolların dosyalarına yazmasınlar)."""
+    yield
+    from lotus import hafiza_paneli
+    with hafiza_paneli._bekleyen_kilit:
+        for i in hafiza_paneli._bekleyen.values():
+            i["zamanlayici"].cancel()
+        hafiza_paneli._bekleyen.clear()

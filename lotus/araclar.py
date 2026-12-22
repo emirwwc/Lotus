@@ -490,7 +490,7 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         if onay is None:
             return Hata("Hafızadan silmek için ekranda onay gerekiyor; şu an onay sorulamıyor. Hiçbir şey silinmedi.")
         metinler = [k["bilgi"] for k in adaylar]
-        satir_eslesir = lambda m: unutma.satir_eslesir(m, kokler, metinler)  # noqa: E731
+        satir_eslesir = unutma.satir_eslestirici(kokler, metinler)
         konusma = unutma.konusmada_bul(satir_eslesir)
         satir_sayisi = sum(len(v) for v in konusma.values())
         secenekler = [("konusma", f"Konuşma kayıtlarından da sil ({satir_sayisi} satır, {len(konusma)} günün özeti)")] \
@@ -502,21 +502,11 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
                                        ("Sil", "Silme"))
         if not evet:
             return RED_MESAJI
-        idler = {k.get("id") for k in adaylar}
-        hafiza.kayitlar = [k for k in hafiza.kayitlar if k.get("id") not in idler]
-        hafiza._yaz(silme=True)  # silinen bilgi .bak'ta da kalmasın
-        hafiza._eski_yedekten_de_sil(lambda k: str(k.get("bilgi", "")) in metinler)
-        unutma.unutulanlara_ekle(metinler)
+        sil = "konusma" in secilen
+        silinen = unutma.kayitlari_unut(hafiza, adaylar, satir_eslesir, konusmayi_sil=sil, konusma=konusma)
         cevap = f"{len(adaylar)} kayıt silindi."
-        if "konusma" in secilen:
-            silinen = unutma.konusmayi_duzenle(konusma, sil=True)
-            unutma.ozetleri_temizle(konusma.keys(), satir_eslesir)
+        if sil:
             cevap += f" Konuşma kayıtlarından {silinen} satır ve ilgili özet cümleleri de silindi."
-        elif konusma:
-            unutma.konusmayi_duzenle(konusma, sil=False)  # günlük özet ve arama bunları bir daha kullanmasın
-        unutma.gecmisten_cikar(satir_eslesir)
-        from . import arama
-        arama.guncelle(konusma.keys())  # silinen/işaretlenen satırlar ve kayıtlar arama dizininden de hemen çıksın
         return cevap + unutma.baglami_yenile()
 
     def her_seyi_unut() -> str:
@@ -526,30 +516,7 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         from . import unutma
         if onay is None:
             return Hata("Her şeyi unutmak için ekranda onay gerekiyor; şu an onay sorulamıyor. Hiçbir şey silinmedi.")
-        adet = len(hafiza.kayitlar)
-        tercih = sum(1 for k in hafiza.kayitlar if k.get("tur") == "tercih")
-        ayrinti = (f"⚠ DİKKAT: Lotus'un hafızasındaki TÜM kayıtlar silinecek ({adet - tercih} bilgi, {tercih} tercih). "
-                   "Hafıza dosyası ve tüm yedekleri de silinir. Bu işlem GERİ ALINAMAZ.\n\n"
-                   "Konuşma kayıtları ve günlük özetler, kutuyu işaretlemezsen diskte kalır ama Lotus onları artık "
-                   "kullanmaz.")
-        evet, secilen = secenekli_iste(onay, "Her şey unutulsun mu? (geri alınamaz)", ayrinti,
-                                       [("konusma", "Konuşma kayıtlarını ve günlük özetleri de sil")],
-                                       ("Her şeyi unut", "Vazgeç"))
-        if not evet:
-            return RED_MESAJI
-        metinler = [k["bilgi"] for k in hafiza.kayitlar]
-        unutma.her_seyi_sil(hafiza)
-        unutma.unutulanlara_ekle(metinler)
-        from . import arama
-        if "konusma" in secilen:
-            gun = unutma.tum_konusmalari_sil()
-            arama.dizini_sil()  # arama dizini de tamamen silinir
-            cevap = f"Her şeyi unuttum: {adet} kayıt ve {gun} günlük konuşma kaydı silindi."
-        else:
-            unutma.tum_konusmalari_isaretle()
-            arama.guncelle([p.stem for p in unutma._gun_dosyalari()], buyuk=True)
-            cevap = f"Her şeyi unuttum: {adet} kayıt silindi. Konuşma kayıtları diskte duruyor ama artık kullanmıyorum."
-        return cevap + unutma.baglami_yenile()
+        return unutma.her_seyi_unut_akisi(hafiza, onay)
 
     def son_soyledigimi_unut() -> str:
         """Kullanıcının son söylediği cümleyi unutur (son söylediğimi unut, az önce dediğimi unut, bunu unut):

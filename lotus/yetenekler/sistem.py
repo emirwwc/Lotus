@@ -152,21 +152,7 @@ class Sistem:
 
         def windows_ile_acilsin(acik: bool) -> str:
             """Lotus'un bilgisayar açılınca kendiliğinden (küçültülmüş) başlayıp başlamayacağını ayarlar."""
-            onceki = baslangicta_acik_mi()
-            try:
-                if acik:
-                    baslangica_ekle()
-                else:
-                    baslangictan_kaldir()
-            except OSError as e:
-                logging.warning("Windows açılış ayarı değiştirilemedi: %s", type(e).__name__)
-                return "Windows açılış ayarını değiştiremedim (kayıt defterine yazılamadı)."
-            eski_kisayolu_kaldir()  # eski sürümün kısayolu kalırsa Lotus iki kez açılırdı
-            if acik:
-                return ("Lotus zaten Windows açılınca başlıyordu." if onceki
-                        else "Lotus artık Windows açılınca kendiliğinden başlayacak.")
-            return ("Lotus zaten Windows açılınca başlamıyordu." if not onceki
-                    else "Lotus artık Windows açılınca başlamayacak.")
+            return baslangic_ayarla(bool(acik))[1]
 
         return [sistem_durumu, agir_programlar, oyun_modu_ayarla, windows_ile_acilsin]
 
@@ -195,6 +181,25 @@ def baslangic_degeri() -> str | None:
             return str(deger) if deger else None
     except OSError:  # anahtar ya da değer yok
         return None
+
+
+def baslangic_ayarla(acik: bool) -> tuple[bool, str]:
+    """Run değerini açar/kapatır (araç ve ⚙ ayarlarındaki düğme aynı yoldan geçer). (başarılı mı, mesaj)"""
+    onceki = baslangicta_acik_mi()
+    try:
+        if acik:
+            baslangica_ekle()
+        else:
+            baslangictan_kaldir()
+    except OSError as e:
+        logging.warning("Windows açılış ayarı değiştirilemedi: %s", type(e).__name__)
+        return False, "Windows açılış ayarını değiştiremedim (kayıt defterine yazılamadı)."
+    eski_kisayolu_kaldir()  # eski sürümün kısayolu kalırsa Lotus iki kez açılırdı
+    if acik:
+        return True, ("Lotus zaten Windows açılınca başlıyordu." if onceki
+                      else "Lotus artık Windows açılınca kendiliğinden başlayacak.")
+    return True, ("Lotus zaten Windows açılınca başlamıyordu." if not onceki
+                  else "Lotus artık Windows açılınca başlamayacak.")
 
 
 def baslangicta_acik_mi() -> bool:

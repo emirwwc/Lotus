@@ -387,6 +387,8 @@ class Api:
             _tus_bas(vk)
 
     def kapat(self):
+        from . import hafiza_paneli
+        hafiza_paneli.bekleyenleri_uygula()  # "Geri al" süresi dolmamış işlemler kaybolmasın
         from .yetenekler import gorme
         gorme.kapat("lotus", bekle=1.0)  # açık kamera varsa hemen bırakılsın
         self._pencere.destroy()
@@ -446,6 +448,71 @@ class Api:
         from .yetenekler import gorme
         gorme.kamera_sec(str(ad or ""))
         return {"ok": True}
+
+    # ---- ⚙ Genel: Windows ile açılsın (durum Run değerinden okunur)
+    def baslangic_durumu(self):
+        from .yetenekler.sistem import baslangicta_acik_mi
+        try:
+            return {"acik": baslangicta_acik_mi()}
+        except OSError:
+            return {"acik": False}
+
+    def baslangic_ayari(self, acik):
+        from .yetenekler.sistem import baslangic_ayarla, baslangicta_acik_mi
+        ok, mesaj = baslangic_ayarla(bool(acik))
+        return {"ok": ok, "mesaj": mesaj, "acik": baslangicta_acik_mi()}
+
+    # ---- ⚙ › Hafıza paneli (lotus/hafiza_paneli.py). Hata olursa panel çökmesin: dürüst bir mesaj döner.
+    def _panel(self, islem, *args):
+        from . import hafiza_paneli
+        if not hafiza_paneli.hazir_mi():
+            return {"ok": False, "hazir_degil": True, "mesaj": "Lotus henüz başlatılıyor…"}
+        try:
+            sonuc = getattr(hafiza_paneli, islem)(*args)
+        except Exception as e:  # noqa: BLE001
+            logging.exception("Hafıza paneli işlemi başarısız")
+            return {"ok": False, "mesaj": f"Bu işlem yapılamadı ({type(e).__name__})."}
+        sonuc.setdefault("ok", True)
+        return sonuc
+
+    def hafiza_listesi(self, tur="bilgi", bas=0, adet=50):
+        return self._panel("kayitlar", str(tur or "bilgi"), bas, adet)
+
+    def hafiza_duzenle(self, kimlik, metin):
+        return self._panel("kayit_duzenle", kimlik, metin)
+
+    def hafiza_sil(self, kimlik):
+        return self._panel("kayit_sil", kimlik)
+
+    def hafiza_hepsini_sil(self, tur="bilgi"):
+        return self._panel("hepsini_sil", self._onay, str(tur or "bilgi"))
+
+    def hafiza_her_seyi_unut(self):
+        return self._panel("her_seyi_unut", self._onay)
+
+    def konusma_gunleri(self, bas=0, adet=50):
+        return self._panel("gunler", bas, adet)
+
+    def konusma_gunu(self, gun, bas=0, adet=200):
+        return self._panel("gun_ac", gun, bas, adet)
+
+    def konusma_satir_sil(self, gun, sira, imza):
+        return self._panel("satir_sil", gun, sira, imza)
+
+    def konusma_gun_sil(self, gun):
+        return self._panel("gun_sil", self._onay, gun)
+
+    def gecmiste_ara(self, sorgu, tarih=""):
+        return self._panel("ara", sorgu, tarih)
+
+    def hafiza_geri_al(self, belirtec):
+        from . import hafiza_paneli
+        return hafiza_paneli.geri_al(belirtec)
+
+    def hafiza_bekleyenleri_uygula(self):
+        """Panel kapanınca: süresi dolmamış silme/düzenlemeler şimdi uygulansın."""
+        from . import hafiza_paneli
+        return hafiza_paneli.bekleyenleri_uygula()
 
     # ---- ⚙ Ekran kartı hızlandırması (NVIDIA): indirme yalnız bu düğmelerle başlar, sesli komutla başlamaz
     def gpu_durumu(self):

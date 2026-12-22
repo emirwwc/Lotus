@@ -161,6 +161,30 @@ class UzunHafiza:
                 "hatırla, ama her cevapta bunlardan bahsetme). Daha eski ya da ayrıntılı bir şey sorulursa "
                 "konusma_gecmisinde_ara / gecmis_gunu_hatirla araçlarını kullan:\n" + "\n".join(satirlar))
 
+    def gunleri_sil(self, gunler, hepsi: bool = False) -> int:
+        """Günlerin konuşma kaydını ve özetini siler (özet yedekte de kalmaz), arama dizininden hemen çıkarır; bugün
+        silindiyse oturumun bellekteki geçmişi de boşalır. Araç ve ⚙ › Hafıza paneli aynı yoldan geçer."""
+        gunler = [str(g) for g in gunler]
+        adet = 0
+        with _kilit:
+            for g in gunler:
+                p = KLASOR / f"{g}.jsonl"
+                if p.exists():
+                    p.unlink(missing_ok=True)
+                    adet += 1
+                self.ozetler.pop(g, None)
+            self._yaz(silme=True)  # silinen günün özeti yedekte de kalmasın
+        from . import arama, unutma
+        if hepsi:
+            arama.dizini_sil()
+        else:
+            arama.guncelle(gunler, buyuk=True)  # silinen gün dizinden de hemen çıksın
+        gecmis = unutma.baglam["gecmis"]
+        if gecmis is not None and (hepsi or date.today().isoformat() in gunler):
+            gecmis[:] = []
+            unutma.baglami_yenile()
+        return adet
+
     # ---- arka plan özetleme
     def basla(self) -> None:
         threading.Thread(target=self._dongu, daemon=True, name="uzun-hafiza").start()
@@ -308,16 +332,7 @@ class UzunHafiza:
                 return Hata("Silinecek konuşma kaydı yok.")
             if onay is not None and not onay.iste("Konuşma geçmişi silinsin mi?", aciklama + " Geri alınamaz."):
                 return RED_MESAJI
-            with _kilit:
-                for p in dosyalar:
-                    p.unlink(missing_ok=True)
-                    self.ozetler.pop(p.stem, None)
-                self._yaz(silme=True)  # silinen günün özeti yedekte de kalmasın
-            from . import arama
-            if hepsi:
-                arama.dizini_sil()
-            else:
-                arama.guncelle([p.stem for p in dosyalar], buyuk=True)  # silinen gün dizinden de hemen çıksın
+            self.gunleri_sil([p.stem for p in dosyalar], hepsi=hepsi)
             return "Konuşma geçmişi silindi."
 
         konusma_gecmisini_sil.kendi_onayi = True

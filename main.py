@@ -639,6 +639,18 @@ def main() -> int:
     return 0
 
 
+def kapanirken() -> None:
+    """os._exit atexit'i çalıştırmaz: ⚙ › Hafıza'da "Geri al" süresi dolmamış işlemler burada uygulanır."""
+    try:
+        from lotus import hafiza_paneli
+        hafiza_paneli.bekleyenleri_uygula()
+    except Exception:
+        logging.exception("Bekleyen hafıza işlemleri uygulanamadı")
+
+
 if __name__ == "__main__":
-    code = main()
+    try:
+        code = main()
+    finally:
+        kapanirken()
     os._exit(code)  # mikrofon/arka plan iş parçacıkları açık kalmasın

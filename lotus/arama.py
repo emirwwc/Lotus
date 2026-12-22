@@ -250,8 +250,9 @@ def _ac() -> sqlite3.Connection:
         if surum is not None and surum[0] != ARAMA_SURUMU:
             raise sqlite3.DatabaseError("arama dizini sürümü değişti")
         con.execute(_FTS_SQL)
-        con.execute("INSERT INTO belge(belge, rank) VALUES('secure-delete', 1)")  # kökler parçalardan da silinir
-        con.execute("INSERT OR REPLACE INTO meta VALUES('surum', ?)", (ARAMA_SURUMU,))
+        if surum is None:  # yeni dizin: ayarlar bir kez yazılır (her açılışta yazılmaz; dosya boşuna değişmesin)
+            con.execute("INSERT INTO belge(belge, rank) VALUES('secure-delete', 1)")  # kökler parçalardan da silinir
+            con.execute("INSERT OR REPLACE INTO meta VALUES('surum', ?)", (ARAMA_SURUMU,))
         con.execute("SELECT count(*) FROM belge").fetchone()  # bozuk dosya burada yakalanır
         con.commit()
         return con
@@ -478,7 +479,9 @@ def _satir_metni(s: dict, sinir: int = 300) -> str:
 
 
 def ara(sorgu: str, tarih: str = "", adet: int = SONUC_ADET) -> dict:
-    """{"sonuclar": [metin satırları], "bas", "son", "kokler", "hata"}. Sonuçlar asıl kaynaktan doğrulanır."""
+    """{"sonuclar": [metin satırları], "ogeler": [aynı sonuçlar yapılandırılmış: tur, gun, saat, sira, kim, metin,
+    dis, alt, id], "bas", "son", "kokler", "hata"}. Sonuçlar asıl kaynaktan doğrulanır (⚙ › Hafıza paneli de
+    "ogeler"i kullanır: model ve panel aynı aramadan geçer)."""
     bas = son = None
     if tarih and tarih.strip():
         bas, son, kalan = tarih_araligi(tarih, ciplak_ay=True)
@@ -492,9 +495,11 @@ def ara(sorgu: str, tarih: str = "", adet: int = SONUC_ADET) -> dict:
     if not kk and bas is None:
         return {"hata": "Aramak için en az bir anlamlı kelime ya da bir tarih ver."}
     if not kk:
-        return {"sonuclar": _araliktakiler(bas, son, adet), "bas": bas, "son": son, "kokler": kk}
+        ikili = _araliktakiler(bas, son, adet)
+        return {"sonuclar": [s for s, _ in ikili], "ogeler": [o for _, o in ikili], "bas": bas, "son": son,
+                "kokler": kk}
     gun_onbellek, ozetler, hafiza = {}, None, None
-    sonuc, gosterilen = [], set()  # gösterilen: (gün, sıra) — "→" ile gösterilen cevap ayrıca tekrar edilmez
+    sonuc, ogeler, gosterilen = [], [], set()  # gösterilen: (gün, sıra) — "→" ile gösterilen cevap ayrıca tekrar edilmez
     for a in _cift_puani(adaylar(kk, bas, son)):
         if a["tur"] == "konusma":
             if (a["gun"], a["sira"]) in gosterilen:
@@ -503,6 +508,7 @@ def ara(sorgu: str, tarih: str = "", adet: int = SONUC_ADET) -> dict:
                 gun_onbellek[a["gun"]] = _uh()._satirlar(date.fromisoformat(a["gun"]))
             satirlar = gun_onbellek[a["gun"]]
             satir = _konusma_sonucu(a["gun"], a["sira"], satirlar, kk)
+            oge = _konusma_ogesi(a["gun"], a["sira"], satirlar[a["sira"]]) if satir else None
             if satir:
                 gosterilen.add((a["gun"], a["sira"]))
                 if "\n    → " in satir:
@@ -513,16 +519,25 @@ def ara(sorgu: str, tarih: str = "", adet: int = SONUC_ADET) -> dict:
             ozetler = _ozetler() if ozetler is None else ozetler
             o = ozetler.get(a["gun"])
             satir = f"[günlük özet] {a['gun']}: {o['ozet'][:400]}" if isinstance(o, dict) and o.get("ozet") else None
+            oge = {"tur": "ozet", "gun": a["gun"], "metin": o["ozet"][:400]} if satir else None
         else:
             hafiza = _hafiza_kayitlari() if hafiza is None else hafiza
             k = next((k for k in hafiza if str(k.get("id", "")) == a["ref"]), None)
             satir = (f"[hafıza · {'tercih' if k.get('tur') == 'tercih' else 'bilgi'}] {k['bilgi']} "
                      f"({k.get('tarih', '')})") if k else None
+            oge = {"tur": "hafiza", "alt": "tercih" if k.get("tur") == "tercih" else "bilgi", "id": k.get("id"),
+                   "metin": k["bilgi"], "gun": str(k.get("tarih", ""))} if k else None
         if satir and satir not in sonuc:
             sonuc.append(satir)
+            ogeler.append(oge)
         if len(sonuc) >= adet:
             break
-    return {"sonuclar": sonuc, "bas": bas, "son": son, "kokler": kk}
+    return {"sonuclar": sonuc, "ogeler": ogeler, "bas": bas, "son": son, "kokler": kk}
+
+
+def _konusma_ogesi(gun: str, sira: int, s: dict) -> dict:
+    return {"tur": "konusma", "gun": gun, "sira": sira, "saat": str(s.get("saat", "")), "kim": str(s.get("kim", "")),
+            "metin": _satir_metni(s), "dis": bool(s.get("dis"))}
 
 
 def _konusma_sonucu(gun: str, sira: int, satirlar: list, kk: list) -> str | None:
@@ -547,8 +562,9 @@ def _konusma_sonucu(gun: str, sira: int, satirlar: list, kk: list) -> str | None
 
 
 def _araliktakiler(bas, son, adet: int) -> list:
-    """Yalnız tarih verildiyse: aralıktaki günlerin özetleri, sonra son konuşma satırları."""
-    sonuc = [f"[günlük özet] {g}: {o['ozet'][:400]}" for g, o in sorted(_ozetler().items(), reverse=True)
+    """Yalnız tarih verildiyse: aralıktaki günlerin özetleri, sonra son konuşma satırları. [(satır, öğe)]"""
+    sonuc = [(f"[günlük özet] {g}: {o['ozet'][:400]}", {"tur": "ozet", "gun": g, "metin": o["ozet"][:400]})
+             for g, o in sorted(_ozetler().items(), reverse=True)
              if isinstance(o, dict) and o.get("ozet") and _aralikta(g, bas, son)][:adet]
     for yol in reversed(_gun_dosyalari()):
         if len(sonuc) >= adet:
@@ -561,7 +577,8 @@ def _araliktakiler(bas, son, adet: int) -> list:
             if s.get("unutuldu"):
                 continue
             etiket = "konuşma · dış içerik" if s.get("dis") else "konuşma"
-            sonuc.append(f"[{etiket}] {yol.stem} {s.get('saat', '')} {s.get('kim', '')}: {_satir_metni(s, 200)}")
+            sonuc.append((f"[{etiket}] {yol.stem} {s.get('saat', '')} {s.get('kim', '')}: {_satir_metni(s, 200)}",
+                          _konusma_ogesi(yol.stem, i, s)))
             if len(sonuc) >= adet:
                 break
     return sonuc

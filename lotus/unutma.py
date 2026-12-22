@@ -121,17 +121,157 @@ def kayit_eslesir(kokler, metin: str) -> bool:
 def satir_eslesir(metin: str, sorgu_kok: list, bilgiler: list) -> bool:
     """Konuşma satırı unutulan bilgiyi taşıyor mu: sorgunun bütün kökleri geçiyor ya da silinen bir kaydın köklerinin
     en az %60'ı (en az 2'si; tek köklü kayıtta 1) geçiyor."""
-    if _hepsi_var(sorgu_kok, metin):
-        return True
-    w = _kelimeler(metin)
-    for b in bilgiler:
+    return satir_eslestirici(sorgu_kok, bilgiler)(metin)
+
+
+def satir_eslestirici(sorgu_kok, bilgiler):
+    """satir_eslesir'in hızlı hali: kayıtların kökleri bir kez çıkarılır, satırın köklerinin önekleri bir sözlükte
+    aranır (500 kayıt x 50.000 satır da saniyeler içinde biter). Kural aynıdır."""
+    sorgu_kok = list(sorgu_kok or [])
+    gerekli, dizin = [], {}
+    for i, b in enumerate(bilgiler):
         kk = hm.kokler(b)
-        if not kk:
-            continue
-        ortak = sum(1 for k in kk if any(x.startswith(k) for x in w))
-        if ortak >= max(1 if len(kk) == 1 else 2, -(-len(kk) * 6 // 10)):
+        gerekli.append(max(1 if len(kk) == 1 else 2, -(-len(kk) * 6 // 10)) if kk else 0)
+        for k in kk:
+            dizin.setdefault(k, []).append(i)
+
+    def eslesir(metin: str) -> bool:
+        if sorgu_kok and _hepsi_var(sorgu_kok, metin):
             return True
-    return False
+        if not dizin:
+            return False
+        bulunan = {}
+        for x in _kelimeler(metin):
+            for n in range(1, len(x) + 1):
+                for i in dizin.get(x[:n], ()):
+                    bulunan.setdefault(i, set()).add(x[:n])
+        return any(len(kk) >= gerekli[i] > 0 for i, kk in bulunan.items())
+    return eslesir
+
+
+# ---------------------------------------------------------------- ortak akışlar (araçlar ve ⚙ › Hafıza paneli)
+
+
+def kayitlari_unut(hafiza, adaylar: list, eslesir=None, konusmayi_sil: bool = False, konusma=None) -> int:
+    """Kayıtları hafızadan çıkarır ve unutur: hafıza ile .bak yenilenir, 1.3 yedeğinden de silinir, metinler
+    unutulanlar özetine girer, bilgiyi taşıyan konuşma satırları işaretlenir (konusmayi_sil: silinir ve günün özet
+    cümleleri temizlenir), oturum geçmişinden çıkar, arama dizini hemen güncellenir. Silinen konuşma satırı sayısı."""
+    metinler = [k["bilgi"] for k in adaylar]
+    if eslesir is None:
+        eslesir = satir_eslestirici([], metinler)
+    if konusma is None:
+        konusma = konusmada_bul(eslesir)
+    idler = {k.get("id") for k in adaylar}
+    hafiza.kayitlar = [k for k in hafiza.kayitlar if k.get("id") not in idler]
+    hafiza._yaz(silme=True)  # silinen bilgi .bak'ta da kalmasın
+    hafiza._eski_yedekten_de_sil(lambda k: str(k.get("bilgi", "")) in metinler)
+    unutulanlara_ekle(metinler)
+    silinen = _konusmayi_unut(konusma, eslesir, konusmayi_sil)
+    return silinen
+
+
+def _konusmayi_unut(konusma: dict, eslesir, sil: bool) -> int:
+    silinen = 0
+    if sil:
+        silinen = konusmayi_duzenle(konusma, sil=True)
+        ozetleri_temizle(konusma.keys(), eslesir)
+    elif konusma:
+        konusmayi_duzenle(konusma, sil=False)  # günlük özet ve arama bunları bir daha kullanmasın
+    gecmisten_cikar(eslesir)
+    from . import arama
+    arama.guncelle(konusma.keys())  # silinen/işaretlenen satırlar ve kayıtlar arama dizininden de hemen çıksın
+    return silinen
+
+
+def duzenleme_hatasi(hafiza, kimlik: str, yeni: str) -> str | None:
+    """Düzenleme geçersizse kullanıcıya söylenecek neden; geçerliyse None (hiçbir şey yazmaz)."""
+    yeni = " ".join(str(yeni or "").split())
+    k = next((k for k in hafiza.kayitlar if k.get("id") == kimlik), None)
+    if k is None:
+        return "Bu kayıt artık yok (başka bir yerden silinmiş olabilir)."
+    if not yeni:
+        return "Kayıt boş olamaz; silmek istiyorsan Sil düğmesini kullan."
+    if len(yeni) > hm.BILGI_AZAMI:
+        return f"Kayıt en fazla {hm.BILGI_AZAMI} harf olabilir."
+    if hm.hassas_bilgi_mi(yeni):
+        return "Bu metin şifre, kimlik ya da kart numarası gibi hassas bir bilgi içeriyor; hafızaya yazmadım."
+    if any(x is not k and hm.normal(x["bilgi"]) == hm.normal(yeni) for x in hafiza.kayitlar):
+        return "Bu bilgi hafızada zaten var."
+    return None
+
+
+def kaydi_duzenle(hafiza, kimlik: str, yeni: str) -> dict:
+    """Kaydın metnini değiştirir; ESKİ metin unutulmuş sayılır (unutulanlar, .bak ve 1.3 yedeği, onu taşıyan konuşma
+    satırları işaretlenir, arama dizini). Kimlik, tür, kaynak ve ilk tarih korunur. {'ok', 'mesaj', 'kayit'}"""
+    yeni = " ".join(str(yeni or "").split())
+    hata = duzenleme_hatasi(hafiza, kimlik, yeni)
+    if hata:
+        return {"ok": False, "mesaj": hata}
+    k = next(k for k in hafiza.kayitlar if k.get("id") == kimlik)
+    eski = k["bilgi"]
+    if yeni == eski:
+        return {"ok": True, "mesaj": "Değişiklik yok.", "kayit": k}
+    ayni = hm.normal(eski) == hm.normal(yeni)  # yalnız yazım/büyük harf düzeltmesi: eski bilgi unutulmaz
+    k["bilgi"], k["guncelleme"] = yeni, hm._simdi()
+    if k.get("tur") == "tercih":  # tercihin konusu yeni metinden yeniden çıkarılır
+        ks = hm.tercih_konusu(yeni, "")
+        if ks:
+            k["konu"] = ks
+        else:
+            k.pop("konu", None)
+    hafiza._yaz(silme=True)
+    if not ayni:
+        hafiza._eski_yedekten_de_sil(lambda x: str(x.get("bilgi", "")) == eski)
+        unutulanlara_ekle([eski])
+        unutulanlardan_cikar(yeni)
+        # Eski bilgiyi taşıyan satırlar işaretlenir; ama yalnız ESKİYE ÖZGÜ bir kelime geçiyorsa ("Pamuk" ->
+        # "Boncuk" düzeltmesinde "Pamuk"). Yalnız ortak kelimeleri taşıyan satır ("kedimin adı") unutulmaz.
+        ozgu = sorted(hm.kokler(eski) - hm.kokler(yeni))
+        eski_eslesir = satir_eslestirici([], [eski])
+
+        def eslesir(m: str) -> bool:
+            return eski_eslesir(m) and any(x.startswith(k) for x in _kelimeler(m) for k in ozgu)
+        if ozgu:
+            _konusmayi_unut(konusmada_bul(eslesir), eslesir, False)
+        else:
+            from . import arama
+            arama.guncelle()
+    else:
+        from . import arama
+        arama.guncelle()
+    baglami_yenile()
+    return {"ok": True, "mesaj": "Kaydedildi.", "kayit": k}
+
+
+def her_seyi_unut_akisi(hafiza, onay, model_notu: bool = True) -> str:
+    """'Her şeyi unut': uyarılı kart (seçenek: konuşma kayıtlarını da sil). Araç ve ⚙ › Hafıza düğmesi aynı yoldan
+    geçer. Kullanıcıya söylenecek metni döndürür; reddedilirse RED_MESAJI."""
+    from .onay import RED_MESAJI, secenekli_iste
+    adet = len(hafiza.kayitlar)
+    tercih = sum(1 for k in hafiza.kayitlar if k.get("tur") == "tercih")
+    ayrinti = (f"⚠ DİKKAT: Lotus'un hafızasındaki TÜM kayıtlar silinecek ({adet - tercih} bilgi, {tercih} tercih). "
+               "Hafıza dosyası ve tüm yedekleri de silinir. Bu işlem GERİ ALINAMAZ.\n\n"
+               "Konuşma kayıtları ve günlük özetler, kutuyu işaretlemezsen diskte kalır ama Lotus onları artık "
+               "kullanmaz.")
+    evet, secilen = secenekli_iste(onay, "Her şey unutulsun mu? (geri alınamaz)", ayrinti,
+                                   [("konusma", "Konuşma kayıtlarını ve günlük özetleri de sil")],
+                                   ("Her şeyi unut", "Vazgeç"))
+    if not evet:
+        return RED_MESAJI
+    metinler = [k["bilgi"] for k in hafiza.kayitlar]
+    her_seyi_sil(hafiza)
+    unutulanlara_ekle(metinler)
+    from . import arama
+    if "konusma" in secilen:
+        gun = tum_konusmalari_sil()
+        arama.dizini_sil()  # arama dizini de tamamen silinir
+        cevap = f"Her şeyi unuttum: {adet} kayıt ve {gun} günlük konuşma kaydı silindi."
+    else:
+        tum_konusmalari_isaretle()
+        arama.guncelle([p.stem for p in _gun_dosyalari()], buyuk=True)
+        cevap = f"Her şeyi unuttum: {adet} kayıt silindi. Konuşma kayıtları diskte duruyor ama artık kullanmıyorum."
+    notu = baglami_yenile()
+    return cevap + (notu if model_notu else "")
 
 
 # ---------------------------------------------------------------- konuşma kaydı ve özetler

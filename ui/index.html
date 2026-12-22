@@ -322,6 +322,71 @@
   body.kompakt #altyazi { font-size: 12.5px; padding: 0 14px; }
   body.kompakt #altyazi.acik { max-height: 56px; margin-bottom: 10px; }
 
+  /* ---- ⚙ sekmeleri ve Hafıza paneli */
+  #kSekmeler, .h-sekmeler { display: flex; gap: 6px; }
+  #kSekmeler button, .h-sekmeler button {
+    flex: 1; padding: 7px 8px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 12.5px;
+    border: 1px solid var(--line); background: transparent; color: var(--muted);
+  }
+  #kSekmeler button[aria-selected="true"], .h-sekmeler button[aria-selected="true"] {
+    color: var(--text); border-color: rgba(94, 234, 212, .55); background: rgba(94, 234, 212, .1);
+  }
+  #kurulum button:focus-visible, #kurulum input:focus-visible, #kurulum textarea:focus-visible,
+  #kurulum [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #kurulum.hafiza > :not(h2):not(#kSekmeler):not(#hPanel):not(#kKapat) { display: none !important; }
+  #hPanel { display: none; flex-direction: column; gap: 10px; }
+  #kurulum.hafiza #hPanel { display: flex; }
+  #hAra { width: 100%; }
+  .h-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .h-oge { padding: 8px 10px; border-radius: 9px; background: rgba(0, 0, 0, .22); border: 1px solid transparent;
+    display: grid; gap: 4px; font-size: 12.5px; line-height: 1.45; }
+  .h-oge.vurgu { border-color: rgba(94, 234, 212, .6); }
+  .h-oge .h-metin { white-space: pre-wrap; word-break: break-word; color: var(--text); }
+  .h-oge .h-ust { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 10.5px; color: var(--muted); }
+  .h-etiket { padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); font-size: 10px; letter-spacing: .04em; }
+  .h-etiket.dis { border-color: rgba(251, 191, 36, .5); color: #fcd34d; }
+  .h-etiket.unut { border-color: rgba(148, 163, 184, .5); }
+  .h-dugmeler { display: flex; gap: 6px; justify-content: flex-end; }
+  .h-ust .h-dugmeler { margin-left: auto; }
+  #hPanel .kucuk { word-break: normal; }
+  .h-dugmeler button, .h-kucukd { padding: 3px 9px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 11px;
+    border: 1px solid var(--line); background: transparent; color: var(--muted); }
+  .h-dugmeler button:hover, .h-kucukd:hover { color: var(--text); background: rgba(94, 234, 212, .08); }
+  .h-dugmeler button.sil:hover, .h-kucukd.sil:hover { background: rgba(248, 113, 113, .14); }
+  button.h-satir { text-align: left; cursor: pointer; font: inherit; color: inherit; width: 100%; }
+  button.h-satir:hover { border-color: rgba(94, 234, 212, .35); }
+  .h-ozet { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .h-bos { padding: 18px 8px; text-align: center; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+  .h-arac { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  #hGunBaslik { font-weight: 600; color: var(--text); font-size: 13px; }
+  #hMesaj { min-height: 16px; font-size: 12px; color: var(--accent); }
+  #hMesaj.kotu { color: var(--err); }
+  .h-duzen { width: 100%; min-height: 54px; resize: vertical; padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(94, 234, 212, .5);
+    background: rgba(4, 7, 11, .7); color: var(--text); font: inherit; font-size: 12.5px; }
+  .h-tehlike { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 6px; justify-items: start; }
+  .h-tehlike h3 { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .h-tehlike-d { padding: 4px 10px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 11.5px;
+    border: 1px solid rgba(248, 113, 113, .6); background: transparent; color: var(--text); }
+  .h-tehlike-d:hover { background: rgba(248, 113, 113, .12); }
+  .h-bilgi { width: 17px; height: 17px; border-radius: 50%; padding: 0; cursor: pointer; font: italic 600 10.5px Georgia, serif;
+    border: 1px solid var(--line); background: transparent; color: var(--muted); vertical-align: middle; }
+  .h-bilgi[aria-expanded="true"] { color: var(--accent); border-color: rgba(94, 234, 212, .55); }
+  #hPanel.arama-acik #hSekmeler, #hPanel.arama-acik #hListeKutu, #hPanel.arama-acik #hGunKutu { display: none !important; }
+  .h-oge.lotus { margin-left: 22px; background: rgba(94, 234, 212, .06); }
+  .h-oge.lotus .h-ust b { color: var(--accent); }
+  .h-oge.soluk .h-metin { opacity: .5; font-style: italic; }
+  #hBildirim { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 25; display: flex; align-items: center;
+    justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 10px; font-size: 12.5px;
+    background: #0d2a2a; border: 1px solid rgba(94, 234, 212, .45); box-shadow: 0 6px 24px rgba(0, 0, 0, .6); }
+  #hBildirim[hidden] { display: none; }
+  body:has(#hBildirim:not([hidden])) #kurulum { padding-bottom: 72px; }  /* bildirim alttakileri örtmesin */
+  #hGeriAl { padding: 4px 12px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--accent); background: transparent; color: var(--accent); }
+  #hGeriAl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* onay kartı panelin üstünde görünsün */
+  #onay { position: relative; z-index: 30; }
+  body:has(#kurulum.acik) #onay.acik { background: #1c1606; box-shadow: 0 -6px 24px rgba(0, 0, 0, .55); }
+
   ::-webkit-scrollbar { width: 6px; }
   ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
 </style>
@@ -388,6 +453,40 @@
 
   <section id="kurulum">
     <h2 id="kBaslik">Lotus'a hoş geldin</h2>
+    <div id="kSekmeler" role="tablist" aria-label="Ayar bölümleri" style="display:none">
+      <button type="button" role="tab" id="kSekmeGenel" aria-selected="true" aria-controls="kurulum">Genel</button>
+      <button type="button" role="tab" id="kSekmeHafiza" aria-selected="false" aria-controls="hPanel">Hafıza</button>
+    </div>
+    <div id="hPanel" role="tabpanel" aria-labelledby="kSekmeHafiza">
+      <input id="hAra" type="search" placeholder="Ara: “kitap”, “geçen hafta kedi”, “Kasım'da film”…" aria-label="Konuşmalarda, özetlerde ve hafızada ara" autocomplete="off" spellcheck="false">
+      <div id="hAraKutu" hidden>
+        <div class="h-arac"><span id="hAraBilgi" aria-live="polite"></span><button class="h-kucukd" id="hAraTemizle" type="button" aria-label="Aramayı temizle">Temizle</button></div>
+        <ul class="h-liste" id="hAraSonuc" aria-label="Arama sonuçları"></ul>
+      </div>
+      <div class="h-sekmeler" role="tablist" aria-label="Hafıza bölümleri" id="hSekmeler">
+        <button type="button" role="tab" data-sekme="bilgi" aria-selected="true">Bilgiler <span class="say"></span></button>
+        <button type="button" role="tab" data-sekme="tercih" aria-selected="false">Tercihler <span class="say"></span></button>
+        <button type="button" role="tab" data-sekme="konusma" aria-selected="false">Konuşma kayıtları</button>
+      </div>
+      <div id="hMesaj" role="status" aria-live="polite"></div>
+      <div id="hListeKutu">
+        <div class="h-arac" id="hListeArac"><span><span id="hListeBilgi"></span> <button class="h-bilgi" id="hBilgiDugme" type="button" aria-expanded="false" aria-controls="hBilgiNot" aria-label="Silme, düzenleme ve geri alma hakkında bilgi" title="Bilgi">i</button></span><button class="h-kucukd sil" id="hHepsiniSil" type="button">Hepsini sil</button></div>
+        <p class="kucuk" id="hBilgiNot" hidden>Düzenleme ve tek tek silme hemen listeden kalkar; altta 6 saniye “Geri al” görünür. Süre dolunca ya da panel kapanınca uygulanır. Hepsini silme, gün silme ve “Her şeyi unut” önce onay ister. Sildiğin ya da değiştirdiğin bilgi yedeklerden ve arama dizininden de çıkar.</p>
+        <ul class="h-liste" id="hListe" aria-label="Kayıtlar"></ul>
+        <button class="kd" id="hDaha" type="button" hidden>Daha fazla göster</button>
+      </div>
+      <div id="hGunKutu" hidden>
+        <div class="h-arac"><button class="h-kucukd" id="hGeri" type="button" aria-label="Gün listesine dön">← Günler</button><span id="hGunBaslik"></span><button class="h-kucukd sil" id="hGunSil" type="button">Bu günü sil</button></div>
+        <p class="kucuk" id="hGunOzet"></p>
+        <ul class="h-liste" id="hSatirlar" aria-label="Günün konuşma satırları"></ul>
+        <button class="kd" id="hGunDaha" type="button" hidden>Daha fazla göster</button>
+      </div>
+      <section class="h-tehlike" aria-labelledby="hTehlikeBaslik">
+        <h3 id="hTehlikeBaslik">Tehlikeli işlemler</h3>
+        <p class="kucuk">Hafızadaki bütün bilgi ve tercihleri siler; istersen konuşma kayıtlarını da. Önce onay ister ve geri alınamaz.</p>
+        <button class="h-tehlike-d" id="hHerSey" type="button">Her şeyi unut…</button>
+      </section>
+    </div>
     <p id="kGiris">Lotus'un her şeyi anlayabilmesi için ücretsiz bir <b>Gemini API anahtarı</b> gerekiyor (ya da tek başına bir <b>Groq</b> anahtarı). Bir kez yapman yeterli:</p>
     <ol id="kAdimlar">
       <li><b>Anahtar al</b> düğmesine bas, Google hesabınla giriş yap.</li>
@@ -423,6 +522,10 @@
       <label class="ksecenek"><input type="checkbox" id="kGuncelleme" checked> Yeni sürümleri kontrol et</label>
       <p class="kucuk">Günde en fazla bir kez GitHub'daki son sürüme bakar; yeni sürüm varsa haber verir. Hiçbir şey indirmez, kimlik ya da istatistik göndermez.</p>
     </div>
+    <div class="guncel" id="kWindowsKutu">
+      <label class="ksecenek"><input type="checkbox" id="kWindows"> Windows ile açılsın</label>
+      <p class="kucuk" id="kWindowsMesaj">Bilgisayar açılınca Lotus küçültülmüş olarak kendiliğinden başlar.</p>
+    </div>
     <div class="gorme" id="kGormeKutu">
       <label>GÖRME (KAMERA VE EKRAN)</label>
       <label class="ksecenek"><input type="checkbox" id="kSormadan"> Açıkça istediğimde sormadan bak (kamera ve ekran)</label>
@@ -453,6 +556,8 @@
     <p class="kucuk" id="kDosya"></p>
     <button class="kd" id="kKapat" type="button" style="display:none">Kapat</button>
   </section>
+
+  <div id="hBildirim" role="status" aria-live="polite" hidden><span id="hBildirimMetin"></span><button id="hGeriAl" type="button">Geri al</button></div>
 
   <form id="form">
     <input id="girdi" placeholder="Yaz ya da “Lotus” de…" autocomplete="off" spellcheck="false">
@@ -1161,11 +1266,14 @@ function kurulumAc(mod, bilgi) {
   $('kGuncelleme').checked = !(bilgi && bilgi.guncelleme_kontrol === false);
   $('kGpuKutu').style.display = ilk ? 'none' : '';
   $('kGormeKutu').style.display = ilk ? 'none' : '';
+  $('kWindowsKutu').style.display = ilk ? 'none' : '';
+  $('kSekmeler').style.display = ilk ? 'none' : '';
+  ayarSekmesi('genel');
   $('kSormadan').checked = !!(bilgi && bilgi.sormadan_bak === true);  // varsayılan kapalı
   $('kGpuDurum').textContent = 'Durum okunuyor…';
   $('kurulum').classList.add('acik');
   // gpuGuncelle "ayarlar açık mı" diye bakar: bu yüzden ancak 'acik' eklendikten SONRA çağrılmalı
-  if (!ilk) { gpuGuncelle(); kameraDoldur(); }
+  if (!ilk) { gpuGuncelle(); kameraDoldur(); windowsDoldur(); }
   setTimeout(() => $('kAnahtar').focus(), 50);
 }
 // Kayıtlı anahtarın kendisi HUD'a hiç gelmez: sadece kayıtlı olduğu ve son 4 hanesi
@@ -1198,12 +1306,12 @@ $('btnKompakt').onclick = () => api() && api().kompakt(!kompaktMi);
 $('stage').addEventListener('dblclick', () => { if (kompaktMi && api()) api().kompakt(false); });
 $('btnAyar').onclick = async () => {
   if ($('kurulum').classList.contains('acik')) {
-    if (kurulumModu !== 'ilk') $('kurulum').classList.remove('acik');
+    if (kurulumModu !== 'ilk') { $('kurulum').classList.remove('acik'); hafizaPaneliKapandi(); }
     return;
   }
   kurulumAc('ayar', api() ? await api().ayar_bilgisi() : null);
 };
-$('kKapat').onclick = () => $('kurulum').classList.remove('acik');
+$('kKapat').onclick = () => { $('kurulum').classList.remove('acik'); hafizaPaneliKapandi(); };
 const denemeAyar = async () => {
   if ($('kurulum').classList.contains('acik')) return;
   kurulumAc('ayar', api() ? await api().ayar_bilgisi() : null);
@@ -1362,6 +1470,350 @@ $('kKaydet').onclick = async () => {
     anahtarDurumu('kGroqDurum', bilgi.groq, true);
   }
   $('kKaydet').disabled = r.ok && !r.yeniden;  // ilk kurulumda başarıdan sonra tekrar basılmasın
+};
+
+// ---- ⚙ › Hafıza paneli. Bütün metinler textContent ile yazılır (HTML yorumlanmaz). Her istek bir sıra numarası
+// taşır: cevap gelene kadar başka sekmeye/güne geçildiyse eski cevap listeyi bozmaz (gpuGuncelle'deki gibi bir
+// sıralama yarışı olmasın). Liste ancak panel görünür olduktan SONRA yüklenir.
+const H = { sekme: 'bilgi', bas: 0, toplam: 0, istek: 0, araNo: 0, gun: null, gunBas: 0, gunToplam: 0, yukleniyor: false };
+const GUN_ADLARI = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+const BOS = {
+  bilgi: 'Henüz hiçbir şey hatırlamıyorum. Bana kendinden bahsettikçe, istersen aklımda tutarım.',
+  tercih: 'Henüz bir tercihini bilmiyorum. “Kısa cevap vermeni tercih ederim” gibi söyleyebilirsin.',
+  konusma: 'Henüz kayıtlı bir konuşmamız yok. Konuştukça burada günlere göre görünür.',
+  gun: 'Bu günden geriye bir şey kalmamış.',
+};
+function trTarih(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? `${m[3]}.${m[2]}.${m[1]}` : String(iso || ''); }
+function gunAdi(iso) { const d = new Date(String(iso) + 'T12:00:00'); return isNaN(d) ? '' : GUN_ADLARI[d.getDay()]; }
+function oge(etiket, sinif, metin) {
+  const e = document.createElement(etiket);
+  if (sinif) e.className = sinif;
+  if (metin != null) e.textContent = String(metin);
+  return e;
+}
+function hDugme(sinif, metin, aciklama) { const b = oge('button', sinif, metin); b.type = 'button'; if (aciklama) b.setAttribute('aria-label', aciklama); return b; }
+function kisa(m, n = 40) { m = String(m || ''); return m.length > n ? m.slice(0, n - 1) + '…' : m; }
+function hMesaj(m, kotu) { const e = $('hMesaj'); e.textContent = m || ''; e.classList.toggle('kotu', !!kotu); }
+async function hCagir(ad, ...args) {
+  try {
+    if (!api() || typeof api()[ad] !== 'function') return { ok: false, hazir_degil: true, mesaj: 'Lotus henüz başlatılıyor…' };
+    const r = await api()[ad](...args);
+    return r && typeof r === 'object' ? r : { ok: false, mesaj: 'Cevap alınamadı.' };
+  } catch (e) {
+    return { ok: false, mesaj: 'Bu işlem yapılamadı.' };
+  }
+}
+function sekmeSec(liste, secili) {
+  liste.querySelectorAll('[role=tab]').forEach(b => { const s = b === secili; b.setAttribute('aria-selected', String(s)); b.tabIndex = s ? 0 : -1; });
+}
+function sekmeKlavyesi(liste, sec) {  // ← → Home End: sekmeler arasında gezinme
+  liste.addEventListener('keydown', e => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const t = [...liste.querySelectorAll('[role=tab]')];
+    let i = t.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    i = e.key === 'Home' ? 0 : e.key === 'End' ? t.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + t.length) % t.length;
+    t[i].focus(); sec(t[i]);
+  });
+}
+function ayarSekmesi(ad) {
+  const hafiza = ad === 'hafiza';
+  if (!hafiza && $('kurulum').classList.contains('hafiza')) hafizaPaneliKapandi();
+  sekmeSec($('kSekmeler'), hafiza ? $('kSekmeHafiza') : $('kSekmeGenel'));
+  $('kurulum').classList.toggle('hafiza', hafiza);  // önce görünür olsun, SONRA yüklensin
+  if (hafiza) hSekme(H.sekme);
+}
+$('kSekmeGenel').onclick = () => ayarSekmesi('genel');
+$('kSekmeHafiza').onclick = () => ayarSekmesi('hafiza');
+sekmeKlavyesi($('kSekmeler'), b => ayarSekmesi(b === $('kSekmeHafiza') ? 'hafiza' : 'genel'));
+sekmeKlavyesi($('hSekmeler'), b => hSekme(b.dataset.sekme));
+document.querySelectorAll('#hSekmeler [role=tab]').forEach(b => b.onclick = () => hSekme(b.dataset.sekme));
+
+function hSekme(ad) {
+  H.sekme = ad; H.gun = null;
+  sekmeSec($('hSekmeler'), $('hSekmeler').querySelector(`[data-sekme="${ad}"]`));
+  $('hGunKutu').hidden = true; $('hListeKutu').hidden = false;
+  $('hListe').setAttribute('aria-label', ad === 'konusma' ? 'Konuşma kayıtları (günler)' : ad === 'tercih' ? 'Tercihler' : 'Bilgiler');
+  return hYukle(true);
+}
+function hSayilar(r) {
+  const s = document.querySelectorAll('#hSekmeler .say');
+  s[0].textContent = r.bilgi ? `(${r.bilgi})` : ''; s[1].textContent = r.tercih ? `(${r.tercih})` : '';
+}
+async function hYukle(bastan) {
+  const istek = ++H.istek, sekme = H.sekme;
+  H.yukleniyor = true;
+  if (bastan) { H.bas = 0; $('hDaha').hidden = true; $('hHepsiniSil').hidden = true; $('hListe').replaceChildren(oge('li', 'h-bos', 'Yükleniyor…')); }
+  const r = sekme === 'konusma' ? await hCagir('konusma_gunleri', H.bas, 50) : await hCagir('hafiza_listesi', sekme, H.bas, 50);
+  if (istek !== H.istek) return;  // bu arada başka sekmeye geçildi
+  H.yukleniyor = false;
+  if (!r.ok) {
+    if (bastan) $('hListe').replaceChildren(oge('li', 'h-bos', r.mesaj || 'Liste okunamadı.'));
+    else hMesaj(r.mesaj || 'Liste okunamadı.', true);
+    if (r.hazir_degil) setTimeout(() => { if (istek === H.istek && $('kurulum').classList.contains('hafiza')) hYukle(true); }, 1000);
+    return;
+  }
+  if (bastan) $('hListe').replaceChildren();
+  if (sekme !== 'konusma') hSayilar(r);
+  const liste = (sekme === 'konusma' ? r.gunler : r.kayitlar) || [];
+  liste.forEach(x => $('hListe').appendChild(sekme === 'konusma' ? gunOgesi(x) : kayitOgesi(x)));
+  H.bas += liste.length; H.toplam = Number(r.toplam) || 0;
+  hListeDurumu();
+}
+function hListeDurumu() {
+  const konusma = H.sekme === 'konusma';
+  if (!H.toplam) $('hListe').replaceChildren(oge('li', 'h-bos', BOS[H.sekme]));
+  $('hListeBilgi').textContent = H.toplam ? (konusma ? `${H.toplam} gün` : `${H.toplam} kayıt`) : '';
+  $('hDaha').hidden = H.bas >= H.toplam;
+  $('hHepsiniSil').hidden = konusma || !H.toplam;
+  $('hHepsiniSil').setAttribute('aria-label', H.sekme === 'tercih' ? 'Bütün tercihleri sil (onay ister)' : 'Bütün bilgileri sil (onay ister)');
+}
+$('hDaha').onclick = () => { if (!H.yukleniyor) hYukle(false); };
+const hGozcu = new IntersectionObserver(es => es.forEach(e => {  // tembel yükleme: liste sonuna gelince devamı
+  if (!e.isIntersecting || e.target.hidden) return;
+  if (e.target.id === 'hDaha' && !H.yukleniyor) hYukle(false);
+  if (e.target.id === 'hGunDaha' && !H.yukleniyor) gunYukle(H.istek, false);
+}), { root: $('kurulum') });
+hGozcu.observe($('hDaha')); hGozcu.observe($('hGunDaha'));
+
+function sayilariYenile() { hCagir('hafiza_listesi', 'bilgi', 0, 1).then(r => { if (r.ok) hSayilar(r); }); }
+function odakla(e) { const b = e && e.querySelector ? e.querySelector('button') : null; if (b) b.focus(); }
+
+function kayitOgesi(k) {
+  const li = oge('li', 'h-oge'); li.dataset.id = k.id; li.tabIndex = -1;
+  const ust = oge('div', 'h-ust');
+  const tarih = oge('span', '', trTarih(k.guncelleme || k.tarih));
+  ust.append(tarih, oge('span', 'h-etiket' + (k.kaynak === 'onayli_dis' ? ' dis' : ''), k.kaynak_etiketi));
+  const metin = oge('div', 'h-metin', k.bilgi);
+  const dg = oge('div', 'h-dugmeler');
+  const duz = hDugme('', 'Düzenle'), sil = hDugme('sil', 'Sil');
+  const etiketle = () => { duz.setAttribute('aria-label', 'Düzenle: ' + kisa(k.bilgi)); sil.setAttribute('aria-label', 'Sil: ' + kisa(k.bilgi)); };
+  etiketle();
+  duz.onclick = () => kayitDuzenle(li, k, metin, () => { tarih.textContent = trTarih(k.guncelleme || k.tarih); etiketle(); });
+  sil.onclick = async () => {
+    sil.disabled = true;
+    const r = await hCagir('hafiza_sil', k.id);
+    if (!r.ok) { hMesaj(r.mesaj, true); sil.disabled = false; return; }
+    hMesaj('');
+    const sonraki = li.nextElementSibling || li.previousElementSibling;
+    li.remove(); H.bas = Math.max(0, H.bas - 1); H.toplam = Math.max(0, H.toplam - 1);
+    hListeDurumu(); sayilariYenile(); odakla(sonraki);
+    geriAlBildirimi('Silindi', r.geri, () => { hYukle(true).then(sayilariYenile); });
+  };
+  dg.append(duz, sil); ust.append(dg); li.append(ust, metin);
+  return li;
+}
+function kayitDuzenle(li, k, metinEl, bitti) {
+  if (li.querySelector('textarea')) return;
+  const eskiDg = li.querySelector('.h-dugmeler');
+  const ta = oge('textarea', 'h-duzen'); ta.value = k.bilgi; ta.maxLength = 300; ta.setAttribute('aria-label', 'Kaydın yeni metni (Enter: kaydet, Esc: vazgeç)');
+  const dg = oge('div', 'h-dugmeler'), kaydet = hDugme('', 'Kaydet'), vaz = hDugme('', 'Vazgeç');
+  dg.append(kaydet, vaz);
+  metinEl.hidden = true; eskiDg.hidden = true;
+  metinEl.after(ta, dg);
+  const kapat = () => { ta.remove(); dg.remove(); metinEl.hidden = false; eskiDg.hidden = false; eskiDg.querySelector('button').focus(); };
+  vaz.onclick = kapat;
+  kaydet.onclick = async () => {
+    kaydet.disabled = true;
+    const r = await hCagir('hafiza_duzenle', k.id, ta.value);
+    kaydet.disabled = false;
+    hMesaj(r.ok ? '' : r.mesaj, !r.ok);
+    if (r.ok && r.kayit) {
+      const eski = k.bilgi;
+      k.bilgi = r.kayit.bilgi; k.guncelleme = r.kayit.guncelleme; metinEl.textContent = k.bilgi; bitti(); kapat();
+      if (r.geri) geriAlBildirimi('Değiştirildi', r.geri, () => { k.bilgi = eski; metinEl.textContent = eski; bitti(); });
+    }
+  };
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); kapat(); }
+    else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); kaydet.click(); }
+  });
+  ta.focus(); ta.select();
+}
+
+function gunOgesi(g) {
+  const li = oge('li');
+  const b = hDugme('h-oge h-satir', null, `${gunAdi(g.gun)} ${trTarih(g.gun)}, ${g.satir} satır${g.unutulan ? `, ${g.unutulan} unutulmuş satır` : ''}. Satırları aç.`);
+  const ust = oge('div', 'h-ust');
+  ust.append(oge('b', '', `${gunAdi(g.gun)} ${trTarih(g.gun)}`), oge('span', '', `${g.satir} satır`));
+  if (g.unutulan) ust.append(oge('span', 'h-etiket unut', `${g.unutulan} unutuldu`));
+  b.append(ust);
+  if (g.ozet) b.append(oge('div', 'h-ozet', g.ozet));
+  b.onclick = () => gunAc(g.gun);
+  li.append(b);
+  return li;
+}
+async function gunAc(gun, vurgula) {
+  const istek = ++H.istek;
+  H.sekme = 'konusma'; H.gun = gun; H.gunBas = 0; H.yukleniyor = false;
+  sekmeSec($('hSekmeler'), $('hSekmeler').querySelector('[data-sekme="konusma"]'));
+  $('hListeKutu').hidden = true; $('hGunKutu').hidden = false; $('hGunDaha').hidden = true;
+  $('hGunBaslik').textContent = `${gunAdi(gun)} ${trTarih(gun)}`;
+  $('hGunSil').setAttribute('aria-label', `${trTarih(gun)} gününün bütün konuşma kaydını sil (onay ister)`);
+  $('hGunOzet').textContent = '';
+  $('hSatirlar').replaceChildren(oge('li', 'h-bos', 'Yükleniyor…'));
+  await gunYukle(istek, true);
+  if (istek !== H.istek) return;
+  if (vurgula != null) {
+    while (!$('hSatirlar').querySelector(`[data-sira="${Number(vurgula)}"]`) && H.gunBas < H.gunToplam && istek === H.istek) await gunYukle(istek, false);
+    const li = $('hSatirlar').querySelector(`[data-sira="${Number(vurgula)}"]`);
+    if (li) { li.classList.add('vurgu'); li.scrollIntoView({ block: 'center' }); li.focus(); return; }
+  }
+  $('hGeri').focus();
+}
+async function gunYukle(istek, bastan) {
+  H.yukleniyor = true;
+  const r = await hCagir('konusma_gunu', H.gun, bastan ? 0 : H.gunBas, 200);
+  if (istek !== H.istek) return;
+  H.yukleniyor = false;
+  if (!r.ok) { $('hSatirlar').replaceChildren(oge('li', 'h-bos', r.mesaj || 'Gün okunamadı.')); return; }
+  if (bastan) { H.gunBas = 0; $('hSatirlar').replaceChildren(); $('hGunOzet').textContent = r.ozet ? 'Günün özeti: ' + r.ozet : ''; }
+  (r.satirlar || []).forEach(s => $('hSatirlar').appendChild(satirOgesi(s)));
+  H.gunBas += (r.satirlar || []).length; H.gunToplam = Number(r.toplam) || 0;
+  if (!H.gunToplam) $('hSatirlar').replaceChildren(oge('li', 'h-bos', BOS.gun));
+  $('hGunDaha').hidden = H.gunBas >= H.gunToplam;
+}
+$('hGunDaha').onclick = () => { if (!H.yukleniyor) gunYukle(H.istek, false); };
+function satirOgesi(s) {
+  // "unutuldu" satırının metni panele hiç gelmez: yalnız saat ve tamamen silmek için Sil
+  const li = oge('li', 'h-oge' + (s.unutuldu ? ' soluk' : s.kim === 'Lotus' ? ' lotus' : '')); li.dataset.sira = s.sira; li.tabIndex = -1;
+  const ust = oge('div', 'h-ust');
+  ust.append(oge('span', '', s.saat));
+  if (!s.unutuldu) ust.append(oge('b', '', s.kim));
+  if (s.dis) ust.append(oge('span', 'h-etiket dis', 'dış içerik'));
+  const dg = oge('div', 'h-dugmeler');
+  const sil = hDugme('sil', 'Sil', s.unutuldu ? `Saat ${s.saat}'teki unutulan satırı tamamen sil` : `Bu satırı sil: ${s.saat} ${s.kim}: ${kisa(s.metin)}`);
+  sil.onclick = async () => {
+    sil.disabled = true;
+    const r = await hCagir('konusma_satir_sil', H.gun, s.sira, s.imza);
+    if (!r.ok) { hMesaj(r.mesaj, true); await gunYukle(H.istek, true); return; }
+    hMesaj('');
+    const sonraki = li.nextElementSibling || li.previousElementSibling;
+    li.remove(); H.gunBas = Math.max(0, H.gunBas - 1); H.gunToplam = Math.max(0, H.gunToplam - 1);
+    if (!H.gunToplam) $('hSatirlar').replaceChildren(oge('li', 'h-bos', BOS.gun));
+    if (sonraki && sonraki.querySelector('button')) odakla(sonraki); else $('hGeri').focus();
+    const gun = H.gun;
+    geriAlBildirimi('Satır silindi', r.geri, () => { if (H.gun === gun && !$('hGunKutu').hidden) gunYukle(H.istek, true); });
+  };
+  dg.append(sil); ust.append(dg);
+  li.append(ust, oge('div', 'h-metin', s.unutuldu ? '— unutulan bir satır —' : s.metin));
+  return li;
+}
+$('hGeri').onclick = () => { hSekme('konusma').then(() => odakla($('hListe').firstElementChild)); };
+$('hGunSil').onclick = async () => {
+  const b = $('hGunSil'); b.disabled = true;
+  hMesaj('Onay bekleniyor: aşağıdaki karttan seç.');
+  const r = await hCagir('konusma_gun_sil', H.gun);
+  b.disabled = false; hMesaj(r.mesaj, !r.ok);
+  if (r.ok) hSekme('konusma');
+};
+$('hHepsiniSil').onclick = async () => {
+  const b = $('hHepsiniSil'); b.disabled = true;
+  hMesaj('Onay bekleniyor: aşağıdaki karttan seç.');
+  const r = await hCagir('hafiza_hepsini_sil', H.sekme);
+  b.disabled = false; hMesaj(r.mesaj, !r.ok);
+  hYukle(true);
+};
+$('hHerSey').onclick = async () => {
+  const b = $('hHerSey'); b.disabled = true;
+  hMesaj('Onay bekleniyor: aşağıdaki karttan seç.');
+  const r = await hCagir('hafiza_her_seyi_unut');
+  b.disabled = false; hMesaj(r.mesaj, !r.ok);
+  if (r.ok) { aramaTemizle(); hSekme(H.sekme === 'konusma' ? 'konusma' : H.sekme); sayilariYenile(); }
+};
+$('hPanel').addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('hGunKutu').hidden && !(e.target && e.target.tagName === 'TEXTAREA')) { e.preventDefault(); $('hGeri').click(); }
+});
+
+// ---- "Geri al" bildirimi: işlem Python'da 6,5 sn bekletilir; bildirim 6 sn görünür. Panel kapanınca bekleyenler
+// hemen uygulanır (Lotus kapanırken de).
+let bildirim = null;
+function geriAlBildirimi(metin, belirtec, geriAlininca) {
+  if (!belirtec) return;
+  if (bildirim) clearTimeout(bildirim.zaman);  // öncekinin süresi Python'da işler; o da kendiliğinden uygulanır
+  bildirim = { belirtec, geriAlininca, zaman: setTimeout(bildirimKapat, 6000) };
+  $('hBildirimMetin').textContent = metin;
+  $('hBildirim').hidden = false;
+}
+function bildirimKapat() { if (bildirim) clearTimeout(bildirim.zaman); bildirim = null; $('hBildirim').hidden = true; }
+$('hGeriAl').onclick = async () => {
+  const b = bildirim;
+  if (!b) return;
+  bildirimKapat();
+  const r = await hCagir('hafiza_geri_al', b.belirtec);
+  hMesaj(r.mesaj, !r.ok);
+  if (r.ok) b.geriAlininca();
+};
+function hafizaPaneliKapandi() {
+  bildirimKapat();
+  hCagir('hafiza_bekleyenleri_uygula');
+}
+$('hBilgiDugme').onclick = () => {
+  const acik = $('hBilgiDugme').getAttribute('aria-expanded') !== 'true';
+  $('hBilgiDugme').setAttribute('aria-expanded', String(acik)); $('hBilgiNot').hidden = !acik;
+};
+
+// ---- arama (6. adımdaki arama: model ve panel aynı yoldan geçer)
+let araZamani = null;
+function aramaTemizle() {
+  H.araNo++; $('hAra').value = ''; $('hAraKutu').hidden = true; $('hAraSonuc').replaceChildren();
+  $('hPanel').classList.remove('arama-acik');  // alt sekmeler ve liste geri gelir
+}
+$('hAra').addEventListener('input', () => {
+  $('hPanel').classList.toggle('arama-acik', !!$('hAra').value.trim());  // arama doluyken yalnız sonuçlar
+  clearTimeout(araZamani); araZamani = setTimeout(hAra, 350);
+});
+$('hAra').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); clearTimeout(araZamani); hAra(); }
+  else if (e.key === 'Escape' && $('hAra').value) { e.preventDefault(); e.stopPropagation(); aramaTemizle(); }
+});
+$('hAraTemizle').onclick = () => { aramaTemizle(); $('hAra').focus(); };
+async function hAra() {
+  const q = $('hAra').value.trim(), no = ++H.araNo;
+  if (!q) { aramaTemizle(); return; }
+  $('hPanel').classList.add('arama-acik');
+  $('hAraKutu').hidden = false; $('hAraBilgi').textContent = 'Aranıyor…';
+  const r = await hCagir('gecmiste_ara', q, '');
+  if (no !== H.araNo) return;  // bu arada yeni bir şey yazıldı
+  const liste = r.ok ? (r.sonuclar || []) : [];
+  $('hAraSonuc').replaceChildren(...liste.map(sonucOgesi));
+  $('hAraBilgi').textContent = !r.ok ? (r.mesaj || 'Aranamadı.') : liste.length
+    ? `${liste.length} sonuç${r.aralik ? ' · ' + r.aralik : ''}` : (r.mesaj || 'Bununla ilgili bir şey bulamadım.');
+}
+function sonucOgesi(o) {
+  const tur = o.tur === 'konusma' ? (o.dis ? 'Konuşma · dış içerik' : 'Konuşma') : o.tur === 'ozet' ? 'Günlük özet'
+    : (o.alt === 'tercih' ? 'Hafıza · tercih' : 'Hafıza · bilgi');
+  const zaman = trTarih(o.gun) + (o.saat ? ' ' + o.saat : '');
+  const li = oge('li');
+  const b = hDugme('h-oge h-satir', null, `${tur}, ${zaman}: ${kisa(o.metin, 80)}. ${o.tur === 'hafiza' ? 'Hafızada göster' : 'O güne git'}.`);
+  const ust = oge('div', 'h-ust');
+  ust.append(oge('span', 'h-etiket' + (o.dis ? ' dis' : ''), tur), oge('span', '', zaman));
+  if (o.kim) ust.append(oge('b', '', o.kim));
+  b.append(ust, oge('div', 'h-metin', o.metin));
+  b.onclick = () => (aramaTemizle(), o.tur === 'hafiza' ? kayitGoster(o.alt === 'tercih' ? 'tercih' : 'bilgi', o.id) : gunAc(o.gun, o.tur === 'konusma' ? o.sira : null));
+  li.append(b);
+  return li;
+}
+async function kayitGoster(tur, id) {
+  await hSekme(tur);
+  const bul = () => [...$('hListe').children].find(li => li.dataset.id === String(id));
+  let li = bul();
+  while (!li && H.bas < H.toplam && H.sekme === tur) { await hYukle(false); li = bul(); }
+  if (li) { li.classList.add('vurgu'); li.scrollIntoView({ block: 'center' }); li.focus(); }
+}
+
+// ---- ⚙ Genel: Windows ile açılsın (durum kayıt defterindeki Run değerinden okunur)
+async function windowsDoldur() {
+  const r = await hCagir('baslangic_durumu');
+  $('kWindows').checked = !!(r && r.acik === true);
+}
+$('kWindows').onchange = async () => {
+  const c = $('kWindows'); c.disabled = true;
+  const r = await hCagir('baslangic_ayari', c.checked);
+  c.disabled = false;
+  if (r && typeof r.acik === 'boolean') c.checked = r.acik;
+  if (r && r.mesaj) $('kWindowsMesaj').textContent = r.mesaj;
 };
 
 $('btnKapat').onclick =() => api() && api().kapat();
