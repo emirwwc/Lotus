@@ -89,6 +89,20 @@ def notr_klasor(tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def _yol_kurallari_gecici_klasorde(monkeypatch, tmp_path_factory):
+    """Ortak yol kuralları (lotus/yollar.py) testlerde gerçek kullanıcı klasörlerini (Masaüstü, Belgeler, OneDrive)
+    ve ayarları kullanmasın: izinli kök yalnız pytest'in geçici klasörü. Geçici klasör Lotus'un kaynak klasörünün
+    içinde (.pytest_tmp) olduğu için "Lotus klasörü" yasağı burada boş; o kural tests/test_yollar.py'de ayrıca
+    denetlenir."""
+    from lotus import yollar
+    kok = tmp_path_factory.getbasetemp()
+    monkeypatch.setattr(yollar, "_bilinen_klasorler", lambda: {})
+    monkeypatch.setattr(yollar, "_onedrive_kokleri", lambda: [])
+    monkeypatch.setattr(yollar, "ek_klasorler", lambda: [kok])
+    monkeypatch.setattr(yollar, "_lotus_klasorleri", lambda: [])
+
+
+@pytest.fixture(autouse=True)
 def _dis_icerik_temiz():
     """Dış içerik koruması (kirli tur) testler arasında taşınmasın."""
     from lotus import dis_icerik

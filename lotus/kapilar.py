@@ -9,6 +9,9 @@ kullanır. Kurallar:
   çalıştırır) ve Görev Yöneticisi'ne (Yeni görev çalıştır) yazı yazılmaz, tuş basılmaz.
 - Win+R, Win+X ve Windows tuşlu bir kısayoldan sonra başka tuş basılmaz (Başlat'a yazıp Enter'la program açılmasın).
 - Çalıştırılabilir ya da betik dosyası (CALISTIRILABILIR) hiçbir araçla açılmaz; dosya adı bu uzantılara çevrilemez.
+
+Nereye dokunulabileceği (izinli kökler, yasak klasörler, bağlantı ve ad hileleri) ayrı ve tek yerde:
+lotus/yollar.py yol_izinli_mi(yol, islem).
 """
 import ctypes
 import difflib

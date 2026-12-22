@@ -66,49 +66,33 @@ KLASORLER = {
 ATLANACAK_KLASORLER = {"appdata", "node_modules", ".venv", "venv", "__pycache__", ".git", "$recycle.bin",
                        "system volume information", "windows", "program files", "program files (x86)",
                        "programdata", ".cache", ".claude"}
-HASSAS = (".env", ".pem", ".key", ".pfx", ".p12", ".kdbx", "id_rsa", "id_ed25519", "password", "parola",
-          "şifre", "sifre", "credential", "secret", "token", "wallet", "cüzdan", "cookies", "login data")
+from .yollar import HASSAS  # noqa: E402  (hassas dosya kuralı ortak yol kurallarında: lotus/yollar.py)
 METIN_UZANTILARI = {".txt", ".md", ".py", ".js", ".ts", ".json", ".csv", ".log", ".html", ".css", ".ini",
                     ".yaml", ".yml", ".xml", ".bat", ".ps1", ".cs", ".java", ".cpp", ".c", ".h", ".srt", ".toml"}
 
 
 def _arama_kokleri() -> list:
-    kokler = [EV / "Desktop", EV / "OneDrive", EV / "Documents", EV / "Downloads", EV / "Pictures",
-              EV / "Videos", EV / "Music", Path("D:/")]
-    return [k for k in kokler if k.exists()]
+    """Arama ve tarama kökleri: ortak yol kurallarındaki izinli kökler (iç içe olanların yalnız dıştaki)."""
+    from .yollar import _altinda, _anahtar, izinli_kokler
+    kokler = [k for k in izinli_kokler() if k.exists()]
+    return [k for k in kokler if not any(_anahtar(d) != _anahtar(k) and _altinda(k, d) for d in kokler)]
 
 
 def _atlanir(p: Path) -> bool:
     return any(parca.lower() in ATLANACAK_KLASORLER for parca in p.parts)
 
 
-_HASSAS_SADE = tuple(tr_sade(h) for h in HASSAS)
-
-
-def _korunan_klasorler() -> list:
-    """AppData'nın gerçek yerleri (taşınmış/yeniden adlandırılmış olsa da), sade yazımla ve sonda ayraçla."""
-    klasorler = []
-    for ad in ("APPDATA", "LOCALAPPDATA"):
-        yol = os.environ.get(ad)
-        if yol:
-            klasorler.append(tr_sade(os.path.realpath(yol)).rstrip("\\/") + "\\")
-    return klasorler
-
-
 def _hassas_mi(p: Path) -> bool:
-    """Yol hassas mı? Hem yazılan yola hem de bağlantılar (junction, sembolik bağlantı) çözülmüş GERÇEK yola bakılır.
-    Karşılaştırma Türkçe küçük harf + aksansız yapılır ('ŞİFRE', 'SIFRE', 'Şifrelerim' hepsi yakalanır)."""
-    try:
-        gercek = os.path.realpath(p)
-    except (OSError, ValueError):
-        return True  # çözülemeyen yol: güvenli tarafta kal
-    korunan = _korunan_klasorler()
-    for yol in (str(p), gercek):
-        ad = tr_sade(yol)
-        if "appdata" in ad or any(h in ad for h in _HASSAS_SADE):
-            return True
-    gercek_ad = tr_sade(gercek).rstrip("\\/") + "\\"
-    return any(gercek_ad.startswith(k) for k in korunan)
+    """Yol hassas mı? (lotus/yollar.py hassas_mi; eski ad testler ve bakım için kalır)"""
+    from .yollar import hassas_mi
+    return hassas_mi(p)
+
+
+def _izin(yol, islem: str) -> str | None:
+    """Ortak yol kuralı (lotus/yollar.py): engel varsa kullanıcıya söylenecek neden."""
+    from .yollar import yol_izinli_mi
+    izinli, neden = yol_izinli_mi(yol, islem)
+    return None if izinli else neden
 
 
 def konum_bul(sehir: str) -> dict | None:
@@ -129,6 +113,8 @@ def _gez(kok: Path, derinlik: int, sinir: int):
             for p in d.iterdir():
                 if p.name.startswith((".", "$")) or _atlanir(p):
                     continue
+                if _gizli_ya_da_baglanti(p):  # gizli/sistem öğe ya da kökün dışına çıkabilecek bağlantı
+                    continue
                 if p.is_dir():
                     if seviye < derinlik:
                         yigin.append((p, seviye + 1))
@@ -141,12 +127,18 @@ def _gez(kok: Path, derinlik: int, sinir: int):
             continue
 
 
+def _gizli_ya_da_baglanti(p: Path) -> bool:
+    from .yollar import baglanti_mi, gizli_mi
+    return gizli_mi(p) or baglanti_mi(p)
+
+
 def _ust_duzey(klasor: Path, adet: int = 25) -> str:
     try:
         ogeler = sorted(klasor.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)
     except OSError:
         return "(okunamadı)"
-    adlar = [p.name + ("/" if p.is_dir() else "") for p in ogeler if not p.name.startswith((".", "$", "desktop.ini"))]
+    adlar = [p.name + ("/" if p.is_dir() else "") for p in ogeler
+             if not p.name.startswith((".", "$", "desktop.ini")) and not _gizli_ya_da_baglanti(p)]
     return ", ".join(adlar[:adet]) + (f" … (+{len(adlar) - adet})" if len(adlar) > adet else "")
 
 
@@ -275,6 +267,9 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
             return Hata(kapilar.acma_engeli(yol))
         if yol.is_absolute() or yol.drive:  # tam yol verildi: bilinen adlara bakılmaz ('D:\\Projeler\\Lotus')
             if yol.is_dir():
+                engel = _izin(yol, "ac")
+                if engel:
+                    return Hata(engel)
                 kapilar.ac(yol)
                 return f"{yol} açıldı."
             return f"'{ad_veya_yol}' klasörünü bulamadım."
@@ -282,12 +277,11 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
             if any(a in metin for a in adlar):
                 yol = _ilk_var_olan(yollar)
                 if yol:
+                    engel = _izin(yol, "ac")
+                    if engel:
+                        return Hata(engel)
                     kapilar.ac(yol)
                     return f"{yol} açıldı."
-        yol = Path(ad_veya_yol.strip())
-        if yol.is_dir():
-            kapilar.ac(yol)
-            return f"{yol} açıldı."
         return f"'{ad_veya_yol}' klasörünü bulamadım."
 
     def ses_seviyesi_ayarla(yuzde: int) -> str:
@@ -392,13 +386,13 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         return "\n".join(b)
 
     def dosya_ara(ad_parcasi: str) -> str:
-        """Kullanıcının kişisel klasörlerinde ve D: sürücüsünde adı verilen metni içeren dosya/klasörleri arar
-        (en fazla 30 sonuç)."""
+        """Kullanıcının izinli klasörlerinde (Masaüstü, Belgeler, İndirilenler, Resimler, Müzik, Videolar, OneDrive ve
+        ayarlardan eklenenler) adı verilen metni içeren dosyaları arar (en fazla 30 sonuç)."""
         aranan = ad_parcasi.lower().strip()
         sonuclar = []
         for kok in _arama_kokleri():
             for p in _gez(kok, 6, 20000):
-                if aranan in p.name.lower():
+                if aranan in p.name.lower() and _izin(p, "ara") is None:
                     sonuclar.append(str(p))
                     if len(sonuclar) >= 30:
                         return "\n".join(sonuclar)
@@ -411,6 +405,9 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
             return Hata("Böyle bir klasör yok.")
         if _hassas_mi(p):
             return Hata("Bu klasör gizlilik nedeniyle kapalı.")
+        engel = _izin(p, "listele")
+        if engel:
+            return Hata(engel)
         return _ust_duzey(p, 60)
 
     def dosya_oku(yol: str) -> str:
@@ -420,6 +417,9 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
             return Hata("Böyle bir dosya yok.")
         if _hassas_mi(p):
             return Hata("Bu dosya hassas olabileceği için okunmadı (şifre/anahtar/tarayıcı verisi).")
+        engel = _izin(p, "oku")
+        if engel:
+            return Hata(engel)
         if p.suffix.lower() not in METIN_UZANTILARI:
             return Hata(f"{p.suffix} dosyası metin değil, okunamaz. Boyutu {round(p.stat().st_size / 1024)} KB.")
         try:

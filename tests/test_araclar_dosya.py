@@ -89,10 +89,18 @@ def test_dosya_ara_kisisel_klasorlerde_bulur_ve_30da_keser(a, notr_klasor, monke
 
 
 def test_arama_kokleri_yalniz_var_olanlar(monkeypatch, tmp_path):
+    """1.4.0 adım 9: arama kökleri ortak yol kurallarındaki izinli kökler (D:\\ gibi sürücü kökü artık yok);
+    olmayanlar atlanır, iç içe olanların yalnız dıştaki gezilir."""
+    from lotus import yollar
     (tmp_path / "Desktop").mkdir()
-    monkeypatch.setattr(am, "EV", tmp_path)
+    (tmp_path / "OneDrive" / "Belgeler").mkdir(parents=True)
+    monkeypatch.setattr(yollar, "_bilinen_klasorler", lambda: {"Masaüstü": tmp_path / "Desktop",
+                                                               "Belgeler": tmp_path / "OneDrive" / "Belgeler",
+                                                               "Videolar": tmp_path / "Videos"})
+    monkeypatch.setattr(yollar, "_onedrive_kokleri", lambda: [tmp_path / "OneDrive"])
+    monkeypatch.setattr(yollar, "ek_klasorler", lambda: [])
     kokler = am._arama_kokleri()
-    assert tmp_path / "Desktop" in kokler and tmp_path / "Documents" not in kokler
+    assert kokler == [tmp_path / "Desktop", tmp_path / "OneDrive"]
 
 
 # ---------------------------------------------------------------- klasör listeleme

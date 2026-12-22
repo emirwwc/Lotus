@@ -360,7 +360,7 @@
   .h-arac { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
   #hGunBaslik { font-weight: 600; color: var(--text); font-size: 13px; }
   #hMesaj { min-height: 16px; font-size: 12px; color: var(--accent); }
-  #hMesaj.kotu { color: var(--err); }
+  #hMesaj.kotu, #kIzinliMesaj.kotu { color: var(--err); }
   .h-duzen { width: 100%; min-height: 54px; resize: vertical; padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(94, 234, 212, .5);
     background: rgba(4, 7, 11, .7); color: var(--text); font: inherit; font-size: 12.5px; }
   .h-tehlike { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 6px; justify-items: start; }
@@ -375,6 +375,12 @@
   .h-oge.lotus { margin-left: 22px; background: rgba(94, 234, 212, .06); }
   .h-oge.lotus .h-ust b { color: var(--accent); }
   .h-oge.soluk .h-metin { opacity: .5; font-style: italic; }
+  .k-izinli { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .k-izinli li { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 4px 8px; border-radius: 6px;
+    border: 1px solid var(--line); }
+  .k-izinli li .yol { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  .k-izinli li b { font-weight: 600; white-space: nowrap; }
+  .k-izinli li button { padding: 2px 8px; font-size: 11.5px; }
   #hBildirim { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 25; display: flex; align-items: center;
     justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 10px; font-size: 12.5px;
     background: #0d2a2a; border: 1px solid rgba(94, 234, 212, .45); box-shadow: 0 6px 24px rgba(0, 0, 0, .6); }
@@ -525,6 +531,13 @@
     <div class="guncel" id="kWindowsKutu">
       <label class="ksecenek"><input type="checkbox" id="kWindows"> Windows ile açılsın</label>
       <p class="kucuk" id="kWindowsMesaj">Bilgisayar açılınca Lotus küçültülmüş olarak kendiliğinden başlar.</p>
+    </div>
+    <div class="guncel" id="kIzinliKutu">
+      <label>İZİNLİ KLASÖRLER</label>
+      <p class="kucuk">Lotus dosyalarla yalnız bu klasörlerde çalışır (arama, okuma, taşıma, kopyalama, Geri Dönüşüm Kutusu). Windows, Program Files, AppData ve Lotus'un kendi klasörü eklense de kapalı kalır. Bu liste sesle değiştirilemez.</p>
+      <ul id="kIzinliListe" class="k-izinli"></ul>
+      <div class="kdugmeler"><button class="kd" id="kIzinliEkle" type="button">Klasör ekle…</button></div>
+      <p class="kucuk" id="kIzinliMesaj" role="status" aria-live="polite"></p>
     </div>
     <div class="gorme" id="kGormeKutu">
       <label>GÖRME (KAMERA VE EKRAN)</label>
@@ -1273,7 +1286,7 @@ function kurulumAc(mod, bilgi) {
   $('kGpuDurum').textContent = 'Durum okunuyor…';
   $('kurulum').classList.add('acik');
   // gpuGuncelle "ayarlar açık mı" diye bakar: bu yüzden ancak 'acik' eklendikten SONRA çağrılmalı
-  if (!ilk) { gpuGuncelle(); kameraDoldur(); windowsDoldur(); }
+  if (!ilk) { gpuGuncelle(); kameraDoldur(); windowsDoldur(); izinliDoldur(); }
   setTimeout(() => $('kAnahtar').focus(), 50);
 }
 // Kayıtlı anahtarın kendisi HUD'a hiç gelmez: sadece kayıtlı olduğu ve son 4 hanesi
@@ -1822,6 +1835,32 @@ $('kWindows').onchange = async () => {
   c.disabled = false;
   if (r && typeof r.acik === 'boolean') c.checked = r.acik;
   if (r && r.mesaj) $('kWindowsMesaj').textContent = r.mesaj;
+};
+
+// ---- ⚙ Genel: İzinli klasörler (lotus/yollar.py). Sabitler (Windows'un kullanıcı klasörleri, OneDrive) çıkarılamaz.
+function izinliCiz(r) {
+  if (!r) return;
+  const satir = (ad, yol, cikar) => {
+    const li = oge('li');
+    li.append(oge('b', '', ad), Object.assign(oge('span', 'yol', yol), { title: yol }));
+    if (cikar) {
+      const b = Object.assign(oge('button', 'kd', 'Çıkar'), { type: 'button' });
+      b.setAttribute('aria-label', yol + ' klasörünü listeden çıkar');
+      b.onclick = async () => { b.disabled = true; izinliCiz(await hCagir('izinli_klasor_cikar', yol)); };
+      li.append(b);
+    }
+    return li;
+  };
+  $('kIzinliListe').replaceChildren(...(r.sabit || []).map(s => satir(s.ad, s.yol, false)),
+                                    ...(r.ek || []).map(y => satir('Eklenen', y, true)));
+  $('kIzinliMesaj').textContent = r.mesaj || '';
+  $('kIzinliMesaj').classList.toggle('kotu', r.ok === false);
+}
+async function izinliDoldur() { izinliCiz(await hCagir('izinli_klasorler')); }
+$('kIzinliEkle').onclick = async () => {
+  const b = $('kIzinliEkle'); b.disabled = true;
+  izinliCiz(await hCagir('izinli_klasor_ekle'));
+  b.disabled = false;
 };
 
 $('btnKapat').onclick =() => api() && api().kapat();

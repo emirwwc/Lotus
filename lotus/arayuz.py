@@ -474,6 +474,32 @@ class Api:
         ok, mesaj = baslangic_ayarla(bool(acik))
         return {"ok": ok, "mesaj": mesaj, "acik": baslangicta_acik_mi()}
 
+    # ---- ⚙ Genel › İzinli klasörler (lotus/yollar.py): yalnız buradan değişir, sesle/modelle değişmez
+    def izinli_klasorler(self):
+        from . import yollar
+        try:
+            return {"ok": True, **yollar.liste()}
+        except Exception:
+            logging.exception("İzinli klasörler okunamadı")
+            return {"ok": False, "mesaj": "Liste okunamadı.", "sabit": [], "ek": []}
+
+    def izinli_klasor_ekle(self):
+        """Klasör seçiciyi açar; seçilen klasör kurallara uyuyorsa listeye eklenir."""
+        from . import yollar
+        if self._pencere is None:
+            return {"ok": False, "mesaj": "Pencere hazır değil.", **yollar.liste()}
+        import webview
+        secilen = self._pencere.create_file_dialog(webview.FileDialog.FOLDER)
+        if not secilen:
+            return {"ok": True, "iptal": True, "mesaj": "", **yollar.liste()}
+        ok, mesaj = yollar.ek_klasor_ekle(secilen[0] if isinstance(secilen, (list, tuple)) else secilen)
+        return {"ok": ok, "mesaj": mesaj, **yollar.liste()}
+
+    def izinli_klasor_cikar(self, yol):
+        from . import yollar
+        ok, mesaj = yollar.ek_klasor_cikar(str(yol or ""))
+        return {"ok": ok, "mesaj": mesaj, **yollar.liste()}
+
     # ---- ⚙ › Hafıza paneli (lotus/hafiza_paneli.py). Hata olursa panel çökmesin: dürüst bir mesaj döner.
     def _panel(self, islem, *args):
         from . import hafiza_paneli
