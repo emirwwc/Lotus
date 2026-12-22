@@ -55,7 +55,7 @@ from lotus.yetenekler.deprem import DepremTakip  # noqa: E402
 from lotus.guncelleme import Guncelleme  # noqa: E402
 from lotus.gpu_indir import GpuIndirici  # noqa: E402
 from lotus.yetenekler import duygu  # noqa: E402
-from lotus.yetenekler import tarayici  # noqa: E402
+from lotus.yetenekler import tarayici, vscode  # noqa: E402
 from lotus.yetenekler.duygu import Duygu  # noqa: E402
 from lotus.yetenekler.takilma import Takilma  # noqa: E402
 from lotus.yetenekler.ingilizce import Ingilizce  # noqa: E402
@@ -119,7 +119,7 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
           + bakim.araclar(onay) + hesap.araclar() + takilma.araclar() + internet.araclar()
           + uzun.araclar(onay) + deprem.araclar() + guncelleme.araclar() + gpu_indirici.araclar()
           + link_kontrol.araclar(onay, arayuz) + dosya_islemleri.araclar(onay, arayuz)
-          + tarayici.araclar(onay, arayuz))
+          + tarayici.araclar(onay, arayuz) + vscode.araclar())
     araclar = araclari_olustur(hafiza, onay, ek)
     ada_gore = {f.__name__: f for f in araclar}
     araclar += gunluk.araclar(ada_gore["saat_ve_tarih"], ada_gore["hava_durumu"], zamanlayici, notlar)

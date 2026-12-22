@@ -62,6 +62,7 @@ RISK: dict[str, tuple[str, str]] = {
     "klasor_olustur": (IC, SISTEM), "geri_donusum_kutusuna_at": (IC, SISTEM), "geri_al": (IC, SISTEM),
     # tarayıcı (adım 11): adres_ac kartını kendisi açar (kirliyken tam adresle ⚠); sekme başlıkları dış metindir
     "adres_ac": (IC, SISTEM), "tarayici_kisayolu": (IC, SISTEM), "sekmeye_gec": (DIS, SISTEM),
+    "vscode_ac": (IC, SISTEM),  # adım 14: kirliyken sorulur (VS Code'un içinde terminal var)
     # --- hem dış metin döndüren hem sistem etkili
     "sekme_kapat": (DIS, SISTEM), "sarki_cal": (DIS, SISTEM), "video_oynat": (DIS, SISTEM),
     "ekrana_bak": (DIS, SISTEM), "ekrandaki_mesaji_kontrol_et": (DIS, SISTEM),
@@ -94,7 +95,7 @@ _EYLEM = {
     "yeniden_adlandir": "bunu yeniden adlandırsın", "klasor_olustur": "bu klasörü oluştursun",
     "geri_donusum_kutusuna_at": "bunları Geri Dönüşüm Kutusu'na atsın", "geri_al": "son dosya işlemini geri alsın",
     "adres_ac": "bu adresi açsın", "tarayici_kisayolu": "tarayıcıda bu kısayola bassın",
-    "sekmeye_gec": "bu sekmeye geçsin",
+    "sekmeye_gec": "bu sekmeye geçsin", "vscode_ac": "bunu VS Code'da açsın",
 }
 
 UYARI = "⚠ Bu istek okunan bir içerikten (ör. internet araması) gelmiş olabilir."

@@ -241,6 +241,7 @@ def test_dosya_acan_her_cagri_bilinen_ve_kapili():
         ("araclar.py", "os.startfile(kisayollar[aday])"),
         ("arayuz.py", "os.startfile(str(config.VERI))"),
         ("spotify.py", 'os.startfile("spotify:search:" + urllib.parse.quote(sorgu))'),
+        ("vscode.py", "os.startfile(uri)"),  # yalnız vscode://file/… (yol_izinli_mi'den geçmiş, yüzde kodlu)
     }
 
 

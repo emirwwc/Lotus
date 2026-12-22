@@ -50,6 +50,9 @@
 - **Sekmeye geçme:** "Gmail sekmesine geç" Chrome, Edge, Brave, Opera ve Vivaldi'de Windows erişilebilirlik arayüzüyle çalışıyor. Firefox sekmeleri desteklenmiyor; Lotus bunu söylüyor. Tarayıcının uzaktan hata ayıklama portu kullanılmıyor.
 - **Güvenli tarayıcı kısayolları:** Yeni sekme, kapatılan sekmeyi geri açma, yenile, geri, ileri, yakınlaştır, uzaklaştır ve sıfırla; başka tuş yok. Tarayıcı önce öne getiriliyor. Tuştan hemen önce öndeki pencere yeniden denetleniyor; tarayıcı değilse tuşa basılmıyor. Bunlar deneme modunda da çalışıyor ("yeni sekme aç", "sayfayı yenile", "geri git").
 
+### VS Code
+- **"Projeler'deki Lotus'u VS Code'da aç":** Klasör ya da dosya `vscode://file/…` adresiyle açılıyor; `code` komutu ya da terminal kullanılmıyor. Ad izinli klasörlerde aranıyor; aynı ad birden çok yerde varsa Lotus hangisi olduğunu soruyor. Yol ortak kurala uyuyor. VS Code Insiders, VSCodium ve Cursor da kendi adresleriyle açılıyor. Hiçbiri kurulu değilse Lotus bunu söylüyor. Okunan bir içerikten sonra açmadan önce soruyor.
+
 ### Düzeltmeler
 - **Hafıza ve notlar artık yarım kalan bir yazımda kaybolmuyor.** Hafıza, notlar, günlük özetler, hatırlatıcılar, kişilik ve kelime defteri ayarları ile pencere ayarları önce geçici bir dosyaya yazılıyor, sonra eskisinin yerine geçiyor; her dosyanın bir de yedeği (`.bak`) tutuluyor. Dosya bozulursa Lotus artık boş başlayıp üzerine yazmıyor: yedekten açıyor, yedek de bozuksa bozuk dosyayı `.bozuk-<tarih>` adıyla kenara alıyor ve bunu ekranda söylüyor. Silinen bir bilgi ya da not yedekte de kalmıyor.
 
