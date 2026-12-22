@@ -127,6 +127,79 @@ def _gez(kok: Path, derinlik: int, sinir: int):
             continue
 
 
+def _surucu_ozetleri() -> list:
+    """Sürücüler: yalnız ad, boyut ve doluluk ('C:\\ 120/476 GB dolu'); kökün içeriğine bakılmaz."""
+    ozet = []
+    for d in psutil.disk_partitions():
+        try:
+            k = psutil.disk_usage(d.mountpoint)
+        except OSError:
+            continue
+        ozet.append(f"{d.mountpoint} {round(k.used / 2**30)}/{round(k.total / 2**30)} GB dolu")
+    return ozet
+
+
+def _ek_kokler() -> list:
+    from .yollar import ek_klasorler
+    return [k for k in ek_klasorler() if k.is_dir() and _izin(k, "listele") is None]
+
+
+def _son_klasoru() -> Path:
+    return Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Recent"
+
+
+def lnk_hedefi(lnk: Path) -> str | None:
+    """Kısayolun (.lnk, Shell Link biçimi) yerel hedef yolu; ağ hedefinde ya da okunamazsa None."""
+    try:
+        v = lnk.read_bytes()[:65536]
+        if len(v) < 0x4C or int.from_bytes(v[0:4], "little") != 0x4C:
+            return None
+        bayrak = int.from_bytes(v[0x14:0x18], "little")
+        i = 0x4C
+        if bayrak & 0x1:  # HasLinkTargetIDList
+            i += 2 + int.from_bytes(v[i:i + 2], "little")
+        if not bayrak & 0x2:  # HasLinkInfo yok: yerel yol bilinmiyor
+            return None
+        bilgi = v[i:i + int.from_bytes(v[i:i + 4], "little")]
+        baslik, bilgi_bayrak = int.from_bytes(bilgi[4:8], "little"), int.from_bytes(bilgi[8:12], "little")
+        if not bilgi_bayrak & 0x1:  # VolumeIDAndLocalBasePath yok (ağ yolu)
+            return None
+
+        def oku(bas, genis):
+            if genis:
+                son = bas
+                while son + 1 < len(bilgi) and bilgi[son:son + 2] != b"\0\0":
+                    son += 2
+                return bilgi[bas:son].decode("utf-16-le")
+            return bilgi[bas:bilgi.index(b"\0", bas)].decode("mbcs", errors="replace")
+        if baslik >= 0x24:
+            taban = oku(int.from_bytes(bilgi[0x1C:0x20], "little"), True)
+            ek = oku(int.from_bytes(bilgi[0x20:0x24], "little"), True)
+        else:
+            taban = oku(int.from_bytes(bilgi[0x10:0x14], "little"), False)
+            ek = oku(int.from_bytes(bilgi[0x18:0x1C], "little"), False)
+        return (taban + ek) or None
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _son_acilanlar(adet: int) -> list:
+    """Son açılan dosya/klasörlerin adları: yalnız hedefi ortak yol kuralından geçen ve hassas olmayanlar."""
+    klasor = _son_klasoru()
+    try:
+        kisayollar = sorted(klasor.glob("*.lnk"), key=lambda p: p.stat().st_mtime, reverse=True)
+    except OSError:
+        return []
+    adlar = []
+    for k in kisayollar[:300]:
+        hedef = lnk_hedefi(k)
+        if hedef and not _hassas_mi(Path(hedef)) and _izin(hedef, "oku") is None:
+            adlar.append(Path(hedef).name)
+            if len(adlar) >= adet:
+                break
+    return adlar
+
+
 def _gizli_ya_da_baglanti(p: Path) -> bool:
     from .yollar import baglanti_mi, gizli_mi
     return gizli_mi(p) or baglanti_mi(p)
@@ -343,14 +416,7 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
         b.append(f"Kullanıcı adı: {os.environ.get('USERNAME')}, bilgisayar: {platform.node()}, "
                  f"{platform.system()} {platform.release()}, RAM {round(psutil.virtual_memory().total / 2**30)} GB, "
                  f"{psutil.cpu_count()} çekirdek")
-        diskler = []
-        for d in psutil.disk_partitions():
-            try:
-                k = psutil.disk_usage(d.mountpoint)
-                diskler.append(f"{d.mountpoint} {round(k.used / 2**30)}/{round(k.total / 2**30)} GB dolu")
-            except OSError:
-                pass
-        b.append("Diskler: " + "; ".join(diskler))
+        b.append("Diskler: " + "; ".join(_surucu_ozetleri()))  # yalnız ad, boyut, doluluk; kök içeriği yok
         programlar = sorted({p.stem for p in _kisayollar().values()})
         b.append(f"Kurulu programlar ({len(programlar)}): " + ", ".join(programlar[:120]))
         oyunlar = []
@@ -361,28 +427,24 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
                 oyunlar += [p.name for p in yol.iterdir() if p.is_dir()]
         if oyunlar:
             b.append("Oyunlar: " + ", ".join(sorted(set(oyunlar))[:60]))
-        if Path("D:/Projeler").is_dir():
-            b.append("D:\\Projeler: " + _ust_duzey(Path("D:/Projeler")))
         for ad, adaylar in [("Masaüstü", KLASORLER[("masaüstü", "masa üstü", "desktop")]),
                             ("Belgeler", KLASORLER[("belgeler", "belgelerim", "documents")]),
                             ("İndirilenler", KLASORLER[("indirilenler", "indirmeler", "downloads")]),
                             ("Resimler", KLASORLER[("resimler", "fotoğraflar", "pictures")]),
                             ("Videolar", KLASORLER[("videolar", "videos")])]:
             yol = _ilk_var_olan(adaylar)
-            if yol:
+            if yol and _izin(yol, "listele") is None:
                 b.append(f"{ad} (en yeniler): " + _ust_duzey(yol, 20))
-        d_kok = Path("D:/")
-        if d_kok.exists():
-            b.append("D:\\ kök: " + _ust_duzey(d_kok, 30))
-        son = Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Recent"
-        if son.is_dir():
-            kisayol = sorted(son.glob("*.lnk"), key=lambda p: p.stat().st_mtime, reverse=True)
-            b.append("Son açılan dosya/klasörler: " + ", ".join(p.stem for p in kisayol[:30]))
+        for kok in _ek_kokler():  # ⚙ › İzinli klasörler'den eklenenler (ör. D:\\Projeler)
+            b.append(f"{kok} (en yeniler): " + _ust_duzey(kok, 20))
+        son = _son_acilanlar(30)
+        if son:
+            b.append("Son açılan dosya/klasörler: " + ", ".join(son))
         turler = Counter()
         for kok in _arama_kokleri():
             for p in _gez(kok, 3, 4000):
                 turler[p.suffix.lower() or "(uzantısız)"] += 1
-        b.append("Dosya türleri (kişisel klasörler + D:): " + ", ".join(f"{u} {n}" for u, n in turler.most_common(25)))
+        b.append("Dosya türleri (izinli klasörler): " + ", ".join(f"{u} {n}" for u, n in turler.most_common(25)))
         return "\n".join(b)
 
     def dosya_ara(ad_parcasi: str) -> str:

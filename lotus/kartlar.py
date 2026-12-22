@@ -7,6 +7,8 @@ import logging
 import threading
 
 _goster = None
+_isler: list = []  # arkada() ile başlayan iş parçacıkları (bitenler ayıklanır); testler bekle() ile bitimini bekler
+_isler_kilidi = threading.Lock()
 
 
 def bagla(fonksiyon) -> None:
@@ -37,4 +39,21 @@ def arkada(is_, *args) -> None:
             is_(*args)
         except Exception as e:
             logging.warning("Kart verisi alınamadı: %s", e)
-    threading.Thread(target=calis, daemon=True).start()
+    is_parcacigi = threading.Thread(target=calis, daemon=True, name="kart-verisi")
+    with _isler_kilidi:
+        _isler[:] = [t for t in _isler if t.is_alive()]
+        _isler.append(is_parcacigi)
+    is_parcacigi.start()
+
+
+def bekle(sure: float = 5.0) -> bool:
+    """Arka planda süren kart işlerinin bitmesini bekler (en fazla `sure` sn). Hepsi bittiyse True."""
+    import time
+    son = time.monotonic() + sure
+    with _isler_kilidi:
+        isler = list(_isler)
+    for t in isler:
+        t.join(max(0.0, son - time.monotonic()))
+    with _isler_kilidi:
+        _isler[:] = [t for t in _isler if t.is_alive()]
+        return not _isler

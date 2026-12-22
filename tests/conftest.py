@@ -125,6 +125,15 @@ def _dosya_islemleri_gecici(monkeypatch, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def _kart_isleri_beklenir():
+    """kartlar.arkada() ile başlayan kart iş parçacığı (ör. kur grafiği) test bitmeden biter; sonraki testin kart
+    sahtesine geç gelip onu bozmaz (eskiden test_kur'da ara sıra başka bir testin kartı görünüyordu)."""
+    yield
+    from lotus import kartlar
+    assert kartlar.bekle(10), "kart iş parçacığı 10 sn'de bitmedi"
+
+
+@pytest.fixture(autouse=True)
 def _dis_icerik_temiz():
     """Dış içerik koruması (kirli tur) testler arasında taşınmasın."""
     from lotus import dis_icerik

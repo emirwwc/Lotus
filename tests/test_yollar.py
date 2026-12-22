@@ -383,3 +383,82 @@ def test_edge_izinli_klasorler_listesi(tmp_path):
     s = json.loads(_h.unescape(m.group(1)))
     assert s["once"]["satir"] == 2 and s["once"]["cikar"] == 1 and "Masaüstü" in s["once"]["ad"]
     assert s["sonra"] == 1 and s["mesaj"] == "Klasör listeden çıkarıldı."
+
+
+# ---------------------------------------------------------------- bilgisayari_tani (yol kuralı) ve ret mesajı
+
+
+def _lnk(yol: Path, hedef: str, unicode: bool = False) -> Path:
+    """Shell Link (.lnk) taklidi: LinkInfo'da yerel taban yolu (ANSI ya da Unicode başlıklı)."""
+    import struct
+    baslik = struct.pack("<I16sI", 0x4C, b"\x01\x14\x02\x00" + b"\x00" * 4 + b"\xc0" + b"\x00" * 6 + b"\x46",
+                         0x2 | 0x80).ljust(0x4C, b"\0")
+    hacim = struct.pack("<IIII", 0x11, 3, 0, 0x10) + b"\0"
+    if unicode:
+        h = 0x24
+        ansi_taban, ansi_ek = b"\0", b"\0"
+        u_taban, u_ek = (hedef + "\0").encode("utf-16-le"), "\0".encode("utf-16-le")
+        govde = hacim + ansi_taban + ansi_ek
+        o_hacim, o_taban = h, h + len(hacim)
+        o_ek = o_taban + 1
+        o_utaban = h + len(govde)
+        if o_utaban % 2:
+            govde += b"\0"
+            o_utaban += 1
+        o_uek = o_utaban + len(u_taban)
+        govde += u_taban + u_ek
+        bilgi = struct.pack("<IIIIIIIII", h + len(govde), h, 1, o_hacim, o_taban, 0, o_ek, o_utaban, o_uek) + govde
+    else:
+        h = 0x1C
+        taban = hedef.encode("mbcs") + b"\0"
+        govde = hacim + taban + b"\0"
+        bilgi = struct.pack("<IIIIIII", h + len(govde), h, 1, h, h + len(hacim), 0, h + len(hacim) + len(taban)) + govde
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_bytes(baslik + bilgi)
+    return yol
+
+
+def test_lnk_hedefi_ansi_ve_unicode(tmp_path):
+    from lotus.araclar import lnk_hedefi
+    assert lnk_hedefi(_lnk(tmp_path / "a.lnk", "C:\\Belgeler\\rapor.docx")) == "C:\\Belgeler\\rapor.docx"
+    assert lnk_hedefi(_lnk(tmp_path / "b.lnk", "C:\\Müzik\\şarkı.mp3", unicode=True)) == "C:\\Müzik\\şarkı.mp3"
+    (tmp_path / "bozuk.lnk").write_bytes(b"\x4c\0\0\0kisa")
+    assert lnk_hedefi(tmp_path / "bozuk.lnk") is None and lnk_hedefi(tmp_path / "yok.lnk") is None
+
+
+def test_bilgisayari_tani_kok_icerigi_ve_izinsiz_son_acilanlar_yok(kok, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from lotus import araclar as am
+    from lotus import dis_icerik
+    izinli, disari = kok
+    son = tmp_path / "Recent"
+    _yaz(izinli / "Belgeler" / "tez_taslagi.docx")
+    _yaz(disari / "disaridaki_gizli_plan.txt")
+    _yaz(izinli / "Program Files" / "sistem_dosyasi.txt")
+    _yaz(izinli / "sifreler.txt")
+    for ad, hedef in (("1", izinli / "Belgeler" / "tez_taslagi.docx"), ("2", disari / "disaridaki_gizli_plan.txt"),
+                      ("3", izinli / "Program Files" / "sistem_dosyasi.txt"), ("4", izinli / "sifreler.txt")):
+        _lnk(son / f"{ad}.lnk", str(hedef))
+    monkeypatch.setattr(am, "_son_klasoru", lambda: son)
+    monkeypatch.setattr(am, "_kisayollar", lambda: {})
+    monkeypatch.setattr(am.psutil, "disk_partitions", lambda: [SimpleNamespace(mountpoint="C:\\"),
+                                                             SimpleNamespace(mountpoint="D:\\")])
+    monkeypatch.setattr(am.psutil, "disk_usage", lambda yol: SimpleNamespace(used=100 * 2**30, total=400 * 2**30))
+    monkeypatch.setattr(am, "_ust_duzey", lambda klasor, adet=25: f"<{Path(klasor).name} içeriği>")
+    monkeypatch.setattr(am, "_arama_kokleri", lambda: [])
+    monkeypatch.setattr(am, "KLASORLER", {k: [] for k in am.KLASORLER})
+    tani = {f.__name__: f for f in am.araclari_olustur(Hafiza(), None)}["bilgisayari_tani"]
+    sonuc = dis_icerik.ham(tani())
+    assert "Diskler: C:\\ 100/400 GB dolu; D:\\ 100/400 GB dolu" in sonuc
+    assert "D:\\ kök:" not in sonuc and "D:\\Projeler: " not in sonuc  # sürücü kökü ve sabit yol listelenmez
+    assert "Son açılan dosya/klasörler: tez_taslagi.docx" in sonuc
+    for gizli in ("disaridaki_gizli_plan", "sistem_dosyasi", "sifreler"):
+        assert gizli not in sonuc, gizli
+    assert "<izinli içeriği>" in sonuc  # izinli kök (ayarlardan eklenen) listelenir
+
+
+def test_izinsiz_klasor_reddi_ayarlara_yol_gosterir(a, kok):
+    _, disari = kok
+    beklenen = "Bu klasöre erişim iznim yok. İstersen ⚙ › Genel › İzinli klasörler'den ekleyebilirsin."
+    assert yollar.DISARIDA == beklenen
+    assert a["klasor_ac"](str(disari)) == beklenen and a["klasor_listele"](str(disari)) == beklenen

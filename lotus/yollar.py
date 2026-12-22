@@ -34,8 +34,7 @@ IO_REPARSE_TAG_MOUNT_POINT, IO_REPARSE_TAG_SYMLINK = 0xA0000003, 0xA000000C
 DRIVE_REMOTE = 4
 
 AG_RED = "Ağ yollarına (\\\\sunucu, ağ sürücüsü) dokunmuyorum."
-DISARIDA = ("Bu yer izin verdiğin klasörlerin dışında. Kullanıcı klasörlerin (Masaüstü, Belgeler, İndirilenler, "
-            "Resimler, Müzik, Videolar), OneDrive ve ⚙ › Genel › İzinli klasörler'e eklediklerinle çalışırım.")
+DISARIDA = "Bu klasöre erişim iznim yok. İstersen ⚙ › Genel › İzinli klasörler'den ekleyebilirsin."
 
 # Windows'un bilinen klasörleri (KNOWNFOLDERID): OneDrive'a yönlendirilmişse gerçek konum döner
 _BILINEN = {

@@ -376,3 +376,12 @@ def test_30_gunden_eski_onbellek_dosyalari_acilista_ve_yeni_kayitta_silinir(tmp_
     t.son_bulten()
     adlar = {d.name for d in klasor.iterdir()}
     assert f"{sinir}.json" not in adlar and f"{ertesi}.json" in adlar and "baska_dosya.txt" in adlar
+
+
+def test_kart_isleri_beklenebilir(monkeypatch):
+    """Arka plandaki kart işi (kur grafiği) bitmeden test bitmez: kartlar.bekle() (conftest her testte bekler)."""
+    import time
+    gelen = []
+    monkeypatch.setattr(kartlar, "_goster", lambda tur, veri: gelen.append(tur))
+    kartlar.arkada(lambda: (time.sleep(0.3), kartlar.goster("kur")))
+    assert kartlar.bekle(5) is True and gelen == ["kur"]
