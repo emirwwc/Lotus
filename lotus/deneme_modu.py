@@ -359,6 +359,35 @@ class Niyet:
     degerler: dict
 
 
+# ---------------------------------------------------------------- tercihleri 2. kişiye çevirme (adım 8)
+# Kayıtlar 3. kişi tutulur ("Ona Kaptan diye seslenilmesini istiyor"); kullanıcıya okunurken 2. kişiye çevrilir
+# ("Sana Kaptan diye seslenmemi istemiştin."). Küçük bir dönüştürücü: tanımadığı cümlede "Kayıtlı tercih: …".
+_ZAMIR = {"ona": "sana", "onun": "senin", "kendisine": "sana", "kendisinin": "senin", "onu": "seni"}
+_FIIL = [  # cümle sonu (3. kişi) -> 2. kişi
+    (r"istemiyor", "istemiyorsun"), (r"istiyor", "istemiştin"), (r"tercih etmiyor", "tercih etmiyorsun"),
+    (r"tercih ediyor", "tercih ediyorsun"), (r"tercih eder", "tercih edersin"), (r"sevmiyor", "sevmiyorsun"),
+    (r"seviyor", "seviyorsun"), (r"sevmez", "sevmezsin"), (r"sever", "seversin"),
+    (r"hoşlanmıyor", "hoşlanmıyorsun"), (r"hoşlanıyor", "hoşlanıyorsun"), (r"hoşlanmaz", "hoşlanmazsın"),
+    (r"hoşlanır", "hoşlanırsın"), (r"istemez", "istemezsin"), (r"ister", "istersin"),
+]
+
+
+def tercih_cumlesi(metin: str) -> str:
+    """Kayıtlı tercihi kullanıcıya hitaben tek cümle yapar; çeviremezse 'Kayıtlı tercih: …'."""
+    m = " ".join(str(metin or "").split()).rstrip(" .")
+    yeni = re.sub(r"^kullanıcı(nın|ya)?\s+", "", m, flags=re.I)
+    yeni = re.sub(r"\b(\w+)\b", lambda x: _ZAMIR.get(tr_kucuk(x.group(1)), x.group(1)), yeni)
+    # Lotus'un yapacağı iş: "seslenilmesini / vermesini / hitap edilmesini" -> "seslenmemi / vermemi / etmemi"
+    yeni = re.sub(r"\bedilmesini\b|\betmesini\b", "etmemi", yeni)
+    yeni = re.sub(r"\b(\w{3,}?)(?:il|ıl|ul|ül)?(me|ma)(si|sı)n[iı]\b", lambda x: x.group(1) + x.group(2) + (
+        "mi" if x.group(2) == "me" else "mı"), yeni)
+    for kalip, yerine in _FIIL:
+        if re.search(r"\b" + kalip + r"$", yeni):
+            yeni = re.sub(r"\b" + kalip + r"$", yerine, yeni)
+            return yeni[:1].upper() + yeni[1:] + "."
+    return f"Kayıtlı tercih: {m}."
+
+
 class Anlayici:
     """Metni bir niyete çevirir ve ilgili aracı çalıştırıp kısa bir cevap üretir.
     araclar: ad -> fonksiyon (main.tum_araclar + koruma ile sarılmış; onay kapısı aynen çalışır).
@@ -385,6 +414,17 @@ class Anlayici:
             return Niyet("selam", {"gece": "iyi geceler" in s})
         if re.search(r"\b(tesekkur\w*|sag ?ol\w*|eyvallah|eline saglik)\b", s) and len(s.split()) <= 4:
             return Niyet("tesekkur", {})
+        # hafıza paneli, geçmiş konuşmalar, tercihler, "bunu hatırla" (1.4.0 adım 8)
+        if re.search(r"\bhafiza (panel|ayar|ekran|sayfa)\w*", s) or re.search(r"\bhafiza paneli\w*", s):
+            return Niyet("hafiza_paneli", {})
+        if re.search(r"\bne(ler)?\b.*\bkonus(tuk|mustuk|tugumuz\w*|tuklarimiz\w*)\b|"
+                     r"\bkonus(tuklarimiz\w*|tugumuz\w*)\b", s):
+            return Niyet("konusma_ara", {"sorgu": k})
+        if re.search(r"\btercih(ler)?(im|imi|lerim|lerimi)\b|\bnasil hitap\w*|\bhitap (ediyor|edecek)\w*", s):
+            return Niyet("tercihler", {"hitap": bool(re.search(r"\bhitap\w*", s))})
+        if re.search(r"\b(hatirla|hatirlayin|aklinda tut\w*|aklinda kalsin|aklina yaz\w*|unutma|unutmayin|"
+                     r"hafizana (kaydet|al|yaz|ekle)\w*)\b", s):
+            return Niyet("hatirla", {})
         # unutma (1.4.0): silmeler her zaman ekranda onaylanır (lotus/araclar.py)
         if re.search(r"\b(her ?seyi|hepsini|tum hafizani|butun hafizani|hafizani tamamen)\b.*\bunut\w*|"
                      r"\bhafizani (sifirla|temizle|bosalt)\w*", s):
@@ -672,6 +712,40 @@ class Anlayici:
             return "Hafızamda bununla ilgili bir şey bulamadım."
         bulunan = [re.sub(r"^- \[\w+\] | \([0-9-]*\)$", "", s) for s in satirlar[:3]]
         return "Hafızamda şunlar var: " + "; ".join(bulunan) + "."
+
+    def _hafiza_paneli_cevabi(self) -> str:
+        sonuc = self._arac("hafiza_panelini_ac")
+        return "Hafıza panelini açtım." if str(sonuc) == "Hafıza paneli açıldı." else str(sonuc)
+
+    def _hatirla_cevabi(self) -> str:
+        return ("Deneme modunda hafızama bir şey kaydedemiyorum. Gemini ya da Groq anahtarı girersen söylediklerini "
+                "hatırlayabilirim. Şimdilik istersen “not al” diyerek not olarak yazabilirim.")
+
+    def _konusma_ara_cevabi(self, sorgu: str) -> str:
+        sonuc = self._arac("konusma_gecmisinde_ara", sorgu)
+        satirlar = [s for s in str(sonuc).splitlines() if s.startswith("[")]
+        if isinstance(sonuc, Hata) or not satirlar:
+            return "O zamana ait kayıtlı bir konuşma bulamadım."
+        ozetler = [re.sub(r"^\[günlük özet\] (\d{4})-(\d{2})-(\d{2}): ", r"\3.\2: ", s)
+                   for s in satirlar if s.startswith("[günlük özet]")]
+        if ozetler:
+            return "Şunları konuşmuşuz. " + " ".join(o if o.endswith(".") else o + "." for o in ozetler[:3])
+        parca = [re.sub(r"^\[[^\]]*\] \S+ \S* ?", "", s) for s in satirlar[:3]]
+        return "Şunları konuşmuşuz: " + "; ".join(parca) + "."
+
+    def _tercihler_cevabi(self, hitap: bool) -> str:
+        from . import unutma
+        uzun = unutma.baglam["uzun"]
+        tercihler = [k["bilgi"] for k in (uzun.hafiza.tercihler() if uzun is not None else [])]
+        if hitap:
+            ilgili = [t for t in tercihler if re.search(r"hitap|seslen|cagir|diye|ad[ıi]", sade(t))]
+            if ilgili:
+                return " ".join(tercih_cumlesi(t) for t in ilgili[:3])
+            return "Bana nasıl hitap etmemi istediğini kaydetmedim; şimdilik adınla değil, düz konuşuyorum."
+        if not tercihler:
+            return "Henüz bir tercihini bilmiyorum."
+        return "Bildiğim tercihlerin: " + " ".join(tercih_cumlesi(t) for t in tercihler[:5]) + (
+            " Daha fazlası hafıza panelinde." if len(tercihler) > 5 else "")
 
     def _tesekkur_cevabi(self) -> str:
         return "Rica ederim."

@@ -106,8 +106,13 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
         'küçül', 'kompakt moda geç', 'köşeye geç' → kompakt=True; 'büyü', 'normal/tam görünüm' → kompakt=False."""
         return arayuz.kompakt_yap(bool(kompakt))
 
+    def hafiza_panelini_ac() -> str:
+        """Ayarlardaki Hafıza panelini (bilgiler, tercihler, konuşma kayıtları, arama, silme) ekranda açar.
+        'hafıza panelini aç', 'hafıza ayarlarını göster' gibi isteklerde kullan."""
+        return arayuz.hafiza_paneli_ac()
+
     kisilik = Kisilik(arayuz)
-    ek = ([hud_gorunumu] + ekran.araclar(onay, arayuz) + gorme.araclar(onay, arayuz) + kontrol.araclar()
+    ek = ([hud_gorunumu, hafiza_panelini_ac] + ekran.araclar(onay, arayuz) + gorme.araclar(onay, arayuz) + kontrol.araclar()
           + sistem.araclar() + zamanlayici.araclar() + notlar.araclar() + spotify.araclar(onay) + kisilik.araclar()
           + Duygu(arayuz, kisilik.sakaya_acik, kisilik).araclar() + Ingilizce().araclar()
           + bakim.araclar(onay) + hesap.araclar() + takilma.araclar() + internet.araclar()

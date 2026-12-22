@@ -1803,6 +1803,14 @@ async function kayitGoster(tur, id) {
   if (li) { li.classList.add('vurgu'); li.scrollIntoView({ block: 'center' }); li.focus(); }
 }
 
+// "hafıza panelini aç" (sesli komut / model aracı): ⚙ açılır, Hafıza sekmesi seçilir. İlk kurulum ekranı bozulmaz.
+lotus.hafizaPaneli = async () => {
+  if ($('kurulum').classList.contains('acik') && kurulumModu === 'ilk') return;
+  if (!$('kurulum').classList.contains('acik')) kurulumAc('ayar', api() ? await api().ayar_bilgisi() : null);
+  ayarSekmesi('hafiza');
+  setTimeout(() => { const b = $('hSekmeler').querySelector('[aria-selected="true"]'); if (b) b.focus(); }, 50);
+};
+
 // ---- ⚙ Genel: Windows ile açılsın (durum kayıt defterindeki Run değerinden okunur)
 async function windowsDoldur() {
   const r = await hCagir('baslangic_durumu');

@@ -88,6 +88,9 @@ class Arayuz:
     def kompakt_yap(self, acik: bool) -> str:
         return "Bu modda HUD penceresi yok."
 
+    def hafiza_paneli_ac(self) -> str:
+        return "Bu modda HUD penceresi yok; hafıza paneli yalnız Lotus penceresinde açılır."
+
     def bakiyor(self, acik: bool, kaynak: str = "kamera") -> None:
         """Kamera/ekran görüntüsü alınırken ve işlenirken görünen "bakıyorum" göstergesi."""
         if acik:
@@ -247,6 +250,15 @@ class HudArayuz(Arayuz):
     # ---- kompakt mod: ekranın köşesinde, her zaman üstte duran küçük pencere
     # NOT: Boyut/konum/"her zaman üstte" doğrudan Win32 SetWindowPos (ctypes) ile yapılır. pywebview'in
     # on_top özelliği .NET üzerinden pencere iş parçacığı dışından ayarlanıyor ve Python kilidini (GIL)
+    def hafiza_paneli_ac(self) -> str:
+        """⚙ › Hafıza panelini açar (kompakt görünümdeyse önce tam görünüme döner)."""
+        if self.pencere is None:
+            return "HUD penceresi hazır değil."
+        if self.kompakt:
+            self.kompakt_yap(False)
+        self._js("lotus.hafizaPaneli()")
+        return "Hafıza paneli açıldı."
+
     # tutarak bekliyor; aynı anda HUD'dan bir düğme çağrısı gelirse uygulama kilitleniyordu.
     # ctypes çağrıları beklerken GIL'i bırakır, kilitlenme olmaz.
     def kompakt_yap(self, acik: bool) -> str:
