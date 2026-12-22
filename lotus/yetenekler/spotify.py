@@ -18,6 +18,7 @@ import psutil
 
 from .. import kartlar
 from ..onay import RED_MESAJI, Hata
+from . import odak
 
 u = ctypes.windll.user32
 sekme_log = logging.getLogger("lotus.sekme")
@@ -656,6 +657,73 @@ def _kucuk(metin: str) -> str:
     return metin.replace("I", "ı").replace("İ", "i").lower()
 
 
+# ---- Spotify (1.4.0 adım 12): yerel denetim, Web API YOK. Çalan şarkı ve oynat/duraklat/sonraki/önceki Windows medya
+# denetimiyle (SMTC) yalnız Spotify'ın oturumuna gider; SMTC yoksa Spotify'ın penceresine hedefli WM_APPCOMMAND.
+# Karışık/tekrar/beğen Spotify'ın kendi kısayollarıyla (odak.kisayol: tuştan önce öndeki pencere yeniden denetlenir).
+SPOTIFY_ISLEMLERI = frozenset({"spotify.exe"})
+WM_APPCOMMAND = 0x0319
+APPCOMMAND = {"oynat_duraklat": 14, "sonraki": 11, "onceki": 12, "oynat": 46, "duraklat": 47}
+KOMUT_METNI = {"oynat_duraklat": "Spotify'da oynat/duraklat yapıldı.", "oynat": "Spotify'a oynat komutu gönderildi.",
+               "duraklat": "Spotify duraklatıldı.", "sonraki": "Spotify'da sonraki şarkıya geçildi.",
+               "onceki": "Spotify'da önceki şarkıya dönüldü."}
+# Spotify'ın Windows kısayolları (support.spotify.com, Keyboard shortcuts): Ctrl+S, Ctrl+R, Alt+Shift+B
+AYAR_TUSLARI = {"karisik": (0x11, 0x53), "tekrar": (0x11, 0x52), "begen": (0x12, 0x10, 0x42)}
+URI_TURLERI = {"track": "şarkı", "album": "albüm", "artist": "sanatçı", "playlist": "çalma listesi",
+               "show": "podcast", "episode": "bölüm"}
+_URI = re.compile(r"spotify:(" + "|".join(URI_TURLERI) + r"):([0-9A-Za-z]{22})")
+
+
+def spotify_uri(adres: str) -> tuple[str | None, str | None]:
+    """spotify:<tür>:<22 karakter> ya da open.spotify.com/<tür>/<kimlik> linki -> (URI, None) ya da (None, neden)."""
+    metin = str(adres or "").strip()
+    if _URI.fullmatch(metin):
+        return metin, None
+    if re.match(r"(?i)^https?://", metin):
+        parca = urllib.parse.urlsplit(metin)
+        host = (parca.hostname or "").lower()
+        if host in ("spotify.link", "spoti.fi"):
+            return None, "Kısaltılmış Spotify linkini açmıyorum; uygulamadaki 'Paylaş › Linki kopyala' ile tam linki ver."
+        if host == "open.spotify.com" and parca.scheme.lower() == "https":
+            yol = [p for p in parca.path.split("/") if p]
+            if yol and re.fullmatch(r"intl-[a-z]{2}(-[a-z]{2})?|embed", yol[0], re.I):
+                yol = yol[1:]
+            if len(yol) == 2 and _URI.fullmatch(f"spotify:{yol[0]}:{yol[1]}"):
+                return f"spotify:{yol[0]}:{yol[1]}", None
+    return None, ("Yalnız Spotify şarkı, albüm, sanatçı, çalma listesi ve podcast adreslerini açarım "
+                  "(spotify:playlist:… ya da open.spotify.com/playlist/… biçiminde).")
+
+
+def _uri_ac(uri: str) -> None:
+    if not _URI.fullmatch(str(uri)):  # ikinci kat: başka hiçbir şey açılmaz
+        raise ValueError("Spotify adresi değil")
+    os.startfile(uri)
+
+
+def _spotify_calisiyor() -> bool:
+    try:
+        return any((p.info.get("name") or "").lower() in SPOTIFY_ISLEMLERI for p in psutil.process_iter(["name"]))
+    except psutil.Error:
+        return False
+
+
+def _uygulama_komutu(h, kod: int) -> None:
+    u.PostMessageW(h, WM_APPCOMMAND, h, kod << 16)
+
+
+def _bekle(sure: float) -> None:
+    import time
+    time.sleep(sure)
+
+
+def _smtc_durumu():
+    """Spotify'ın SMTC durumu; SMTC kullanılamıyorsa False, Spotify oturumu yoksa None."""
+    from . import medya
+    try:
+        return medya.SAGLAYICI.durum(medya.spotify_mu)
+    except medya.MedyaYok:
+        return False
+
+
 def araclar(onay=None) -> list:
     def sekmeleri_listele() -> str:
         """Tarayıcıda (Chrome, Edge, Brave, Opera, Vivaldi) açık olan sekmelerin başlıklarını söyler
@@ -772,8 +840,18 @@ def araclar(onay=None) -> list:
         return f"Çalıyor ({nasil}): {baslik}"
 
     def calan_sarki() -> str:
-        """Spotify'da şu an çalan şarkıyı ve sanatçıyı söyler ('bu şarkı ne', 'kim söylüyor')."""
-        basliklar = _spotify_basliklari()
+        """Spotify'da şu an çalan (ya da duraklatılmış) şarkıyı ve sanatçıyı söyler ('bu şarkı ne', 'kim söylüyor')."""
+        d = _smtc_durumu()
+        if d is not False:
+            if d is None or not d.baslik:
+                if not _spotify_calisiyor():
+                    return Hata("Spotify açık değil.")
+                return "Spotify açık ama şu an bir şey çalmıyor."
+            sarki = f"{d.sanatci} - {d.baslik}" if d.sanatci else d.baslik
+            kartlar.goster("sarki", baslik=d.baslik, sanatci=d.sanatci, kaynak="Spotify")
+            return (f"{'Duraklatıldı' if d.caliyor is False else 'Çalan'}: {sarki}"
+                    + (f" (albüm: {d.album})" if d.album and d.album != d.baslik else ""))
+        basliklar = _spotify_basliklari()  # SMTC yok: eski yöntem (yalnız çalarken başlıkta görünür)
         if not basliklar:
             return Hata("Spotify açık değil.")
         sarki = next((b for b in basliklar if " - " in b), None)
@@ -783,13 +861,76 @@ def araclar(onay=None) -> list:
         return f"Çalan: {sarki}" if sarki else "Spotify açık ama şu an bir şey çalmıyor (duraklatılmış)."
 
     def spotify_ara(sorgu: str) -> str:
-        """Sadece kullanıcı özellikle 'Spotify'da ara' derse: Spotify'da arama sayfasını açar (çalmaz,
-        sonucu kullanıcı seçer). Şarkıyı hemen çalmak için sarki_cal kullan."""
+        """Kullanıcı özellikle Spotify'ı söylerse ('Spotify'da ara', 'Spotify'da Duman çal'): Spotify'da arama sayfasını
+        açar. Şarkıyı adıyla doğrudan çalamaz (Web API kullanılmıyor); sonucu kullanıcı seçer, bunu dürüstçe söyle.
+        Spotify demeden 'şu şarkıyı çal' için sarki_cal kullan."""
         try:
             os.startfile("spotify:search:" + urllib.parse.quote(sorgu))
         except OSError:
             return Hata("Spotify yüklü değil ya da açılamadı.")
-        return f"Spotify'da '{sorgu}' arandı."
+        return (f"Spotify'da '{sorgu}' arandı. Şarkıyı adıyla doğrudan çalamıyorum; sonuçlardan seçebilirsin. "
+                "'Çaldım' deme.")
+
+    def spotify_kontrol(komut: str) -> str:
+        """YALNIZ Spotify'ı kontrol eder (başka uygulamaya gitmez): 'oynat_duraklat', 'oynat', 'duraklat', 'sonraki',
+        'onceki'. Kullanıcı Spotify'ı söylerse ('Spotify'ı duraklat', 'Spotify'da sonraki şarkı') bunu kullan."""
+        from . import medya
+        k = str(komut or "").strip().lower()
+        if k not in medya.KOMUTLAR:
+            return Hata("Komut 'oynat_duraklat', 'oynat', 'duraklat', 'sonraki' ya da 'onceki' olmalı.")
+        try:
+            sonuc = medya.SAGLAYICI.komut(k, medya.spotify_mu)
+        except medya.MedyaYok:
+            sonuc = None
+        if sonuc is True:
+            return KOMUT_METNI[k]
+        if sonuc is False:
+            return Hata("Spotify bu komutu kabul etmedi.")
+        pencereler = _spotify_calisiyor() and odak.uygulama_pencereleri(SPOTIFY_ISLEMLERI, gorunur=False)
+        if not pencereler:
+            return Hata("Spotify açık değil.")
+        _uygulama_komutu(pencereler[0], APPCOMMAND[k])  # yalnız Spotify'ın penceresine
+        return KOMUT_METNI[k] + " (Spotify'ın penceresine doğrudan gönderildi; sonucu göremiyorum.)"
+
+    def spotify_ayar(islem: str) -> str:
+        """Spotify'da aç/kapa ayarlar, Spotify'ın kendi kısayoluyla: 'karisik' (karışık çal), 'tekrar' (tekrarla),
+        'begen' (çalan şarkıyı beğen / beğeniyi kaldır). Spotify penceresi kısa süre öne gelir, sonra geri dönülür."""
+        k = str(islem or "").strip().lower()
+        if k not in AYAR_TUSLARI:
+            return Hata("İşlem 'karisik', 'tekrar' ya da 'begen' olmalı.")
+        sonuc = odak.kisayol(SPOTIFY_ISLEMLERI, AYAR_TUSLARI[k])
+        if sonuc == odak.YOK:
+            return Hata("Spotify penceresi görünmüyor (kapalı ya da tepside); önce Spotify'ı aç.")
+        if sonuc == odak.ONDE_DEGIL:
+            return Hata("Spotify penceresi öne gelmedi (başka bir pencere öndeydi); tuşa basmadım.")
+        if k == "begen":
+            return ("Çalan şarkının beğenisini değiştirdim. Beğeni durumunu göremiyorum: zaten beğenilmişse "
+                    "kaldırılmış olabilir. 'Beğendim' deme, 'değiştirdim' de.")
+        _bekle(0.5)
+        d = _smtc_durumu()
+        if k == "karisik" and d and d.karisik is not None:
+            return "Karışık çalma açıldı." if d.karisik else "Karışık çalma kapandı."
+        if k == "tekrar" and d and d.tekrar is not None:
+            return {"kapalı": "Tekrar kapandı.", "şarkı": "Şarkı tekrarı açıldı.", "liste": "Liste tekrarı açıldı."}[
+                d.tekrar]
+        ad = "karışık çalmayı" if k == "karisik" else "tekrarı"
+        return f"Spotify'da {ad} değiştirdim (yeni durumunu göremiyorum; 'açtım/kapattım' deme)."
+
+    def spotify_ac(adres: str) -> str:
+        """Spotify'da bir şarkı, albüm, sanatçı, çalma listesi ya da podcast açar. adres: spotify:playlist:<kimlik>
+        biçimi ya da open.spotify.com linki. Açar ama çalmaya başladığını göremez."""
+        uri, neden = spotify_uri(adres)
+        if neden:
+            return Hata(neden)
+        from .vscode import protokol_kayitli
+        if not protokol_kayitli("spotify"):
+            return Hata("Spotify kurulu görünmüyor (bu bilgisayarda 'spotify:' bağlantı türü kayıtlı değil).")
+        try:
+            _uri_ac(uri)
+        except OSError:
+            return Hata("Spotify açılamadı.")
+        tur = uri.split(":")[1]
+        return f"Spotify'da {URI_TURLERI[tur]} açıldı. Çalmaya başladığını göremiyorum; 'çalıyor' deme."
 
     return [video_oynat, video_duraklat, video_kapat, sekmeleri_listele, sekme_kapat, sarki_cal, calan_sarki,
-            spotify_ara]
+            spotify_ara, spotify_kontrol, spotify_ayar, spotify_ac]

@@ -22,6 +22,11 @@ if sys.argv[1:2] == ["--gpu-dene"]:
     # tek-Lotus kilidine ve pencereye gelinmez. Kaynaktan çalışırken aynı deneme "python -m lotus.gpu --dene" ile olur.
     from lotus import gpu as _gpu
     os._exit(_gpu.alt_surec_ana(sys.argv[2:]))
+if sys.argv[1:2] == ["--medya-dene"]:
+    # Derleme kontrolü (paket/derle.ps1): paketlenmiş exe'de Windows medya denetimi (winrt) yükleniyor mu? lotus.config
+    # yüklenmez, hiçbir medya oturumuna bakılmaz, pencere açılmaz. 0 = tamam.
+    from lotus.yetenekler import medya as _medya
+    os._exit(_medya.dene())
 
 from lotus import anahtarlar, config, durum, kalici, log_dosyasi, zaman
 

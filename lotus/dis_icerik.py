@@ -63,6 +63,8 @@ RISK: dict[str, tuple[str, str]] = {
     # tarayıcı (adım 11): adres_ac kartını kendisi açar (kirliyken tam adresle ⚠); sekme başlıkları dış metindir
     "adres_ac": (IC, SISTEM), "tarayici_kisayolu": (IC, SISTEM), "sekmeye_gec": (DIS, SISTEM),
     "vscode_ac": (IC, SISTEM),  # adım 14: kirliyken sorulur (VS Code'un içinde terminal var)
+    # Spotify (adım 12; yerel, Web API yok)
+    "spotify_kontrol": (IC, SISTEM), "spotify_ayar": (IC, SISTEM), "spotify_ac": (IC, SISTEM),
     # --- hem dış metin döndüren hem sistem etkili
     "sekme_kapat": (DIS, SISTEM), "sarki_cal": (DIS, SISTEM), "video_oynat": (DIS, SISTEM),
     "ekrana_bak": (DIS, SISTEM), "ekrandaki_mesaji_kontrol_et": (DIS, SISTEM),
@@ -96,6 +98,8 @@ _EYLEM = {
     "geri_donusum_kutusuna_at": "bunları Geri Dönüşüm Kutusu'na atsın", "geri_al": "son dosya işlemini geri alsın",
     "adres_ac": "bu adresi açsın", "tarayici_kisayolu": "tarayıcıda bu kısayola bassın",
     "sekmeye_gec": "bu sekmeye geçsin", "vscode_ac": "bunu VS Code'da açsın",
+    "spotify_kontrol": "Spotify'ı kontrol etsin", "spotify_ayar": "Spotify'da bu ayarı değiştirsin",
+    "spotify_ac": "Spotify'da bunu açsın",
 }
 
 UYARI = "⚠ Bu istek okunan bir içerikten (ör. internet araması) gelmiş olabilir."

@@ -435,11 +435,15 @@ def test_sistem_talimatinda_gorme_kurallari():
 
 
 def test_kamera_icin_yeni_kutuphane_yok():
-    """Kamera PyAV (faster-whisper ile gelen) DirectShow girişini kullanır: requirements değişmez, opencv yok."""
+    """Kamera PyAV (faster-whisper ile gelen) DirectShow girişini kullanır: opencv yok, kamera winrt kullanmaz.
+    (1.4.0 adım 12: requirements'taki winrt paketleri yalnız Spotify'ın medya denetimi içindir, bu dördüyle sınırlı.)"""
     gerek = (KOK / "requirements.txt").read_text(encoding="utf-8").lower()
-    assert "opencv" not in gerek and "winrt" not in gerek
+    assert "opencv" not in gerek
+    assert {s.strip() for s in gerek.splitlines() if "winrt" in s} == {
+        "winrt-runtime", "winrt-windows.media.control", "winrt-windows.foundation",
+        "winrt-windows.foundation.collections"}
     kaynak = (KOK / "lotus" / "yetenekler" / "gorme.py").read_text(encoding="utf-8")
-    assert 'format="dshow"' in kaynak and "import cv2" not in kaynak
+    assert 'format="dshow"' in kaynak and "import cv2" not in kaynak and "winrt" not in kaynak
 
 
 _SAHTE_API = """

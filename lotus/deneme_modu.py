@@ -38,6 +38,10 @@ _ADRES = re.compile(r"^(?:lotus,? )?((?:https?://)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:
                     r"(?:sitesini |adresini |sayfasini |sayfasina |sitesine )?(?:ac|git|gir)\w*(?: misin)?\??$")
 
 
+_SPOTIFY_URI = re.compile(r"^(?:lotus,? )?(spotify:(?:track|album|artist|playlist|show|episode):[0-9a-z]{22})"
+                          r"(?:['’]\w{0,4})?\s+(?:spotify'?\w* )?(?:ac|cal)\w*(?: misin)?\??$")
+
+
 def sade(metin: str) -> str:
     """Türkçe küçük harf + aksansız; uzunluk değişmez (eşleşme konumları orijinal metinle aynı kalır)."""
     return tr_kucuk(metin).translate(_SADE)
@@ -406,9 +410,16 @@ class Anlayici:
 
     # ---- anlama
     def anla(self, metin: str) -> Niyet | None:
-        adres = _ADRES.search(sade(str(metin or "").strip()))  # sayı çevirici "youtube.com"u bozmasın: ham metin
+        ham = str(metin or "").strip()
+        uri = _SPOTIFY_URI.search(sade(ham))  # Spotify kimliği büyük/küçük harfe duyarlı: ham metinden kesilir
+        if uri:
+            return Niyet("spotify_ac", {"adres": ham[uri.start(1):uri.end(1)]})
+        adres = _ADRES.search(sade(ham))  # sayı çevirici "youtube.com"u bozmasın: ham metin
         if adres:
-            return Niyet("adres", {"adres": str(metin).strip()[adres.start(1):adres.end(1)]})
+            parca = ham[adres.start(1):adres.end(1)]
+            if re.match(r"(?i)^(https?://)?open\.spotify\.com/", parca):
+                return Niyet("spotify_ac", {"adres": parca if "://" in parca else "https://" + parca})
+            return Niyet("adres", {"adres": parca})
         k, s = _hizali(sayilari_cevir(metin))
         simdi = self._simdi()
         if not s:
@@ -552,6 +563,26 @@ class Anlayici:
                 return Niyet("ses_sor", {})
         if re.search(r"\b(sessize al|mute)\w*", s):
             return Niyet("sessiz", {})
+
+        # Spotify (1.4.0 adım 12): hedefli
+        spotify = re.search(r"\bspotify", s)
+        if re.search(r"\b(ne caliyor|calan (sarki|parca)\w*|bu (sarki|parca)\w* (ne|hangisi|kimin)|"
+                     r"kim (soyluyor|okuyor))\b", s):
+            return Niyet("calan", {})
+        if re.search(r"\bkarisik\w*", s) and re.search(r"\b(cal|ac|kapat|kapa|yap|degistir)\w*", s):
+            return Niyet("spotify_ayar", {"islem": "karisik"})
+        if re.search(r"\b(tekrar(i|la|layi)\w*|tekrar modu\w*|dongu\w*)\b", s) and \
+                (spotify or re.search(r"\b(sarki|parca|liste|ac|kapat)\w*", s)) and not re.search(r"\bsoyle\w*", s):
+            return Niyet("spotify_ayar", {"islem": "tekrar"})
+        if re.search(r"\b(begen|begeni|kalp at|begenilenlere ekle)\w*", s) and \
+                (spotify or re.search(r"\b(sarki|parca)\w*", s)):
+            return Niyet("spotify_ayar", {"islem": "begen"})
+        if spotify:
+            for kalip, komut in ((r"\b(sonraki|siradaki|gec|atla)\w*", "sonraki"), (r"\b(onceki|geri)\w*", "onceki"),
+                                 (r"\b(duraklat|durdur|dur)\w*", "duraklat"),
+                                 (r"\b(devam|oynat|baslat|cal)\w*", "oynat")):
+                if re.search(kalip, s) and not re.search(r"\b(ac|kapat)\w*$", s):
+                    return Niyet("spotify_kontrol", {"komut": komut})
 
         # tarayıcı (1.4.0 adım 11): güvenli kısayollar (adres niyeti anla()'nın başında, ham metinde)
         for kalip, islem in ((r"\byeni (bir )?sekme\w* (ac|olustur)\w*", "yeni_sekme"),
@@ -938,6 +969,18 @@ class Anlayici:
 
     def _tarayici_cevabi(self, islem: str) -> str:
         return str(self._arac("tarayici_kisayolu", islem))
+
+    def _calan_cevabi(self) -> str:
+        return str(self._arac("calan_sarki"))
+
+    def _spotify_kontrol_cevabi(self, komut: str) -> str:
+        return str(self._arac("spotify_kontrol", komut))
+
+    def _spotify_ayar_cevabi(self, islem: str) -> str:
+        return str(self._arac("spotify_ayar", islem))
+
+    def _spotify_ac_cevabi(self, adres: str) -> str:
+        return str(self._arac("spotify_ac", adres))
 
 
 class DenemeYonlendirici:

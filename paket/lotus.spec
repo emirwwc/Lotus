@@ -14,6 +14,9 @@ datas = [
 ]
 datas += collect_data_files("faster_whisper")      # Silero VAD modeli (assets)
 datas += collect_data_files("edge_tts")
+# Windows medya denetimi (Spotify, lotus/yetenekler/medya.py): projeksiyon tablolarını (_table.pywinrt) winrt-runtime'ın
+# kendi PyInstaller kancası (pyinstaller40 giriş noktası) toplar; burada ek bir şey gerekmez. Paketlenmiş exe'de
+# yüklendiğini derle.ps1 -> "Lotus.exe --medya-dene" denetler.
 # NVIDIA ekran kartı kütüphaneleri (cuDNN/cuBLAS/NVRTC, requirements-gpu.txt) pakete GİRMEZ: exe her zaman işlemciyle
 # çalışır (lotus/gpu.py). ctranslate2 tekerleğinin içindeki cudnn64_9.dll de işlemci için gerekmiyor (denendi).
 # derle.ps1 -> nvidia_kontrolu.ps1 derlemeden sonra bunu ayrıca denetler.

@@ -124,6 +124,31 @@ def _dosya_islemleri_gecici(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(dosya_islemleri, "KUTU", _KapaliKutu())
 
 
+class _KapaliSmtc:
+    """Testlerde gerçek Windows medya denetimine (çalan şarkı, Spotify) hiç bakılmaz; sahte kuran testler kendi verir."""
+
+    def durum(self, *a, **k):
+        from lotus.yetenekler import medya
+        raise medya.MedyaYok("test: gerçek SMTC kapalı")
+
+    komut = durum
+
+
+def _gercek_tus(*a, **k):
+    raise AssertionError("testte gerçek tuşa basılmaya / gerçek pencereye komut gönderilmeye çalışıldı")
+
+
+@pytest.fixture(autouse=True)
+def _medya_ve_tuslar_sahte(monkeypatch):
+    """Spotify (1.4.0 adım 12): gerçek SMTC, gerçek tuş, gerçek pencere komutu ve gerçek URI açma yok."""
+    from lotus.yetenekler import medya, odak, spotify
+    monkeypatch.setattr(medya, "SAGLAYICI", _KapaliSmtc())
+    monkeypatch.setattr(odak, "bas", _gercek_tus)
+    monkeypatch.setattr(odak, "one_getir", _gercek_tus)
+    monkeypatch.setattr(spotify, "_uygulama_komutu", _gercek_tus)
+    monkeypatch.setattr(spotify, "_uri_ac", _gercek_tus)
+
+
 @pytest.fixture(autouse=True)
 def _kart_isleri_beklenir():
     """kartlar.arkada() ile başlayan kart iş parçacığı (ör. kur grafiği) test bitmeden biter; sonraki testin kart

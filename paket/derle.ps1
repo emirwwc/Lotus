@@ -20,6 +20,11 @@ $anahtar = (& $py -c "import sys; sys.path.insert(0, '.'); from pathlib import P
 # Arama dizini: paketteki SQLite'ta FTS5 var mı? (yoksa Lotus düz aramaya düşer; derleme yine de durur)
 & $py (Join-Path $PSScriptRoot "fts5_kontrolu.py") dist\Lotus\_internal
 if ($LASTEXITCODE -ne 0) { throw "Paketteki SQLite'ta FTS5 yok." }
+# Windows medya denetimi (Spotify): paketlenmiş exe'de winrt yükleniyor mu? (pencere açılmaz, lotus.config yüklenmez,
+# hiçbir medya oturumuna bakılmaz). Yüklenmezse Lotus pencere başlığına düşer; derleme yine de durur.
+$medya = Start-Process -FilePath dist\Lotus\Lotus.exe -ArgumentList "--medya-dene" -Wait -PassThru
+if ($medya.ExitCode -ne 0) { throw "Paketlenmiş exe'de Windows medya denetimi (winrt) yüklenemedi (kod $($medya.ExitCode))." }
+Write-Host "Windows medya denetimi (winrt) pakette çalışıyor."
 
 # BENI_OKU.txt'nin sonundaki geliştirici bölümü (Sandbox denemesi) pakete girmez
 $beniOku = (Get-Content paket\BENI_OKU.txt -Raw -Encoding UTF8) -split '(?m)^##### GELISTIRICI'

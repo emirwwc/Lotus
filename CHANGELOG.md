@@ -53,6 +53,14 @@
 ### VS Code
 - **"Projeler'deki Lotus'u VS Code'da aç":** Klasör ya da dosya `vscode://file/…` adresiyle açılıyor; `code` komutu ya da terminal kullanılmıyor. Ad izinli klasörlerde aranıyor; aynı ad birden çok yerde varsa Lotus hangisi olduğunu soruyor. Yol ortak kurala uyuyor. VS Code Insiders, VSCodium ve Cursor da kendi adresleriyle açılıyor. Hiçbiri kurulu değilse Lotus bunu söylüyor. Okunan bir içerikten sonra açmadan önce soruyor.
 
+### Spotify (yerel, Spotify hesabına bağlanmadan)
+- **Çalan şarkı:** Windows medya denetimiyle okunuyor; duraklatılmışken de söyleniyor. Yalnız Spotify uygulamasının oturumuna bakılıyor; tarayıcıda çalan bir şey Spotify sanılmıyor. Bu yöntem kullanılamazsa eski yönteme (pencere başlığı) düşülüyor.
+- **Oynat, duraklat, sonraki, önceki:** "Spotify'ı duraklat" yalnız Spotify'a gidiyor; genel medya tuşu gibi başka bir uygulamaya gitmiyor.
+- **Karışık çal, tekrar, beğen:** Spotify'ın kendi kısayollarıyla yapılıyor. Spotify öne getiriliyor; tuştan hemen önce öndeki pencere yeniden denetleniyor, sonra önceki pencereye dönülüyor. Karışık ve tekrar durumu okunabiliyorsa Lotus söylüyor ("Karışık çalma açıldı"); okunamıyorsa ve beğenide "değiştirdim" diyor.
+- **Çalma listesi, sanatçı, albüm açma:** `spotify:playlist:…` ve open.spotify.com linkleri açılıyor. Yalnız `spotify:<tür>:<22 karakter>` biçimi kabul ediliyor; kısaltılmış linkler ve başka adresler reddediliyor.
+- **Adıyla çalma:** "Spotify'da Duman çal" Spotify'da arama sayfasını açıyor. Lotus bunu açıkça söylüyor; "çaldım" demiyor.
+- Exe'ye bunun için küçük bir Windows medya paketi (winrt) eklendi. Derleme, paketlenmiş exe'de bu paketin yüklendiğini ayrıca denetliyor.
+
 ### Düzeltmeler
 - **Hafıza ve notlar artık yarım kalan bir yazımda kaybolmuyor.** Hafıza, notlar, günlük özetler, hatırlatıcılar, kişilik ve kelime defteri ayarları ile pencere ayarları önce geçici bir dosyaya yazılıyor, sonra eskisinin yerine geçiyor; her dosyanın bir de yedeği (`.bak`) tutuluyor. Dosya bozulursa Lotus artık boş başlayıp üzerine yazmıyor: yedekten açıyor, yedek de bozuksa bozuk dosyayı `.bozuk-<tarih>` adıyla kenara alıyor ve bunu ekranda söylüyor. Silinen bir bilgi ya da not yedekte de kalmıyor.
 
