@@ -1,5 +1,10 @@
 # Değişiklikler
 
+## Yayımlanmamış
+
+### Güvenlik
+- **Sesli onayda yanlışlıkla "evet" sayılma düzeltildi (L-001).** Onay kartı açıkken söylenen "Peki neden?", "Peki?", "tamam ama bir dakika", "evet ama önce şunu söyle", "sanırım evet" gibi cümleler artık onay sayılmıyor. Soru (soru işareti gelmese de: neden, nasıl, ne, mı/mi…), "ama", "önce", "belki", "sanırım" gibi şartlı ya da tereddütlü cevaplarda Lotus karar vermiyor, kart açık kalıyor. "Bir dakika" ve "bir saniye" de karar sayılmıyor, kart açık kalıyor. "Peki" tek başına onay değil. Ret her zaman önce geliyor; düğmelerle onay değişmedi.
+
 ## 1.4.0 — 22 Aralık 2026
 
 ### Kısaca

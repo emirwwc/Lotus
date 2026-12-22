@@ -16,11 +16,14 @@ from .yardimci import tr_sade
 # 1) "sorun yok", "sakıncası yok" gibi açık onay kalıpları önce ayıklanır (içlerindeki "yok" ret sayılmasın).
 # 2) Kalan metinde ret kelimesi (tam kelime) varsa RED. "evet ama hayır", "yok yok dur" gibi karışık cevaplar da RED.
 #    Tam kelime: "durum", "duruş" ret sayılmaz; "dur", "durdur", "dursun"... sayılır.
-# 3) Soru gibi söylenmişse ("tamam mı?") karar verilmez.
-# 4) Onay kelimesi tam kelime olarak geçerse ONAY ("yapamam" içindeki "yap" onay sayılmaz). Hiçbiri yoksa karar yok.
+# 3) Soru gibi söylenmişse ("tamam mı?", "peki neden", "?") karar verilmez. Ses tanıma noktalama koymayabilir;
+#    bu yüzden soru eki ve soru kelimeleri de aranır.
+# 4) Şartlı ya da tereddütlü söylenmişse ("evet ama önce...", "sanırım evet", "belki", "bir dakika") karar verilmez;
+#    kart açık kalır.
+# 5) Onay kelimesi tam kelime olarak geçerse ONAY ("yapamam" içindeki "yap" onay sayılmaz). Hiçbiri yoksa karar yok.
 EVET = ("evet", "onay", "onayla", "onaylı", "onaylıyorum", "onaylarım", "veriyorum", "gönder", "gönderin",
         "gönderebilirsin", "gönderelim", "tamam", "tamamdır", "olur", "izin", "yap", "yapın", "yapabilirsin",
-        "yapalım", "tabi", "tabii", "tabiki", "elbette", "peki", "aynen", "kabul", "devam")
+        "yapalım", "tabi", "tabii", "tabiki", "elbette", "aynen", "kabul", "devam")  # "peki" tek başına belirsiz
 HAYIR = (
     "hayır", "yok", "olmaz", "olmasın", "değil", "değilim", "sakın", "kalsın", "iptal", "asla",
     "reddet", "reddediyorum", "reddettim",
@@ -40,6 +43,12 @@ _HAYIR_SADE = {tr_sade(k) for k in HAYIR}
 _OLUMLU_YOK = re.compile(r"(?:\bhic(?:bir)?\s+)?\b(?:sorun|problem|sakincasi|mahsuru|mahzuru|beis|itirazim|engel)"
                          r"\s+(?:da\s+|de\s+)?yok\b(?!\s*m[iu]\b)")
 _SORU = {"mi", "mu"}  # mı/mi/mu/mü (sade yazımla)
+_SORU_EKI = re.compile(r"m[iu](?:s[iu]n(?:[iu]z)?|y[iu]m|y[iu]z|d[iu]r|yd[iu]|ym[iu]s)")  # mısın, miyiz, midir...
+_SORU_KELIMESI = {tr_sade(k) for k in ("neden", "niye", "niçin", "nasıl", "ne", "nedir", "kim", "hangi", "nereye",
+                                       "nerede", "nereden", "kaç", "acaba")}
+_TEREDDUT = {tr_sade(k) for k in ("ama", "fakat", "ancak", "yalnız", "önce", "sanırım", "galiba", "herhalde",
+                                  "belki", "bilmem")}
+_BIR_DAKIKA = re.compile(r"\bbi(?:r)?\s+(?:dakika|dk|saniye|sn)\b")  # "bir dakika", "bi saniye": henüz karar yok
 
 
 def sesli_karar(metin: str) -> bool | None:
@@ -48,7 +57,9 @@ def sesli_karar(metin: str) -> bool | None:
     kelimeler = set(re.findall(r"\w+", m.replace("bos ver", "bosver")))  # m sade yazımda: "boş ver" -> "bos ver"
     if kelimeler & _HAYIR_SADE:
         return False
-    if kelimeler & _SORU:
+    if "?" in metin or kelimeler & (_SORU | _SORU_KELIMESI) or any(_SORU_EKI.fullmatch(k) for k in kelimeler):
+        return None
+    if kelimeler & _TEREDDUT or _BIR_DAKIKA.search(m):
         return None
     if kelimeler & _EVET_SADE:
         return True

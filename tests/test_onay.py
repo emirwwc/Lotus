@@ -199,7 +199,7 @@ def _sesli(metin):
 
 
 @pytest.mark.parametrize("metin", ["evet", "Evet.", "EVET", "evet gönder", "Tamam", "olur", "onaylıyorum",
-                                   "izin veriyorum", "Tabii", "elbette", "peki", "aynen", "kabul", "devam et",
+                                   "izin veriyorum", "Tabii", "elbette", "aynen", "kabul", "devam et",
                                    "gönder bakalım", "yap"])
 def test_sesli_evet(metin):
     assert _sesli(metin) is True
@@ -281,8 +281,66 @@ def test_sesli_karar_karar_vermeyince_onay_beklemeye_devam_eder():
     onay = Onay(SahteArayuz())
     onay.bekliyor = True
     assert onay.sesli_cevap("bir saniye") is False and not onay._olay.is_set()
+    assert onay.sesli_cevap("belki") is False and not onay._olay.is_set()
+    assert onay.sesli_cevap("peki neden") is False and not onay._olay.is_set()
     assert onay.sesli_cevap("tamam mı") is False and not onay._olay.is_set()
     assert onay.sesli_cevap("sorun yok") is True and onay._sonuc is True
+
+
+# ---- L-001: soru, tereddüt, şart, "bir dakika" ve "peki" asla onay sayılmaz; ret her zaman önce gelir
+
+
+@pytest.mark.parametrize("metin", [
+    "Peki neden?", "peki neden", "Neden peki?", "Peki?", "peki", "Tamam mı?", "Devam edelim mi?",
+    "evet ama önce şunu söyle", "sanırım evet", "belki", "nasıl yani",
+    # soru kelimeleri ve ekleri (noktalama gelmese de)
+    "tamam ne zaman", "evet kim gönderiyor", "hangi dosya tamam", "kaç tane gönder", "niye yap", "niçin olur",
+    "nerede tamam", "nereye gönder", "evet nedir", "acaba gönder", "onaylar mısın", "gönderelim miyiz",
+    "tamam?", "evet?", "sorun yok?", "olur?",
+    # tereddüt ve şart
+    "galiba evet", "herhalde olur", "tamam fakat", "evet ancak", "yalnız tamam", "önce şunu yap", "bilmem tamam",
+    "evet ama", "belki gönder",
+    # "bir dakika / bir saniye": ret değil, karar yok; şartla birlikte de onay vermez
+    "tamam ama bir dakika", "bir dakika", "bir saniye", "bi saniye", "bir saniye düşüneyim", "evet bir dakika",
+    "tamam, bir sn", "bi dk gönder",
+])
+def test_l001_belirsiz_soru_ve_sartli_cevaplar_karar_vermez(metin):
+    assert _sesli(metin) is None
+
+
+@pytest.mark.parametrize("metin", [
+    "Hayır yapma", "Evet ama vazgeçtim", "dur", "evet hayır", "bir dakika, dur", "bir saniye, iptal",
+    "peki neden hayır", "tamam mı? yok, iptal", "sanırım hayır", "belki ama dur", "neden olmasın",
+])
+def test_l001_ret_ve_bekleme_onceliklidir(metin):
+    assert _sesli(metin) is False
+
+
+@pytest.mark.parametrize("metin", [
+    "Evet onaylıyorum", "evet", "tamam", "olur", "sorun yok", "evet gönder", "tamam devam et",
+    "onaylıyorum", "kabul", "gönder", "yap", "devam et", "elbette", "tabii", "peki, tamam", "peki gönder",
+    "Evet.", "Tamam, gönder.",
+])
+def test_l001_acik_onay_kabul_edilir(metin):
+    assert _sesli(metin) is True
+
+
+@pytest.mark.parametrize("metin", [
+    "neşeyle evet", "amaç belli, tamam", "kimse görmeden gönder", "kaçırmadan gönder", "öncelikle evet",
+    "anneme gönder",
+])
+def test_l001_soru_ve_tereddut_kelimeleri_tam_kelime_aranir(metin):
+    # "neşeyle", "amaç", "kimse", "kaçırmadan", "öncelikle" içindeki ne/ama/kim/kaç/önce parçaları etkilemez
+    assert _sesli(metin) is True
+
+
+def test_l001_belirsiz_cevap_karti_kapatmaz_ve_hud_dugmesi_calisir():
+    onay = Onay(SahteArayuz())
+    onay.bekliyor = True
+    for metin in ("Peki neden?", "peki", "sanırım evet", "Devam edelim mi?", "bir dakika", "tamam ama bir saniye"):
+        assert onay.sesli_cevap(metin) is False and not onay._olay.is_set()
+    onay.cevapla(True)  # HUD "Evet" düğmesi: sesli kurallardan etkilenmez
+    assert onay._olay.is_set() and onay._sonuc is True
 
 
 # ---------------------------------------------------------------- konsol onayı (yazı modu)
