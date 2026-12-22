@@ -65,6 +65,7 @@ RISK: dict[str, tuple[str, str]] = {
     "vscode_ac": (IC, SISTEM),  # adım 14: kirliyken sorulur (VS Code'un içinde terminal var)
     # Spotify (adım 12; yerel, Web API yok) ve Discord (adım 13; mesaj okuma/gönderme yok)
     "spotify_kontrol": (IC, SISTEM), "spotify_ayar": (IC, SISTEM), "spotify_ac": (IC, SISTEM),
+    "gorev_calistir": (IC, SISTEM),  # adım 15: plan kartını kendisi açar (kirliyken ⚠); adımlar plan onayıyla
     "discord_ac": (IC, SISTEM), "discord_ses": (IC, SISTEM), "discord_kanala_git": (IC, SISTEM),
     # --- hem dış metin döndüren hem sistem etkili
     "sekme_kapat": (DIS, SISTEM), "sarki_cal": (DIS, SISTEM), "video_oynat": (DIS, SISTEM),
@@ -100,7 +101,7 @@ _EYLEM = {
     "adres_ac": "bu adresi açsın", "tarayici_kisayolu": "tarayıcıda bu kısayola bassın",
     "sekmeye_gec": "bu sekmeye geçsin", "vscode_ac": "bunu VS Code'da açsın",
     "spotify_kontrol": "Spotify'ı kontrol etsin", "spotify_ayar": "Spotify'da bu ayarı değiştirsin",
-    "spotify_ac": "Spotify'da bunu açsın", "discord_ac": "Discord'u açsın",
+    "spotify_ac": "Spotify'da bunu açsın", "gorev_calistir": "bu çok adımlı planı çalıştırsın", "discord_ac": "Discord'u açsın",
     "discord_ses": "Discord'da mikrofon/ses durumunu değiştirsin", "discord_kanala_git": "bu Discord kanalına gitsin",
 }
 

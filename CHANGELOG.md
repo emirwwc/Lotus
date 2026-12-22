@@ -66,6 +66,15 @@
 - **Kanal kısayolları:** ⚙ › Genel › Discord kanalları'ndan bir ad ve kanal bağlantısı kaydedilince "oyun kanalına git" denebiliyor. Bağlantıdan yalnız rakam kimlikli bir Discord adresi üretiliyor. Liste sesle değiştirilemiyor.
 - **Discord'un metni okunmuyor:** Discord'un pencere başlığı ve mesajları Lotus'un hiçbir yerinde okunmuyor (UI Automation dahil); pencere listesinde yalnız "Discord" görünüyor. Lotus Discord'a yazı yazamıyor, tuş gönderemiyor (sustur/sağırlaştır kısayolları hariç). Bunu bir kaynak taraması testi denetliyor. "Ekrana bak" dediğinde Discord ekrandaysa onay kartı bunu ayrıca söylüyor: "Ekranda Discord açık; mesajlar da görüntüye girecek."
 
+### Çok adımlı görev
+- "PDF'leri Belgeler\PDF'e taşı, klasörü aç, Spotify'ı duraklat" gibi birden çok eylem tek planla ve tek onayla, sırayla yapılır (en fazla 8 adım).
+- Planda yalnız eylem araçları olabilir: dosya işlemleri, klasör/uygulama/adres/VS Code açma, Spotify ve Discord eylemleri, ses ve medya, not, hatırlatıcı ve alarm. Yazı yazma, tuşa basma, okuma araçları, silme/unutma araçları ve kabuk planda kullanılamaz; böyle bir adım varsa plan baştan reddedilir.
+- Onaydan önce her adım denetlenir: yol kuralları, kaynağın var olup olmadığı, açma kapısı, adres güvenliği. Plan kartında her adımın tam argümanları, denetim sonucu (✓ / ⚠ / ✗) ve toplam etkisi görünür ("3 dosya taşınacak, 1 klasör oluşacak"). Hatalı adım varsa plan hiç çalışmaz.
+- Toplu dosya adımlarında (joker `*.pdf` dahil) dosya kümesi kartta sayı ve ilk adlarla görünür. Çalışırken küme ya da dosyalar değiştiyse görev o adımda durur.
+- Görev arka planda çalışır. HUD'da "Adım 3/6: …" ve Durdur düğmesi görünür; "dur" demek ya da Ctrl+Alt+L de görevi adımlar arasında keser. Adım başına 60 sn, toplamda 3 dakika sınırı var; kendiliğinden yeniden deneme yok.
+- İlk hatada durulur; Lotus yapılan ve yapılmayan adımları söyler. Dosya adımları tek grupta kaydedilir ve hepsi birlikte geri alınabilir.
+- Okunan bir içerikten sonra kurulan planın kartında uyarı çıkar. Deneme modunda plan kurulamaz.
+
 ### Düzeltmeler
 - **Hafıza ve notlar artık yarım kalan bir yazımda kaybolmuyor.** Hafıza, notlar, günlük özetler, hatırlatıcılar, kişilik ve kelime defteri ayarları ile pencere ayarları önce geçici bir dosyaya yazılıyor, sonra eskisinin yerine geçiyor; her dosyanın bir de yedeği (`.bak`) tutuluyor. Dosya bozulursa Lotus artık boş başlayıp üzerine yazmıyor: yedekten açıyor, yedek de bozuksa bozuk dosyayı `.bozuk-<tarih>` adıyla kenara alıyor ve bunu ekranda söylüyor. Silinen bir bilgi ya da not yedekte de kalmıyor.
 

@@ -744,6 +744,9 @@ class Canli:
                 self.kapat_istendi = True
             return
         if sen:
+            from . import gorev
+            if gorev.calisiyor() and gorev.dur_istegi_mi(sen):
+                gorev.durdur()  # çok adımlı görev: çalışan adım bitince durulur (özet [Sistem] mesajıyla gelir)
             self._yeni_komut()  # oturumdaki yeni sesli komut (bu turun araçları bundan sonra çalışır)
             self.arayuz.mesaj("Sen", sen)
             self.gecmis.append(("Sen", sen))

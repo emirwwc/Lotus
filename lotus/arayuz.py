@@ -89,6 +89,11 @@ class Arayuz:
         """Dosya işlemi bitti: "3 dosya taşındı · Geri al" (lotus/dosya_islemleri.py)."""
         print(f"  [{metin} · geri almak için: geri al]")
 
+    def gorev_ilerleme(self, metin) -> None:
+        """Çok adımlı görev (lotus/gorev.py): "Adım 3/6: …" ya da None (bitti)."""
+        if metin:
+            print(f"  [{metin}]")
+
     def kompakt_yap(self, acik: bool) -> str:
         return "Bu modda HUD penceresi yok."
 
@@ -256,6 +261,10 @@ class HudArayuz(Arayuz):
         if not self.kompakt:
             self._js(f"lotus.dosyaBildirimi({json.dumps(str(metin))}, {json.dumps(str(kimlik))})")
 
+    def gorev_ilerleme(self, metin) -> None:
+        """Çok adımlı görev şeridi ("Adım 3/6: …" + Durdur); None gizler. Kompakt görünümde de görünür."""
+        self._js(f"lotus.gorevIlerleme({json.dumps(str(metin) if metin else None)})")
+
     # ---- kompakt mod: ekranın köşesinde, her zaman üstte duran küçük pencere
     # NOT: Boyut/konum/"her zaman üstte" doğrudan Win32 SetWindowPos (ctypes) ile yapılır. pywebview'in
     # on_top özelliği .NET üzerinden pencere iş parçacığı dışından ayarlanıyor ve Python kilidini (GIL)
@@ -366,6 +375,11 @@ class Api:
         """HUD'daki sustur düğmesi."""
         if self._sus is not None:
             self._sus()
+
+    def gorev_durdur(self):
+        """HUD'daki görev şeridinin Durdur düğmesi: çalışan adım bitince durulur."""
+        from . import gorev
+        return {"ok": gorev.durdur()}
 
     def onay(self, kimlik, evet, secimler=None):
         """HUD'daki Gönder / Gönderme düğmeleri (secimler: kartta işaretlenen seçenek anahtarları)."""

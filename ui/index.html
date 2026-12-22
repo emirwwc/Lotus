@@ -385,6 +385,11 @@
   #kDiscordKutu .kdugmeler { flex-wrap: wrap; }
   #kDiscordKutu input { flex: 1 1 140px; min-width: 0; font: inherit; font-size: 12px; padding: 5px 8px; border-radius: 6px;
     border: 1px solid var(--line, rgba(255,255,255,.15)); background: transparent; color: inherit; }
+  #hGorev { position: absolute; left: 14px; right: 14px; top: 14px; z-index: 26; display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px; border-radius: 10px; background: rgba(6, 20, 22, .92); border: 1px solid var(--line); font-size: 12.5px; }
+  #hGorev[hidden] { display: none; }
+  #hGorevMetin { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #hGorevDur { padding: 3px 10px; font-size: 12px; }
   #hBildirim { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 25; display: flex; align-items: center;
     justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 10px; font-size: 12.5px;
     background: #0d2a2a; border: 1px solid rgba(94, 234, 212, .45); box-shadow: 0 6px 24px rgba(0, 0, 0, .6); }
@@ -585,6 +590,7 @@
     <button class="kd" id="kKapat" type="button" style="display:none">Kapat</button>
   </section>
 
+  <div id="hGorev" role="status" aria-live="polite" hidden><span id="hGorevMetin"></span><button id="hGorevDur" type="button">Durdur</button></div>
   <div id="hBildirim" role="status" aria-live="polite" hidden><span id="hBildirimMetin"></span><button id="hGeriAl" type="button">Geri al</button></div>
 
   <form id="form">
@@ -1784,6 +1790,17 @@ $('hGeriAl').onclick = async () => {
   if (r.ok) b.geriAlininca();
 };
 lotus.dosyaBildirimi = (metin, kimlik) => geriAlBildirimi(metin, kimlik, null, 'dosya');
+// Çok adımlı görev (lotus/gorev.py): "Adım 3/6: …" şeridi; null gizler. Durdur çalışan adım bitince keser.
+lotus.gorevIlerleme = (metin) => {
+  const k = $('hGorev');
+  if (!metin) { k.hidden = true; $('hGorevDur').disabled = false; $('hGorevDur').textContent = 'Durdur'; return; }
+  $('hGorevMetin').textContent = metin;
+  k.hidden = false;
+};
+$('hGorevDur').onclick = async () => {
+  const b = $('hGorevDur'); b.disabled = true; b.textContent = 'Durduruluyor…';
+  await hCagir('gorev_durdur');
+};
 function hafizaPaneliKapandi() {
   if (!bildirim || bildirim.tur !== 'dosya') bildirimKapat();  // dosya işlemi bildirimi panelden bağımsız
   hCagir('hafiza_bekleyenleri_uygula');

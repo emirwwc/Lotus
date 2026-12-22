@@ -353,7 +353,27 @@ def _yaz(kayitlar: list) -> None:
     kalici.yaz(_gunluk_yolu(), kayitlar[-KAYIT_SINIRI:], silme=True)
 
 
+_gorev = threading.local()  # çok adımlı görev (lotus/gorev.py): bu iş parçacığındaki işlemler tek grupta
+
+
+class grup:
+    """with dosya_islemleri.grup(kimlik): bu iş parçacığındaki dosya işlemleri aynı grupla günlüğe yazılır;
+    geri_al(kimlik) hepsini birlikte geri alır."""
+
+    def __init__(self, kimlik: str):
+        self.kimlik = kimlik
+
+    def __enter__(self):
+        _gorev.grup = self.kimlik
+        return self
+
+    def __exit__(self, *_):
+        _gorev.grup = None
+        return False
+
+
 def _kaydet(tur: str, ogeler: list, grup: str | None = None) -> str:
+    grup = grup or getattr(_gorev, "grup", None)
     kimlik = uuid.uuid4().hex[:12]
     with _kilit:
         kayitlar = _kayitlar()
@@ -752,7 +772,8 @@ def geri_al_islemi(kimlik: str = "", onay=None) -> str:
         kayitlar = _kayitlar()
         adaylar = [k for k in kayitlar if not k.get("geri_alindi")]
         if kimlik:
-            secilen = [k for k in adaylar if k.get("id") == str(kimlik).strip()]
+            aranan = str(kimlik).strip()
+            secilen = [k for k in adaylar if aranan in (k.get("id"), k.get("grup"))]  # işlem ya da görev grubu
             if not secilen:
                 return Hata("Bu işlem bulunamadı ya da zaten geri alındı (geri al günlüğü 7 gün tutulur).")
         else:

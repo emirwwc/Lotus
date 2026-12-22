@@ -270,6 +270,9 @@ _GUVENLI_ARGUMAN = re.compile(
 # Gözden geçirilmiş, içerik taşımayan (dosya, biçim) çiftleri ve nedenleri
 _LOG_GUVENLI = {
     ("canli.py", "Araç hatası: %s"): "araç adı",
+    ("gorev.py", "Görev: %d adım, %d yapıldı, sonuç: %s, araçlar: %s"):
+        "adım sayısı, sabit sonuç kodu, izin listesindeki araç adları (argüman/yol yok)",
+    ("gorev.py", "Görev reddedildi (izin/biçim): %d adım"): "adım sayısı",
     ("deneme_modu.py", "deneme modu %s: %s: %s"): "niyet adı + hata",
     ("gpu.py", "Ekran kartı denemesi: %s"): "ölçüm sonucu (ms, cihaz)",
     ("kartlar.py", "Kart gösterilemedi: %s"): "kart türü",

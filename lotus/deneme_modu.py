@@ -433,6 +433,10 @@ class Anlayici:
             return Niyet("selam", {"gece": "iyi geceler" in s})
         if re.search(r"\b(tesekkur\w*|sag ?ol\w*|eyvallah|eline saglik)\b", s) and len(s.split()) <= 4:
             return Niyet("tesekkur", {})
+        # çok adımlı görev (1.4.0 adım 15): deneme modunda plan kurulmaz
+        if re.search(r"\b(cok adimli|adim adim (yap|hallet)|gorev plani|plan (kur|yap|olustur|calistir)\w*)", s) \
+                or re.search(r"^(lotus,? )?(once|ilk once|ilk olarak) .+ (sonra|ardindan|daha sonra) .+", s):
+            return Niyet("cok_adimli", {})
         # hafıza paneli, geçmiş konuşmalar, tercihler, "bunu hatırla" (1.4.0 adım 8)
         if re.search(r"\bhafiza (panel|ayar|ekran|sayfa)\w*", s) or re.search(r"\bhafiza paneli\w*", s):
             return Niyet("hafiza_paneli", {})
@@ -981,6 +985,10 @@ class Anlayici:
 
     def _tarayici_cevabi(self, islem: str) -> str:
         return str(self._arac("tarayici_kisayolu", islem))
+
+    def _cok_adimli_cevabi(self) -> str:
+        return ("Çok adımlı görevler için anahtar gerekiyor; deneme modunda plan kuramıyorum. ⚙ ayarlarından Gemini "
+                "anahtarı ekleyebilirsin. İstersen adımları tek tek söyle, yapabildiklerimi yaparım.")
 
     def _calan_cevabi(self) -> str:
         return str(self._arac("calan_sarki"))

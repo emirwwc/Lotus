@@ -7,6 +7,7 @@ Kullanım:
   python main.py --yazi --sessiz   konsolda tamamen yazılı
 """
 import ctypes
+import inspect
 import json
 import logging
 import os
@@ -48,7 +49,7 @@ from lotus.araclar import araclari_olustur  # noqa: E402
 from lotus.arayuz import Api, Arayuz, HudArayuz  # noqa: E402
 from lotus.beyin import Beyin, hata_mesaji  # noqa: E402
 from lotus.hafiza import Hafiza  # noqa: E402
-from lotus import dis_icerik, dosya_islemleri, model_koruma  # noqa: E402
+from lotus import dis_icerik, dosya_islemleri, gorev, model_koruma  # noqa: E402
 from lotus.onay import KonsolOnay, Onay  # noqa: E402
 from lotus.yardimci import kapanis_mi, sistem_mesaji  # noqa: E402
 from lotus.deneme_modu import DenemeYonlendirici  # noqa: E402
@@ -94,7 +95,8 @@ def deneme_secildi() -> bool:
     return bool(arayuz_modulu.hud_ayarlari().get("deneme_secildi"))
 
 
-def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musait=None, deprem_bildir=None):
+def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musait=None, deprem_bildir=None,
+                gorev_bildir=None):
     """Temel araçlar + yetenek modülleri. (araclar, servisler) döndürür; servisler: zamanlayici, takilma, uzun,
     deprem, guncelleme, gpu. takil(durum): Lotus'un kendiliğinden konuşma isteği; musait(): Lotus şu an boşta mı;
     deprem_bildir(metin): deprem bildirimini (aynı kuyruktan) sesli söyletir."""
@@ -129,6 +131,19 @@ def tum_araclar(arayuz, hafiza, onay, hatirlat, sistem: Sistem, takil=None, musa
     ada_gore = {f.__name__: f for f in araclar}
     araclar += gunluk.araclar(ada_gore["saat_ve_tarih"], ada_gore["hava_durumu"], zamanlayici, notlar)
     araclar = [dis_icerik.sar(f, onay) for f in araclar]  # dış içerik kapısı (sınıfı olmayan araç kurulamaz)
+    son = {f.__name__: f for f in araclar}
+
+    def plan_araclari(plan_onayi):
+        """Çok adımlı görev (lotus/gorev.py): plan için araçların AYRI örnekleri. Onay kullananlar plan onayıyla
+        yeniden kurulur; onay kullanmayanların ham hâli alınır. Hepsi plan onayıyla dış içerik kapısından geçer.
+        Bu örnekler modele verilmez."""
+        taze = (dosya_islemleri.araclar(plan_onayi, arayuz) + tarayici.araclar(plan_onayi, arayuz)
+                + spotify.araclar(plan_onayi) + vscode.araclar() + discord.araclar())
+        ortak = [inspect.unwrap(son[ad]) for ad in gorev.ORTAK_ARACLAR if ad in son]
+        return {f.__name__: dis_icerik.sar(f, plan_onayi) for f in taze + ortak if f.__name__ in gorev.IZINLI}
+
+    araclar += [dis_icerik.sar(f, onay) for f in gorev.araclar(
+        onay, arayuz, plan_araclari, gorev_bildir or (lambda ozet: arayuz.bilgi(ozet)))]
     return araclar, SimpleNamespace(zamanlayici=zamanlayici, takilma=takilma, uzun=uzun, deprem=deprem,
                                     guncelleme=guncelleme, gpu=gpu_indirici)
 
@@ -175,6 +190,11 @@ def korumali_araclar(araclar):
     """İki kez çalışma koruması: bütün beyinler (Live, klasik, Groq) aynı sarılmış araçları kullanır."""
     kayit = KomutKaydi()
     return [kayit.sar(zaman.sureli(f)) for f in araclar], kayit
+
+
+def gorev_ozeti_sozlu(ozet: str) -> str:
+    """Beyin cevap veremezse görev özeti yapay zekâsız söylenir: model talimatı cümlesi atılır."""
+    return str(ozet).split(" Bunu kullanıcıya kısaca söyle")[0].split(" Dosya adımları tek grupta.")[0]
 
 
 def yazi_modu(sessiz: bool) -> None:
@@ -274,7 +294,8 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         araclar, servis = tum_araclar(
             arayuz, hafiza, onay, hatirlat, sistem,
             takil=lambda d: api._kuyruk.put(("takilma", d)), musait=lambda: musait(),
-            deprem_bildir=lambda m: api._kuyruk.put(("deprem", m)))
+            deprem_bildir=lambda m: api._kuyruk.put(("deprem", m)),
+            gorev_bildir=lambda ozet: api._kuyruk.put(("gorev", ozet)))
         araclar, komut_kaydi = korumali_araclar(araclar)
         kulak = Kulak(agiz, arayuz)
         api._kulak = kulak
@@ -335,6 +356,10 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
     gorme.konusuyor_mu = lambda: konusuyor_mu() or onay.bekliyor  # Lotus konuşurken duraklama sayacı işlemez
 
     def kisayol() -> None:
+        if gorev.durdur():  # çok adımlı görev çalışıyorsa Ctrl+Alt+L önce onu (adımlar arasında) keser
+            if konusuyor_mu():
+                sus()
+            return
         if konusuyor_mu():
             sus()
         else:
@@ -387,6 +412,9 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
             if not metin or (komut[0] == "takilma" and (durum.gemini_beklemede() or gorme.etkin() is not None)):
                 return "yok"  # kendiliğinden takılmalar yedek beynin kotasını harcamasın; kamera açıkken de yapılmaz
         else:
+            if gorev.calisiyor() and gorev.dur_istegi_mi(komut) and gorev.durdur():
+                agiz.soyle("Tamam, görevi durduruyorum; çalışan adım bitince duracak.")
+                return "yok"
             metin, kullanici = komut or SADECE_AD, komut
             durum.kullanici_sozu = komut or ""
             gorme.surdur()  # duraklatılmış kamera gönderimi sürer
@@ -415,9 +443,10 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
             sus()
             return "deneme"
         if sonuc.yol == "hata" and isinstance(komut, tuple):
-            if komut[0] not in ("hatirlatma", "deprem"):
+            if komut[0] not in ("hatirlatma", "deprem", "gorev"):
                 return "yok"  # kullanıcı bir şey sormadı: kendiliğinden hata mesajı söyleme
-            cevap = f"Hatırlatma: {komut[1]}" if komut[0] == "hatirlatma" else komut[1]  # bilgi yine söylensin
+            cevap = {"hatirlatma": f"Hatırlatma: {komut[1]}",
+                     "gorev": gorev_ozeti_sozlu(komut[1])}.get(komut[0], komut[1])  # bilgi yine söylensin
         if kullanici and not canli:
             gecmis.append(("Sen", kullanici))
         gecmis.append(("Lotus", cevap))

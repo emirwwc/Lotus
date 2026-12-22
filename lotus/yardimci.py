@@ -190,6 +190,8 @@ def sistem_mesaji(olay: tuple):
                 "Kişilik modun ne olursa olsun şaka ya da espri yapma, abartma; hasar, artçı ya da yeni deprem "
                 "tahmini yapma. Bilgide «Kandilli'ye göre» gibi bir kaynak yazıyorsa onu da söyle. "
                 "Gerekirse resmî açıklamaları AFAD'dan takip etmesini söyle.")
+    if tur == "gorev":
+        return "[Sistem] Kullanıcının onayladığı çok adımlı görev bitti (sen başlatmıştın). " + str(ayrinti)
     if tur == "takilma":
         return ("[Sistem] Kullanıcı bir şey sormadı; sen kendiliğinden konuşuyorsun. Durum: " + ayrinti
                 + " Kişiliğine uygun, en fazla iki cümle söyle; ısrarcı olma.")
