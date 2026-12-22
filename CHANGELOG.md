@@ -1,8 +1,24 @@
 # Değişiklikler
 
-## Yayımlanmamış
+## 1.4.0 — 22 Aralık 2026
 
-### Güvenlik (davranış değişikliği)
+### Kısaca
+- **Akıllı hafıza ve hafıza paneli:** Lotus bilgileri ve tercihleri ayrı tutuyor, aynı şeyi iki kez kaydetmiyor, gerektiğinde hafızasında arıyor. ⚙ › Hafıza'da her şeyi görüp düzenleyebilir, silebilir, geri alabilirsin.
+- **Daha iyi arama:** "Geçen hafta ne konuşmuştuk", "kediden bahsetmiştik" gibi sorular Türkçe ekleri ve tarihleri anlayan hızlı bir aramayla cevaplanıyor.
+- **Gerçek unutma:** "Pamuk'u unut" önce neyin silineceğini gösteriyor; unutulan bilgi hiçbir yoldan geri gelmiyor. "Her şeyi unut" ve "son söylediğimi unut" da var.
+- **Dosya işlemleri ve geri al:** Taşıma, kopyalama, yeniden adlandırma, klasör oluşturma ve Geri Dönüşüm Kutusu'na atma; her işlem geri alınabiliyor. Kalıcı silme yok.
+- **Uygulamalar:** Tarayıcıda adres açma ve sekmeye geçme, Spotify denetimi, Discord'da sustur/sağırlaştır ve kanal kısayolları (mesaj okuma ve gönderme yok), VS Code'da proje açma.
+- **Çok adımlı görevler:** Birden çok eylem tek planla, tek onayla sırayla yapılıyor; istediğin an durdurulabiliyor, dosya adımları birlikte geri alınabiliyor.
+- **Terminal kapısı:** Lotus hiçbir yoldan komut istemi, PowerShell ya da betik çalıştırmıyor.
+
+### Davranış değişiklikleri
+Önceki sürümden farklı çalışan şeyler (ayrıntılar aşağıdaki bölümlerde):
+- **Dosya arama artık yalnız izinli klasörlerde.** Masaüstü, Belgeler, İndirilenler, Resimler, Müzik, Videolar ve OneDrive dışındaki bir klasörü (ör. `D:\Projeler`) kullanmak için onu ⚙ › Genel › **İzinli klasörler**'e ekle. Dosya arama artık bütün `D:` sürücüsünü taramıyor.
+- **Komut istemi ve PowerShell açılmıyor.** Windows Terminal, PowerShell ISE ve hedefi bunlardan biri olan kısayollar da açılmıyor; `.exe`, `.bat`, `.ps1` gibi program ve betik dosyaları hiçbir araçla açılmıyor.
+- **Dosya Gezgini'ne, Görev Yöneticisi'ne, Çalıştır kutusuna ve Başlat araması ile terminal pencerelerine yazı yazılmıyor, tuş basılmıyor.** Win+R ve Win+X basılmıyor.
+- **"Windows ile açılsın" artık kayıt defterindeki Run anahtarıyla çalışıyor.** Eski Başlangıç klasörü kısayolu kendiliğinden taşınıyor; ayar ⚙ ayarlarında bir kutu.
+
+### Güvenlik
 - **Lotus artık hiçbir yoldan terminal açmıyor.** Komut istemi, PowerShell, Windows Terminal ve PowerShell ISE açılmıyor. Benzer bir ad söylendiğinde ya da hedefi bunlardan biri ya da bir betik dosyası olan Başlat menüsü kısayollarında da açılmıyor. Lotus "Bunu güvenlik nedeniyle açmıyorum" diyor.
 - **Yazı yazma ve tuşa basma** artık konsol ve terminal pencerelerine, Çalıştır kutusuna, Başlat menüsü aramasına, Dosya Gezgini'ne ve Görev Yöneticisi'ne yapılmıyor; bu pencerelerden komut çalıştırılabiliyordu. Win+R ve Win+X basılmıyor. Windows tuşlu bir kısayoldan sonra başka tuş basılmıyor.
 - **Program ve betik dosyaları açılmıyor:** `.exe`, `.bat`, `.cmd`, `.ps1`, `.vbs`, `.js`, `.msi`, `.lnk`, `.reg` gibi dosyaları Lotus hiçbir araçla açmıyor ve çalıştırmıyor. Tarayıcıda yalnız `http`/`https` adresleri açılıyor.
@@ -25,12 +41,14 @@
 - **"Hakkımda ne biliyorsun":** Hafızadaki her şey ekranda bir kartta gösteriliyor (sesli okunmuyor). Unutma komutları deneme modunda da çalışıyor.
 - Onay kartlarında artık işaretlenebilen seçenekler var; hepsi varsayılan kapalı ve sesli "evet" onları işaretlemiyor.
 
-### Arama
-- **Geçmiş araması Türkçe biliyor:** "kitap" artık "kitabı öner"i, "koşmak" "koşuya çıkacağım"ı, "kediden" "kedim"i buluyor (ekler ve ünsüz yumuşaması). Birden çok kelimeli sorularda kelimelerden biri geçen sonuçlar da geliyor ve en ilgili 10 sonuç gün ve saatiyle sıralanıyor.
+### Hafıza paneli
 - **⚙ › Hafıza paneli:** Ayarlarda yeni bir Hafıza sekmesi var. Bilgiler ve Tercihler ayrı listelerde; her kaydın tarihi ve nereden geldiği (sen söyledin / onayladığın dış içerik) yazıyor. Kayıtlar düzenlenip silinebiliyor; düzenlenen bilginin eski hali unutulmuş sayılıyor. Konuşma kayıtları günlere göre listeleniyor; bir güne tıklayınca satırları açılıyor, tek bir satır ya da bütün gün silinebiliyor. Unutulan satırların metni gösterilmiyor; yerlerinde soluk bir "— unutulan bir satır —" ve tamamen silmek için bir Sil düğmesi var. Lotus'un cevapları konuşma görünümünde girintili. Arama kutusu doluyken yalnız sonuçlar görünüyor; sonuçta tür ve tarih yazıyor, tıklayınca o güne gidiliyor. Tek bir kaydı ya da satırı silmek ve düzenlemek ek onay istemiyor; öğe listeden hemen kalkıyor ve altta 6 saniye "Geri al" çıkıyor. İşlem süre dolunca, panel kapanınca ya da Lotus kapanırken uygulanıyor; geri alınırsa hiçbir iz kalmıyor. Hepsini silme, gün silme ve en alttaki "Tehlikeli işlemler" bölümündeki "Her şeyi unut" önce onay istiyor. Uzun listeler sayfa sayfa yükleniyor, panel klavyeyle gezilebiliyor.
 - **"Hafıza panelini aç"** dendiğinde ⚙ › Hafıza açılıyor (anahtarlı modda da).
 - **Deneme modunda hafıza:** "dün ne konuştuk", "geçen hafta ne konuşmuştuk" gibi sorular o günlerin konuşmalarından cevaplanıyor; "tercihlerim neler" ve "bana nasıl hitap ediyorsun" kayıtlı tercihleri söylüyor. "Bunu hatırla", "aklında tut" denince Lotus deneme modunda kaydedemediğini dürüstçe söylüyor. "Şunu unutma: …" artık yanlışlıkla bir silme isteği sayılmıyor.
 - **Windows ile açılsın** artık ayarlarda bir kutu; durumu Windows'un başlangıç ayarından okuyor.
+
+### Arama
+- **Geçmiş araması Türkçe biliyor:** "kitap" artık "kitabı öner"i, "koşmak" "koşuya çıkacağım"ı, "kediden" "kedim"i buluyor (ekler ve ünsüz yumuşaması). Birden çok kelimeli sorularda kelimelerden biri geçen sonuçlar da geliyor ve en ilgili 10 sonuç gün ve saatiyle sıralanıyor.
 - **Hafıza araması da aynı yoldan geçiyor:** "hatırlıyor musun" soruları konuşma aramasıyla aynı kök bulucuyu ve sıralamayı kullanıyor. Bir şey bulunamazsa Lotus bir kez başka kelimelerle yeniden arıyor, yine yoksa bilmediğini söylüyor.
 - **Tarihle arama:** "dün", "geçen hafta", "bu ay", "geçen ay", "Kasım'da", "3 gün önce" gibi ifadeler tarih süzgecine çevriliyor.
 - **Özetler ve hafıza da aranıyor;** her sonucun türü yazıyor (konuşma, günlük özet, hafıza). Okunan bir içerikten gelen satırlar "dış içerik" diye işaretleniyor. 90 günlük sınır kalktı.

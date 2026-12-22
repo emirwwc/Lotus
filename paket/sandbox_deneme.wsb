@@ -4,6 +4,7 @@
   - dist\Lotus Sandbox'a SALT OKUNUR bağlanır (C:\LotusSaltOkunur); Sandbox içinden asıl pakete yazılamaz.
   - Açılışta masaüstüne yazılabilir bir kopya alınır (kullanıcının zipten çıkardığı klasör gibi) ve Lotus.exe'ye
     "internetten indirildi" işareti (Zone.Identifier, ZoneId=3) eklenir: SmartScreen uyarısı gerçekteki gibi çıksın.
+  - dist (eski sürüm zip'leri, güncelleme yolu denemesi için) C:\LotusDist olarak SALT OKUNUR bağlanır.
   - Mikrofon açık, ağ açık, ekran kartı kapalı (ekran kartsız, temiz bir kullanıcı bilgisayarı).
   - HostFolder mutlak yol olmalı; proje başka bir yerdeyse aşağıdaki yolu değiştir.
 -->
@@ -18,6 +19,11 @@
     <MappedFolder>
       <HostFolder>D:\Projeler\Lotus\dist\Lotus</HostFolder>
       <SandboxFolder>C:\LotusSaltOkunur</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>D:\Projeler\Lotus\dist</HostFolder>
+      <SandboxFolder>C:\LotusDist</SandboxFolder>
       <ReadOnly>true</ReadOnly>
     </MappedFolder>
   </MappedFolders>

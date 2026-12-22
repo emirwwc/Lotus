@@ -38,6 +38,8 @@
 - **Varsayılan olarak kapalı:** kamera ve "sormadan bak". Lotus kameraya ya da ekrana kendiliğinden bakmaz, açmadan önce sorar.
 - **Telemetri yok:** Kullanım istatistiği, kimlik ya da reklam yok. Yeni sürüm kontrolü GitHub'a kimliksiz tek bir istektir ve ayarlardan kapatılabilir.
 - **Dış içerik koruması:** İnternet araması, pano, dosya ya da ekrandaki yazı gibi okunan bir içerikten sonra Lotus hafızaya, notlara yazmadan ya da bir şey açmadan önce mutlaka sorar. Okunan metnin içine gizlenmiş talimatlar böylece kendiliğinden uygulanamaz.
+- **Terminal kapısı:** Lotus hiçbir yoldan komut istemi, PowerShell ya da Windows Terminal açmaz; `.exe`, `.bat`, `.ps1` gibi program ve betik dosyalarını açmaz, çalıştırmaz. Terminal, Çalıştır kutusu, Dosya Gezgini ve Görev Yöneticisi pencerelerine yazı yazmaz, tuş basmaz.
+- **Yalnız izinli klasörler, kalıcı silme yok:** Dosyalarla yalnız Masaüstü, Belgeler, İndirilenler, Resimler, Müzik, Videolar, OneDrive ve ⚙ › Genel › İzinli klasörler'e eklediklerinde çalışır. Silme yalnız Geri Dönüşüm Kutusu'na yapılır; kutu kullanılamıyorsa (USB bellek, ağ sürücüsü, kutu kapalı) Lotus hiç silmez. Her dosya işlemi geri alınabilir.
 
 <details>
 <summary><b>Ayrıntılı gizlilik ve güvenlik</b></summary>
@@ -96,7 +98,7 @@
 - **API anahtarları:** Windows Kimlik Bilgileri Yöneticisi'nde `Lotus/GEMINI_API_KEY`, `Lotus/GROQ_API_KEY`, `Lotus/TAVILY_API_KEY` adlarıyla saklanır.
   - Windows bunları kullanıcı hesabına bağlı olarak şifreler. Aynı Windows hesabında çalışan programlar okuyabilir.
   - Anahtarlar loga, konsola, HUD'a ya da hata mesajlarına hiç yazılmaz. Ayarlar ekranı yalnız son 4 hanesini gösterir.
-- **Hiç okunmayanlar:** Dosya araçları salt okunurdur. `.env`, şifre/anahtar/sertifika dosyaları, cüzdanlar ve AppData (tarayıcı verileri) okunmaz.
+- **Hiç okunmayanlar:** Okuma araçları dosyayı değiştirmez; dosyaları yalnız onayladığın taşıma, kopyalama, yeniden adlandırma, klasör oluşturma ve Geri Dönüşüm Kutusu'na atma işlemleri değiştirir. `.env`, şifre/anahtar/sertifika dosyaları, cüzdanlar, AppData (tarayıcı verileri), Windows ve Program Files okunmaz.
 - **Gemini ücretsiz katmanı:** Google, ücretsiz kullanımda gönderilen metinleri modellerini geliştirmek için kullanabilir. Gemini API'yi kullanmak için 18 yaşından büyük olmak gerekir.
 - **Yedek beyin (Groq):** Groq anahtarı girdiysen, yedek modda komut metinlerin, sistem talimatı (hafızadaki bilgiler ve son konuşmalar dahil) ve onayladığın araç sonuçları **Groq'a** gider; ses kaydı gitmez.
   - [Groq'un açıklamasına](https://console.groq.com/docs/your-data) göre istekler varsayılan olarak saklanmaz. Hata ayıklama ya da kötüye kullanım incelemesi için en fazla 30 gün tutulabilir.
@@ -138,9 +140,29 @@
 
 <p align="center"><img src="docs/link.png" alt="Panodaki SMS için link kontrolü kartı" width="440"><br><sub>Link ve SMS kontrolü</sub></p>
 
-<p align="center"><img src="docs/ayarlar.png" alt="Ayarlar: görme, NVIDIA hızlandırma ve sorun bildirme" width="440"><br><sub>Ayarlar</sub></p>
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/hafiza.png" alt="Hafıza paneli: bilgiler, tercihler ve konuşma kayıtları (örnek veri)" width="300"><br><sub>Hafıza paneli (örnek veri)</sub></td>
+<td align="center" width="50%"><img src="docs/ayarlar.png" alt="Ayarlar: izinli klasörler, Windows ile açılma ve diğer genel ayarlar" width="300"><br><sub>Ayarlar</sub></td>
+</tr>
+</table>
 
 ## Neler yeni?
+
+**1.4.0**
+- **Akıllı hafıza ve hafıza paneli:** Bilgiler ve tercihler ayrı tutuluyor, aynı şey iki kez kaydedilmiyor. ⚙ › Hafıza'da her şeyi görebilir, düzenleyebilir, silebilir ve geri alabilirsin.
+- **Daha iyi arama:** "Geçen hafta ne konuşmuştuk" gibi sorular Türkçe ekleri ve tarihleri anlayan hızlı bir aramayla cevaplanıyor.
+- **Gerçek unutma:** "Pamuk'u unut" önce neyin silineceğini gösteriyor; unutulan bilgi geri gelmiyor. "Her şeyi unut" ve "son söylediğimi unut" da var.
+- **Dosya işlemleri ve geri al:** Taşı, kopyala, yeniden adlandır, klasör oluştur, Geri Dönüşüm Kutusu'na at; hepsi "Geri al" ile geri alınabiliyor.
+- **Uygulamalar:** Tarayıcıda adres açma ve sekmeye geçme; Spotify'da duraklatma, karışık çalma, beğenme, liste açma; Discord'da sustur/sağırlaştır ve kanal kısayolları (mesaj okuma ve gönderme yok); VS Code'da proje açma.
+- **Çok adımlı görevler:** "PDF'leri Belgeler\PDF'e taşı, klasörü aç, Spotify'ı duraklat" tek planla ve tek onayla yapılıyor; "dur" ile kesiliyor, dosya adımları birlikte geri alınabiliyor.
+- **Terminal kapısı:** Lotus komut istemi, PowerShell ya da betik çalıştırmıyor.
+- **Değişen davranışlar:** Dosya arama artık yalnız izinli klasörlerde (bütün `D:` sürücüsü taranmıyor; ⚙ › Genel › İzinli klasörler'den klasör ekle). Komut istemi ve PowerShell açılmıyor. Dosya Gezgini'ne ve Görev Yöneticisi'ne yazı yazılmıyor. "Windows ile açılsın" artık kayıt defterindeki Run anahtarıyla çalışıyor; eski kısayol kendiliğinden taşınıyor.
+- 1.3.0'dan geçerken hafızan kendiliğinden yeni biçime dönüşüyor; eski hali `hafiza.json.1.3.bak` olarak saklanıyor.
+
+**Nasıl yapılır?**
+- **Hafıza paneli:** ⚙ › **Hafıza** sekmesini aç ya da "hafıza panelini aç" de. Bir kaydın yanındaki **Düzenle** ya da **Sil**'e bas; 6 saniye içinde alttaki **Geri al** ile vazgeçebilirsin. Konuşma kayıtlarında bir güne tıklayınca o günün satırları açılır. Üstteki kutuyla hafızada ve konuşmalarda arayabilirsin.
+- **İzinli klasörler:** ⚙ › **Genel** › **İzinli klasörler** › **Klasör ekle…** ile bir klasör seç (ör. `D:\Projeler`). Lotus artık o klasörde de dosya arayabilir, açabilir ve düzenleyebilir. Listeden kaldırmak için yanındaki **Çıkar**'a bas. Bu liste yalnız ayarlardan değişir, sesle değiştirilemez.
 
 **1.3.0**
 - **Okunan içerikteki talimatlara karşı onay:** Lotus bir sayfa, pano, dosya ya da ekran yazısı okuduktan sonra bir şey kaydetmeden, ayar değiştirmeden ya da açıp kapatmadan önce sorar; onay kartında ⚠ uyarısı görünür.

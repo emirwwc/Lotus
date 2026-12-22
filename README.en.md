@@ -41,6 +41,8 @@ Say “Lotus” and talk in Turkish: it chats, runs your computer and remembers 
 - **Off by default:** The camera and "look without asking". Lotus never looks at the camera or screen on its own and asks before turning them on.
 - **No telemetry:** No usage statistics, IDs or ads. The update check is a single anonymous request to GitHub and can be turned off in settings.
 - **Protection against outside content:** After reading content such as a web search, the clipboard, a file or text on screen, Lotus always asks before writing to memory or notes or opening anything. Instructions hidden in that text can't run on their own.
+- **Terminal gate:** Lotus never opens Command Prompt, PowerShell or Windows Terminal, and never opens or runs program or script files such as `.exe`, `.bat` or `.ps1`. It doesn't type or press keys in terminal windows, the Run box, File Explorer or Task Manager.
+- **Allowed folders only, no permanent deletion:** Lotus works with files only in Desktop, Documents, Downloads, Pictures, Music, Videos, OneDrive and the folders you add under ⚙ › General › Allowed folders. Deleting only moves things to the Recycle Bin; where the Recycle Bin can't be used (USB drive, network drive, Recycle Bin turned off) Lotus doesn't delete at all. Every file operation can be undone.
 
 <details>
 <summary><b>Privacy and security in detail</b></summary>
@@ -99,7 +101,7 @@ Say “Lotus” and talk in Turkish: it chats, runs your computer and remembers 
 - **API keys:** Stored in Windows Credential Manager as `Lotus/GEMINI_API_KEY`, `Lotus/GROQ_API_KEY` and `Lotus/TAVILY_API_KEY`.
   - Windows encrypts them for your user account. Programs running under the same Windows account can read them.
   - Keys are never written to the log, console, window or error messages. The settings screen shows only the last 4 characters.
-- **Never read:** File tools are read-only. `.env`, password/key/certificate files, wallets and AppData (browser data) are never read.
+- **Never read:** Reading tools never change files; files change only through the move, copy, rename, new folder and Recycle Bin operations you approve. `.env`, password/key/certificate files, wallets, AppData (browser data), Windows and Program Files are never read.
 - **Gemini free tier:** On the free tier, Google may use the text sent to improve its models. You must be over 18 to use the Gemini API.
 - **Backup brain (Groq):** If you've added a Groq key, in backup mode your command text, the system instructions (including memory and recent conversations) and tool results you approve go to **Groq**; no audio is sent.
   - According to [Groq's documentation](https://console.groq.com/docs/your-data), requests aren't stored by default. They may be kept for up to 30 days for debugging or abuse review.
@@ -141,9 +143,29 @@ Say “Lotus” and talk in Turkish: it chats, runs your computer and remembers 
 
 <p align="center"><img src="docs/link.png" alt="Link check card for an SMS on the clipboard" width="440"><br><sub>Link and SMS check</sub></p>
 
-<p align="center"><img src="docs/ayarlar.png" alt="Settings: vision, NVIDIA acceleration and issue reports" width="440"><br><sub>Settings</sub></p>
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/hafiza.png" alt="Memory panel: facts, preferences and conversation logs (sample data)" width="300"><br><sub>Memory panel (sample data)</sub></td>
+<td align="center" width="50%"><img src="docs/ayarlar.png" alt="Settings: allowed folders, start with Windows and other general settings" width="300"><br><sub>Settings</sub></td>
+</tr>
+</table>
 
 ## What's new?
+
+**1.4.0**
+- **Smarter memory and a memory panel:** facts and preferences are kept apart and nothing is saved twice. Under ⚙ › Memory you can see, edit, delete and undo everything.
+- **Better search:** questions like "what did we talk about last week" are answered by a fast search that understands Turkish suffixes and dates.
+- **Real forgetting:** "Pamuk'u unut" first shows what will be deleted, and forgotten facts don't come back. "Forget everything" and "forget what I just said" are there too.
+- **File operations with undo:** move, copy, rename, create folders and send to the Recycle Bin; all of it can be undone.
+- **Apps:** open addresses and switch tabs in the browser; pause, shuffle, like and open playlists in Spotify; mute/deafen and channel shortcuts in Discord (no reading or sending messages); open projects in VS Code.
+- **Multi-step tasks:** "move the PDFs to Documents\PDF, open the folder and pause Spotify" runs as one plan with a single approval; saying "dur" stops it, and the file steps can be undone together.
+- **Terminal gate:** Lotus doesn't run Command Prompt, PowerShell or scripts.
+- **Changed behavior:** file search now covers only allowed folders (it no longer scans the whole `D:` drive; add folders under ⚙ › General › Allowed folders). Command Prompt and PowerShell don't open. Lotus no longer types into File Explorer or Task Manager. "Start with Windows" now uses the Run registry key; the old shortcut is moved over automatically.
+- When you update from 1.3.0, your memory is converted automatically; the old file is kept as `hafiza.json.1.3.bak`.
+
+**How to**
+- **Memory panel:** open ⚙ › **Hafıza** (Memory) or say "hafıza panelini aç". Use **Düzenle** (Edit) or **Sil** (Delete) next to an entry; **Geri al** (Undo) at the bottom brings it back within 6 seconds. Click a day under conversation logs to see its lines. The box at the top searches memory and conversations.
+- **Allowed folders:** go to ⚙ › **Genel** (General) › **İzinli klasörler** (Allowed folders) › **Klasör ekle…** (Add folder) and pick a folder (e.g. `D:\Projeler`). Lotus can then search, open and organize files there too. Remove one with **Çıkar** (Remove) next to it. The list can only be changed in settings, not by voice.
 
 **1.3.0**
 - **Approval against instructions hidden in content Lotus reads:** after reading a web page, the clipboard, a file or on-screen text, Lotus asks before saving anything, changing a setting or opening/closing something; the approval card shows a ⚠ warning.

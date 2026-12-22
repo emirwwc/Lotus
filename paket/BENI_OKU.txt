@@ -36,6 +36,23 @@ KULLANIM
 - "Lotus, Windows açılınca başla" dersen bilgisayar açılınca kendiliğinden başlar.
 
 
+NELER YENİ? (1.4.0)
+- Hafıza paneli: ⚙ (Ayarlar) > "Hafıza" sekmesinde Lotus'un hatırladığı her şeyi görebilir,
+  düzenleyebilir, silebilirsin. Silince 6 saniye boyunca alttaki "Geri al" ile vazgeçebilirsin.
+  Ya da "hafıza panelini aç" de.
+- Daha iyi arama ve gerçek unutma: "geçen hafta ne konuşmuştuk", "Pamuk'u unut", "her şeyi unut".
+- Dosya işlemleri: taşı, kopyala, yeniden adlandır, klasör oluştur, Geri Dönüşüm Kutusu'na at;
+  "geri al" de, son işlem geri alınır. Kalıcı silme yok.
+- Tarayıcı, Spotify, Discord (mesaj okuma/gönderme yok) ve VS Code komutları.
+- Çok adımlı görevler: birkaç işi tek onayla yaptırabilirsin; "dur" deyince durur.
+- Değişenler:
+  - Lotus dosyalarla yalnız izinli klasörlerde çalışır: Masaüstü, Belgeler, İndirilenler, Resimler,
+    Müzik, Videolar, OneDrive. Başka bir klasör için: ⚙ > Genel > "İzinli klasörler" > "Klasör ekle...".
+  - Komut istemi ve PowerShell açılmaz; Dosya Gezgini'ne ve Görev Yöneticisi'ne yazı yazılmaz.
+  - "Windows ile açılsın" artık ⚙ ayarlarında bir kutu.
+- 1.3.0'dan geçiyorsan hafızan kendiliğinden dönüştürülür, eski hali yedek olarak saklanır.
+
+
 GİZLİLİK (KISACA)
 - Bilgisayarında kalır: "Lotus" kelimesinin yakalanması ve sesinin yazıya dökülmesi, hafıza,
   konuşma geçmişi, notlar ve ayarlar (%APPDATA%\Lotus). Anahtarların Windows Kimlik Bilgileri
@@ -47,6 +64,9 @@ GİZLİLİK (KISACA)
 - Kamera ve "sormadan bak" varsayılan olarak kapalıdır. Lotus kameraya ya da ekrana
   kendiliğinden bakmaz, açmadan önce sorar.
 - Telemetri yok. Yeni sürüm kontrolü GitHub'a kimliksiz tek bir istektir; ayarlardan kapatılabilir.
+- Terminal kapısı: Lotus komut istemi, PowerShell ya da betik dosyası (.bat, .ps1, .exe...) çalıştırmaz.
+- Silme yalnız Geri Dönüşüm Kutusu'na yapılır; kutu kullanılamıyorsa (USB bellek, ağ sürücüsü)
+  Lotus hiç silmez.
 Ayrıntılar: https://github.com/emirwwc/Lotus#gizlilik
 
 

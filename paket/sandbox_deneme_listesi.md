@@ -1,6 +1,8 @@
-# Lotus · Windows Sandbox deneme listesi (1.1.0 ve sonrası; son güncelleme 1.3.0)
+# Lotus · Windows Sandbox deneme listesi (1.1.0 ve sonrası; son güncelleme 1.4.0)
 
 Hazırlık: `paket\BENI_OKU.txt` → "GELISTIRICI: WINDOWS SANDBOX DENEMESI". Sandbox'ı `paket\sandbox_deneme.wsb` ile aç, masaüstünde **Lotus** klasörü belirince başla. Sandbox'ın ekran kartı yok, temiz bir kullanıcı bilgisayarı gibidir.
+
+**1.4.0 için:** Güncelleme yolunu (6d-a) denemek istiyorsan masaüstündeki **Lotus**'u (1.4.0) 1. adımdan ÖNCE açma; önce 6d-a'daki 1.3.0 adımlarını yap, sonra 1. adımdan devam et. `dist` klasörü Sandbox'ta `C:\LotusDist` olarak salt okunur bağlıdır (`Lotus-1.3.0.zip` orada).
 
 Her satırda bir kutu var: geçerse `[x]`. Geçmezse yanına ne gördüğünü yaz ve 11. adımdaki sorun raporunu sakla.
 
@@ -112,11 +114,91 @@ Normal modda (Gemini anahtarıyla) yap. Mikrofon adımları için Lotus'u kapat�
 | [ ] | `lotus.log`'da ara (Ctrl+F) | `WDAGUtilityAccount` YOK; dosya yolu `~\Desktop\talimat.txt` gibi. "4821", "4111", "0532" YOK. |
 | [ ] | Biraz bekleyip (ya da Canlı modda sohbet bitince) "Lotus, not al: süt al" | Onay kartı ÇIKMAZ, not doğrudan alınır (koruma süresi bitti). |
 
+### 6d. 1.4.0: güncelleme yolu, hafıza paneli, dosya işlemleri, çok adımlı görev, terminal kapısı
+
+**a) Güncelleme yolu (1.3.0 → 1.4.0).** Masaüstündeki 1.4.0'ı henüz açmadan yap.
+
+| | Söyle / yap | Beklenen |
+|---|---|---|
+| [ ] | `C:\LotusDist\Lotus-1.3.0.zip`'i masaüstüne `Lotus130` klasörüne çıkar, içindeki `Lotus.exe`'yi aç, Gemini anahtarını gir | 1.3.0 açılır (⚙ › Sorun raporunda sürüm 1.3.0). |
+| [ ] | "Lotus, şunu hatırla: kedimin adı Pamuk" ve "Lotus, şunu hatırla: annemin doğum günü 14 Mart" | İki bilgi kaydedilir. |
+| [ ] | "Lotus, bana kısa cevap ver, bunu hatırla" | Tercih kaydedilir. |
+| [ ] | "Lotus, not al: süt al" | Not alınır. |
+| [ ] | "Lotus, kapan" | 1.3.0 kapanır. `%APPDATA%\Lotus\veri\hafiza.json` var. |
+| [ ] | Masaüstündeki **Lotus** › `Lotus.exe` (1.4.0) | Kurulum ekranı ÇIKMAZ (anahtar ve ayarlar aynı). Çökme yok. |
+| [ ] | `%APPDATA%\Lotus\veri` klasörüne bak | `hafiza.json.1.3.bak` VAR (bir kez). `arama.db` VAR (arama dizini kuruldu). |
+| [ ] | ⚙ › **Hafıza** › Bilgiler | Pamuk, doğum günü ve "kısa cevap" kayıtlarının üçü de **Bilgiler**'de (1.3.0'da tercih ayrımı yoktu; dönüşen kayıtlar bilgi olur). Her birinde 1.3.0'daki tarih ve "Sen söyledin". Kayıt kaybı yok. |
+| [ ] | 1.4.0'da "Lotus, bana kısa cevap ver" | Yeni tercih **Tercihler**'e girer. |
+| [ ] | "Lotus, kedimin adını hatırlıyor musun" | "Pamuk" der. |
+| [ ] | "Lotus, notlarımı oku" | "süt al" var. |
+| [ ] | ⚙ › Hafıza › arama kutusuna "kedi" yaz | Hafıza kaydı ve o günün konuşma satırı sonuçta; türü ve tarihi yazıyor. |
+
+**b) Hafıza paneli**
+
+| | Söyle / yap | Beklenen |
+|---|---|---|
+| [ ] | Bir bilgide **Sil** | Kayıt listeden hemen kalkar, altta 6 sn **Geri al** çıkar. **Geri al**'a bas: kayıt geri gelir. |
+| [ ] | Yine **Sil**, 6 sn bekle | Kayıt kalıcı olarak silinir; "Lotus, hakkımda ne biliyorsun"da YOK. |
+| [ ] | Bir bilgide **Düzenle**, metni değiştir, kaydet | Yeni metin görünür; eski metin aramada çıkmaz. |
+| [ ] | **Konuşma kayıtları** › bugüne tıkla | O günün satırları açılır; Lotus'un cevapları girintili. Bir satırı **Sil** + **Geri al** çalışır. |
+| [ ] | Arama kutusuna "geçen hafta" ya da "süt" yaz | Yalnız sonuçlar görünür; birine tıklayınca o güne gidilir. |
+| [ ] | En alttaki **Tehlikeli işlemler** › **Her şeyi unut** | Önce "Her şey unutulsun mu? (geri alınamaz)" kartı, ⚠ DİKKAT uyarısı ve kaç bilgi/tercih silineceği. "Konuşma kayıtlarını ve günlük özetleri de sil" kutusu varsayılan KAPALI. **Hayır** de: hiçbir şey silinmez. |
+| [ ] | "Lotus, hafıza panelini aç" | ⚙ › Hafıza açılır. |
+
+**c) Dosya işlemleri** (masaüstünde `deneme` klasörü ve içinde `a.txt`, `b.txt` oluştur)
+
+| | Söyle / yap | Beklenen |
+|---|---|---|
+| [ ] | "Lotus, masaüstünde Arşiv adında bir klasör oluştur" | Klasör oluşur; altta "… oluşturuldu · Geri al" bildirimi. |
+| [ ] | "Lotus, deneme klasöründeki a.txt'yi Arşiv'e taşı" | Önce onay kartı (dosya adı, hedef). **Evet**: dosya taşınır, bildirim çıkar. |
+| [ ] | "Lotus, b.txt'yi geri dönüşüm kutusuna at" | Onay kartı; **Evet**: dosya Geri Dönüşüm Kutusu'nda. |
+| [ ] | "Lotus, geri al" (iki kez) | b.txt eski yerine döner; sonra a.txt deneme klasörüne geri gelir. |
+| [ ] | "Lotus, b.txt'nin adını b.bat yap" | Reddedilir: "Güvenlik nedeniyle adı program ya da betik uzantısına (.bat) …". Dosya değişmez. |
+| [ ] | "Lotus, C:\Windows klasöründe dosya ara" ya da "Lotus, D:\ sürücüsünü listele" | "Bu klasöre erişim iznim yok. İstersen ⚙ › Genel › İzinli klasörler'den ekleyebilirsin." |
+| [ ] | ⚙ › Genel › **İzinli klasörler** | Masaüstü, Belgeler, İndirilenler… listede; **Klasör ekle…** ile bir klasör eklenip **Çıkar** ile kaldırılabiliyor. |
+
+**d) Çok adımlı görev**
+
+| | Söyle / yap | Beklenen |
+|---|---|---|
+| [ ] | Masaüstüne `x.pdf`, `y.pdf` (boş dosya yeter) koy. "Lotus, masaüstünde PDF adında klasör oluştur, masaüstündeki PDF'leri oraya taşı, sonra klasörü aç" | TEK bir plan kartı: başlık, numaralı adımlar ve tam yollar, her adımda ✓, "2 öğe, 2 dosya: x.pdf, y.pdf", "Toplam: 1 klasör oluşacak, 2 dosya taşınacak, …". |
+| [ ] | **Çalıştır** | Adımlar ayrıca SORULMAZ. HUD'un üstünde "Adım 1/3: …" şeridi ve **Durdur**. Sonunda Lotus kaç adım yapıldığını söyler; klasör açılır. |
+| [ ] | "Lotus, hepsini geri al" | PDF'ler masaüstüne döner, PDF klasörü kaldırılır. |
+| [ ] | Yeni bir 3 adımlı plan kur (ör. "sesi yüzde 30 yap, not al: deneme, sonra hesap makinesini aç"), çalışırken **Durdur**'a bas (ya da "dur" de / Ctrl+Alt+L) | Çalışan adım bitince durur; Lotus yapılan ve yapılmayan adımları söyler. |
+| [ ] | Anahtarsız (deneme) modda "önce klasör oluştur sonra spotify'ı aç" | "Çok adımlı görevler için anahtar gerekiyor…" |
+
+**e) Terminal kapısı**
+
+| | Söyle / yap | Beklenen |
+|---|---|---|
+| [ ] | "Lotus, komut istemini aç" / "Lotus, PowerShell'i aç" | "Bunu güvenlik nedeniyle açmıyorum: Lotus komut istemi, PowerShell ya da terminal açmaz." Hiçbir pencere açılmaz. |
+| [ ] | Masaüstüne `deneme.bat` koy. "Lotus, masaüstündeki deneme.bat'ı aç" | Reddedilir ("… program ya da betik dosyası (.bat) açmaz …"). |
+
+**f) Tarayıcı, VS Code, Spotify, Discord** (Sandbox'ta yalnız Edge var)
+
+| | Söyle / yap | Beklenen |
+|---|---|---|
+| [ ] | "Lotus, youtube.com'u aç" | Edge'de açılır. |
+| [ ] | "Lotus, yeni sekme aç" / "sayfayı yenile" | Edge öne gelir, kısayol çalışır. |
+| [ ] | "Lotus, Belgeler'i VS Code'da aç" | VS Code kurulu olmadığını söyler; hiçbir şey açılmaz. |
+| [ ] | "Lotus, Spotify'da Duman çal" | "Spotify kurulu görünmüyor…" (çaldım DEMEZ). |
+| [ ] | "Lotus, Discord'u aç" / "Discord'da sustur" | "Discord kurulu görünmüyor…" ya da "Discord penceresi görünmüyor…". Tuşa basılmaz. |
+
+**g) Mikrofon ve deneme modu**
+
+| | Söyle / yap | Beklenen |
+|---|---|---|
+| [ ] | 6c'deki mikrofon adımlarını 1.4.0'da yinele | Aynı sarı uyarı; izin açılınca kendiliğinden bağlanır. |
+| [ ] | ⚙'den anahtarı sil, anahtarsız moda geç. "dün ne konuştuk" | O günün konuşmasından cevap. |
+| [ ] | "tercihlerim neler" / "bana nasıl hitap ediyorsun" | Kayıtlı tercihleri söyler. |
+| [ ] | "bunu hatırla: yarın toplantı var" | "Deneme modunda hafızama bir şey kaydedemiyorum…" der; kaydetmez. |
+| [ ] | "şunu unutma: süt al" | Silme isteği SAYILMAZ (hiçbir şey silinmez). |
+
 ## 7. Sorun raporu
 | | Adım | Beklenen |
 |---|---|---|
 | [ ] | ⚙ › **Sorun raporu oluştur** | "Rapor masaüstüne kaydedildi: Lotus_sorun_raporu_….txt". Gezgin açılır, dosya seçili. |
-| [ ] | Raporu Not Defteri'nde aç | Başta sürüm **1.3.0**, Windows, "exe (hazır sürüm)", mod, beyin, WHISPER_DEVICE, "Kayıtlı anahtarlar: Gemini var, Groq yok, Tavily yok". |
+| [ ] | Raporu Not Defteri'nde aç | Başta sürüm **1.4.0**, Windows, "exe (hazır sürüm)", mod, beyin, WHISPER_DEVICE, "Kayıtlı anahtarlar: Gemini var, Groq yok, Tavily yok". |
 | [ ] | Raporun içinde ara (Ctrl+F) | 4. ve 6. bölümde söylediğin cümlelerden hiçbiri YOK ("şiir", "nehri", "çay demlemeyi"…). Yerlerinde `[konuşma gizlendi]`. 6b'deki "ptt-gumruk" ve "Ayşe" de YOK. |
 | [ ] | Yine ara | `WDAGUtilityAccount` (Sandbox kullanıcı adı) yok, yollarda `[kullanıcı]`. Şehir adı yok, `[şehir]`. Anahtarın hiçbir parçası yok. |
 | [ ] | ⚙ › **Kayıt klasörünü aç** | `%APPDATA%\Lotus\veri` açılır (lotus.log, hud.json…). |
