@@ -53,7 +53,8 @@ RISK: dict[str, tuple[str, str]] = {
     "ses_seviyesi_ayarla": (IC, SISTEM), "sessize_al": (IC, SISTEM), "sesi_yukselt": (IC, SISTEM),
     "medya_kontrol": (IC, SISTEM), "web_ara": (IC, SISTEM), "youtube_ac": (IC, SISTEM),
     "ekran_goruntusu_al": (IC, SISTEM), "pano_yaz": (IC, SISTEM), "yazi_yaz": (IC, SISTEM), "tus_bas": (IC, SISTEM),
-    "pencereye_gec": (IC, SISTEM), "pencere_ayarla": (IC, SISTEM), "pencere_kapat": (IC, SISTEM),
+    # pencere başlığı dış metindir (tarayıcı sekmesi, e-posta konusu, sohbet adı) ve sonuçta aynen döner
+    "pencereye_gec": (DIS, SISTEM), "pencere_ayarla": (DIS, SISTEM), "pencere_kapat": (DIS, SISTEM),
     "oyun_modu_ayarla": (IC, SISTEM), "windows_ile_acilsin": (IC, SISTEM), "hud_gorunumu": (IC, SISTEM),
     "video_kapat": (IC, SISTEM), "spotify_ara": (IC, SISTEM), "gecici_dosyalari_temizle": (IC, SISTEM),
     "geri_donusum_kutusunu_bosalt": (IC, SISTEM),
@@ -77,9 +78,14 @@ RISK: dict[str, tuple[str, str]] = {
     "kamerayla_bak": (IC, SISTEM),
 }
 
+# Etkisiz ama kirliyken SORULAN araçlar: sorgu dışarı (arama hizmetine) gider. Okunan bir içerik modele "şunu ara"
+# dedirtip konuşmadaki bilgiyi sorgunun içinde dışarı taşıyabilir; kart sorgunun TAMAMINI gösterir.
+KIRLIYKEN_SOR = {"internette_ara"}
+ARAMA_NOTU = "Bu metnin tamamı arama hizmetine gönderilecek."
+
 # Kirliyken sorulacak onay kartının başlığı (aracın ne yapacağı; parametreler kartta aynen gösterilir)
 _EYLEM = {
-    "hafizaya_kaydet": "hafızasına şunu kaydetsin", "hafizadan_sil": "hafızasından bunları silsin",
+    "internette_ara": "internette şunu arasın", "hafizaya_kaydet": "hafızasına şunu kaydetsin", "hafizadan_sil": "hafızasından bunları silsin",
     "her_seyi_unut": "hafızasındaki her şeyi silsin", "son_soyledigimi_unut": "son söylediğini unutsun",
     "not_al": "şu notu alsın", "not_sil": "bu notları silsin", "yapilacak_ekle": "yapılacaklara şunu eklesin",
     "yapilacak_tamamla": "bu işi tamamlandı işaretlesin", "hatirlatici_kur": "şu hatırlatıcıyı kursun",
@@ -236,6 +242,16 @@ def _parametreler(args, kwargs) -> str:
     return "\n".join(satirlar) or "(parametre yok)"
 
 
+def _adli_parametreler(f, args, kwargs) -> str:
+    """Her değer adıyla ve kırpılmadan ("soru: ...", "anahtar_kelimeler: ..."); bağlanamazsa düz liste."""
+    import inspect
+    try:
+        bagli = inspect.signature(f).bind(*args, **kwargs).arguments
+    except (TypeError, ValueError):
+        return _parametreler(args, kwargs)
+    return "\n".join(f"{k}: {v}" for k, v in bagli.items()) or "(parametre yok)"
+
+
 def _hata_mi(sonuc) -> bool:
     from .onay import RED_MESAJI, Hata
     return isinstance(sonuc, Hata) or sonuc == RED_MESAJI or sonuc == KIRLI_RED
@@ -254,12 +270,14 @@ def sar(f, onay):
 
     @functools.wraps(f)
     def kapili(*args, **kwargs):
-        if etki != YOK and not kendi_soruyor and kirli():
+        if (etki != YOK or ad in KIRLIYKEN_SOR) and not kendi_soruyor and kirli():
             if onay is None:
                 from .onay import Hata
                 return Hata(KIRLI_ONAYSIZ)
             baslik = soru(f"Lotus {_EYLEM.get(ad, f'{ad} aracını çalıştırsın')}")
-            if not onay.iste(baslik, _parametreler(args, kwargs)):
+            ayrinti = (_adli_parametreler(f, args, kwargs) + f"\n\n{ARAMA_NOTU}" if ad in KIRLIYKEN_SOR
+                       else _parametreler(args, kwargs))
+            if not onay.iste(baslik, ayrinti):
                 return KIRLI_RED
         sonuc = f(*args, **kwargs)
         if kaynak == DIS and isinstance(sonuc, str) and not _hata_mi(sonuc):

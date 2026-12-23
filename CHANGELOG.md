@@ -4,6 +4,8 @@
 
 ### Güvenlik
 - **Onay yolları sıkılaştırıldı.** Kart gösterilemezse, zaman aşımında, Lotus kapanırken ya da arayüz hata verirse sonuç her zaman "hayır". HUD'da eski bir karta geç gelen tıklama yeni kartı onaylamaz (her cevap kartın kimliğiyle eşleşmeli); yalnız gerçek "evet" değeri onaydır. Yazı modunda yalnız "e" ya da "evet" onay sayılır ("emin değilim" artık onay değil); Ctrl+C "hayır" sayılır.
+- **İnternet araması dış içerikten sonra soruluyor.** Bu oturumda bir dış içerik (arama sonucu, dosya, pano, sekme ya da pencere başlığı…) okunduysa Lotus internette arama yapmadan önce aranacak metnin tamamını kartta gösterip onay istiyor; okunan bir içeriğin konuşmadaki bilgileri arama sorgusunun içinde dışarı taşıması böyle engelleniyor. Dış içerik okunmamışsa arama eskisi gibi sormadan yapılıyor.
+- **Pencere başlıkları dış içerik sayılıyor.** Pencereye geçme, pencereyi küçültme/büyütme ve kapatma sonuçları pencere başlığını (ör. bir web sayfasının adı) içerdiği için artık dış içerik olarak işaretleniyor.
 
 ### Ayarlar
 - ⚙ › Genel'in altında "Lotus <sürüm> · Sorun bildir" satırı.
