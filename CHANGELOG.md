@@ -1,5 +1,29 @@
 # Değişiklikler
 
+## 1.4.3 — 23 Aralık 2026
+
+### Kısaca
+- **Önemli kartlar yalnız tıklamayla onaylanıyor:** sistem, dosya ve plan kartları, dış içerik okunduktan sonra açılan kartlar ve geri alınamaz silme kartları sesli "evet"le onaylanmıyor; sesli "hayır" her kartta geçerli.
+- **Pano:** "panodaki mesaja bak" de panoyu okumadan önce soruyor.
+- **Taşıma ve geri al:** salt okunur dosyalar başka sürücüye taşınabiliyor; kaynağı silinemeyen taşıma doğru bildiriliyor; başarısız geri alma yeniden denenebiliyor.
+- **Hafıza dosyaları korunuyor:** bir dosya o an okunamazsa (ör. antivirüs) bozuk sayılmıyor, üzerine boş ya da eski veri yazılmıyor.
+- **Daha akıcı:** mikrofon sesi sınırsız birikmiyor, eski ses sonradan komut sanılmıyor; HUD'daki ses göstergesi daha az yük bindiriyor; anahtar denemesi en çok 10 saniye sürüyor.
+
+### Güvenlik
+- **Tıklamalı onay kartları.** Uygulama açma/kapatma, tuşa basma, adres açma gibi sistem etkili işlemlerin kartları, dosya kartları ve çok adımlı görev (plan) kartı artık yalnız düğmeye tıklayarak onaylanıyor; odadaki bir ses, çalan bir şarkıdaki "devam" ya da sesli sohbetteki bir "tamam" onay sayılmıyor. Aynı kural, bu oturumda dış içerik okunduktan sonra açılan kartlarda (ör. internet araması) ve geri alınamaz silme kartlarında da geçerli: hafızadan silme, her şeyi unutma, konuşma geçmişini silme ve hafıza panelindeki toplu ya da günlük silme. Böyle bir kartta sesli "evet" denirse Lotus bir kez "karta tıkla" diye hatırlatıyor; kartta da "Onay için tıkla" yazıyor. Sesli "hayır" her kartta geçerli; diğer kartlarda sesli onay eskisi gibi.
+- **Dış içeriğin etkisi koruma bitince de sürmüyor.** Dış içerik okunan turlarda Lotus'un söyledikleri artık sonraki sohbetlerin bağlamına girmiyor; koruma süresi dolduğunda (klasik mod) sohbet yeni baştan kuruluyor. Böylece bir sayfaya gizlenmiş "birkaç mesaj sonra şunu yap" gibi gecikmeli bir talimat onaysız çalışamıyor.
+- **Pano kontrolü onaylı.** "Panodaki linke/mesaja bak" artık pano okumayla aynı kurala uyuyor: panodaki metin kartta gösteriliyor ve onay verilmeden kontrole gönderilmiyor.
+- **Video durdururken başlık dönmüyor.** Videoyu yükleyenin yazdığı başlık artık yanıtın içinde yer almıyor.
+
+### Düzeltmeler
+- **Başka sürücüye taşıma:** salt okunur dosyalar ve klasörler artık taşınabiliyor. Kopya doğrulandıktan sonra kaynak silinemezse (ör. dosya açık) Lotus "taşıyamadım" yerine "kopyalandı ama kaynak silinemedi" diyor ve bu işlem geri alınabiliyor. Kaynak klasör yarı silinirse tam kopya hedefte korunuyor ve durum söyleniyor.
+- **Geri al:** bir öğe geri alınamazsa (ör. dosya açık) işlem kapanmıyor, dosyayı kapatıp yeniden "geri al" diyebilirsin. Hiç geri alınamayacak öğeler (izin yok, eski klasör silinmiş) ise daha eski işlemlere geçişi engellemiyor.
+- **Hafıza dosyası koruması:** hafıza, not ve ayar dosyaları o an okunamazsa birkaç kez yeniden deneniyor ve bozuk sayılmıyor. Yine okunamazsa Lotus söylüyor ve o oturumda dosyanın üzerine yazmıyor; kayıtlı bilgiler kaybolmuyor.
+- **"Sormadan bak" ayarı kapatılamazsa** Lotus artık "kapattım" demiyor, ayarın açık kaldığını söylüyor. Aynı anda kaydedilen pencere ayarları birbirini ezmiyor.
+- **Mikrofon:** Lotus bir işi yaparken biriken ses en fazla ~30 saniyeyle sınırlı ve iş bitince atılıyor; eski konuşmalar sonradan komut sanılmıyor.
+- **HUD:** ses seviyesi göstergesi saniyede 10 kez ve yalnız dinlerken ya da konuşurken güncelleniyor.
+- **Kurulum:** Gemini anahtarı denemesi en çok 10 saniye sürüyor; bağlantı askıda kalırsa "Kaydet" takılı kalmıyor.
+
 ## 1.4.2 — 23 Aralık 2026
 
 ### Kısaca
