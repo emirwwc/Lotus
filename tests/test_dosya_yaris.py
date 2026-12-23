@@ -1,0 +1,218 @@
+"""1.4.2: dosya işlemlerinde yarış koruması (denetim ile işlem arasında değişen yol) ve sürücüler arası taşımada
+boyut + SHA-256 doğrulaması, yarım kalan kopyaların açılışta temizlenmesi. Yalnız geçici klasör; Geri Dönüşüm
+Kutusu sahte (test_dosya_islemleri.SahteKutu)."""
+import _winapi
+import os
+import shutil
+from pathlib import Path
+
+import pytest
+
+from lotus import dis_icerik, dosya_islemleri as di
+from lotus.onay import Hata
+from test_dosya_islemleri import SahteKutu, _araclar, _yaz, ortam  # noqa: F401  (ortam fikstürü)
+
+
+class EylemliOnay:
+    """Kart açıkken (kullanıcı düşünürken) diskte bir şey değiştirir, sonra onaylar."""
+
+    def __init__(self, eylem):
+        self.eylem, self.kartlar = eylem, []
+
+    def iste(self, baslik, ayrinti, **_):
+        self.kartlar.append(baslik)
+        self.eylem()
+        return True
+
+
+def _junction(baglanti: Path, hedef: Path):
+    _winapi.CreateJunction(str(hedef), str(baglanti))
+
+
+# ---------------------------------------------------------------- yarış: onaydan sonra değişen yol
+
+
+def test_kaynak_onaydan_sonra_baska_dosyayla_degistirilirse_tasinmaz(ortam):
+    kok, _, _ = ortam
+    a = _yaz(kok / "rapor.txt", "asıl")
+
+    def degistir():
+        os.rename(a, kok / "eski.txt")
+        _yaz(kok / "rapor.txt", "sahte")  # aynı ad, başka dosya
+    sonuc = _araclar(EylemliOnay(degistir))["dosya_tasi"]([str(a)], str(kok / "Arsiv"))
+    assert isinstance(sonuc, Hata) and di.DEGISTI in sonuc
+    assert (kok / "rapor.txt").read_text(encoding="utf-8") == "sahte" and not (kok / "Arsiv" / "rapor.txt").exists()
+
+
+def test_hedef_klasor_onaydan_sonra_disariya_baglantiya_cevrilirse_tasinmaz(ortam):
+    kok, disari, _ = ortam
+    a = _yaz(kok / "rapor.txt")
+    hedef = kok / "Arsiv"
+
+    def baglantiya_cevir():
+        os.rmdir(hedef)
+        _junction(hedef, disari)  # Arsiv artık izinli alanın dışını gösteriyor
+    sonuc = _araclar(EylemliOnay(baglantiya_cevir))["dosya_tasi"]([str(a)], str(hedef))
+    assert isinstance(sonuc, Hata)
+    assert a.exists() and list(disari.iterdir()) == []
+
+
+def test_kopyada_hedef_klasor_baglantiya_cevrilirse_kopyalanmaz(ortam, monkeypatch):
+    kok, disari, _ = ortam
+    monkeypatch.setattr(di, "BUYUK", 0)  # kopya kartı açılsın (temiz oturumda küçük kopya sormaz)
+    a = _yaz(kok / "rapor.txt")
+    hedef = kok / "Arsiv"
+
+    def baglantiya_cevir():
+        os.rmdir(hedef)
+        _junction(hedef, disari)
+    _araclar(EylemliOnay(baglantiya_cevir))["dosya_kopyala"]([str(a)], str(hedef))
+    assert list(disari.iterdir()) == []
+
+
+def test_kopyalanan_klasorun_ici_onaydan_sonra_baglantiya_cevrilirse_disarisi_kopyalanmaz(ortam, monkeypatch):
+    kok, disari, kutu = ortam
+    _yaz(disari / "gizli.txt", "dışarıdaki")
+    klasor = kok / "Proje"
+    _yaz(klasor / "a.txt")
+    (klasor / "alt").mkdir()
+    _yaz(klasor / "alt" / "b.txt")
+    monkeypatch.setattr(di, "BUYUK", 0)  # kopya kartı her zaman açılsın
+
+    def alt_klasoru_baglantiya_cevir():
+        shutil.rmtree(klasor / "alt")
+        _junction(klasor / "alt", disari)
+    sonuc = _araclar(EylemliOnay(alt_klasoru_baglantiya_cevir))["dosya_kopyala"]([str(klasor)], str(kok / "Arsiv"))
+    assert isinstance(sonuc, Hata)
+    assert not any(p.name == "gizli.txt" for p in (kok / "Arsiv").rglob("*"))  # dışarısı kopyalanmadı
+    assert not (kok / "Arsiv" / "Proje").exists()  # yarım kopya kutuya gitti
+    assert any(Path(p).name == "Proje" for p in kutu.atilan)
+
+
+def test_yeniden_adlandirmada_dosya_onaydan_sonra_degisirse_adlandirilmaz(ortam):
+    kok, _, _ = ortam
+    a = _yaz(kok / "a.txt", "asıl")
+
+    def degistir():
+        os.remove(a)
+        _yaz(a, "yeni dosya")
+    sonuc = _araclar(EylemliOnay(degistir))["yeniden_adlandir"](str(a), "b.txt")
+    assert isinstance(sonuc, Hata) and di.DEGISTI in sonuc and a.exists() and not (kok / "b.txt").exists()
+
+
+def test_klasor_olustururken_ust_klasor_baglantiya_cevrilirse_olusturulmaz(ortam, monkeypatch):
+    kok, disari, _ = ortam
+    ust = kok / "Arsiv"
+    monkeypatch.setattr(dis_icerik, "kirli", lambda: True)  # kart açılsın (kirli tur)
+
+    def baglantiya_cevir():
+        os.rmdir(ust)
+        _junction(ust, disari)
+    sonuc = _araclar(EylemliOnay(baglantiya_cevir))["klasor_olustur"](str(ust / "Yeni"))
+    assert isinstance(sonuc, Hata) and list(disari.iterdir()) == []
+
+
+def test_kutuya_atarken_bir_oge_degisirse_hicbiri_atilmaz(ortam):
+    kok, _, kutu = ortam
+    a, b = _yaz(kok / "a.txt"), _yaz(kok / "b.txt")
+
+    def degistir():
+        os.remove(b)
+        _yaz(b, "başka")
+    sonuc = _araclar(EylemliOnay(degistir))["geri_donusum_kutusuna_at"]([str(a), str(b)])
+    assert isinstance(sonuc, Hata) and kutu.atilan == [] and a.exists() and b.exists()
+
+
+def test_degismeyen_ogelerde_davranis_ayni(ortam):
+    kok, _, _ = ortam
+    a = _yaz(kok / "a.txt")
+    assert "taşındı" in _araclar(EylemliOnay(lambda: None))["dosya_tasi"]([str(a)], str(kok / "Arsiv"))
+    assert (kok / "Arsiv" / "a.txt").exists()
+
+
+# ---------------------------------------------------------------- sürücüler arası taşıma: SHA-256 doğrulaması
+
+
+@pytest.fixture
+def suruculer_arasi(monkeypatch):
+    monkeypatch.setattr(di, "_surucu", lambda p: "e:" if "Arsiv" in str(p) else "c:")
+
+
+def test_suruculer_arasi_tasima_dogrulanir_ve_kaynak_kalkar(ortam, suruculer_arasi):
+    kok, _, _ = ortam
+    klasor = kok / "Proje"
+    _yaz(klasor / "a.txt", "a" * 5000)
+    _yaz(klasor / "alt" / "b.bin", "b")
+    sonuc = _araclar(EylemliOnay(lambda: None))["dosya_tasi"]([str(klasor)], str(kok / "Arsiv"))
+    assert "taşındı" in sonuc and not klasor.exists()
+    assert (kok / "Arsiv" / "Proje" / "a.txt").read_text(encoding="utf-8") == "a" * 5000
+    assert di._yarim_oku() == []  # günlük temiz
+
+
+def test_ayni_boyutta_bozuk_kopya_sha256_ile_yakalanir_kaynak_kalir_yarim_hedef_kutuya(ortam, suruculer_arasi,
+                                                                                      monkeypatch):
+    kok, _, kutu = ortam
+    a = _yaz(kok / "a.txt", "asıl içerik")
+    gercek = di._kopyala
+
+    def bozan(kaynak, hedef, ozetler=None):
+        gercek(kaynak, hedef, ozetler)
+        veri = bytearray(Path(hedef).read_bytes())
+        veri[0] ^= 1  # aynı boyut, farklı içerik: yalnız boyuta bakan eski doğrulama bunu kaçırırdı
+        Path(hedef).write_bytes(bytes(veri))
+    monkeypatch.setattr(di, "_kopyala", bozan)
+    sonuc = _araclar(EylemliOnay(lambda: None))["dosya_tasi"]([str(a)], str(kok / "Arsiv"))
+    assert isinstance(sonuc, Hata) and di.DOGRULANAMADI in sonuc
+    assert a.read_text(encoding="utf-8") == "asıl içerik"  # kaynağa dokunulmadı
+    assert not (kok / "Arsiv" / "a.txt").exists() and [p.name for p in kutu.atilan] == ["a.txt"]
+    assert di._yarim_oku() == []
+
+
+def test_kutuya_atilamayan_yarim_kopya_yerinde_kalir_ve_gunlukte_durur(ortam, suruculer_arasi, monkeypatch):
+    kok, _, kutu = ortam
+    a = _yaz(kok / "a.txt")
+    kutu.engel_metni = "Bu sürücüde kutu yok"
+    monkeypatch.setattr(di, "_dogrula", lambda k, h, ozetler=None: False)
+    sonuc = _araclar(EylemliOnay(lambda: None))["dosya_tasi"]([str(a)], str(kok / "Arsiv"))
+    assert isinstance(sonuc, Hata) and a.exists()
+    assert (kok / "Arsiv" / "a.txt").exists()  # kalıcı silinmedi
+    assert [k["asama"] for k in di._yarim_oku()] == ["kopyalaniyor"]
+    mesajlar = di.yarim_kalanlari_denetle()
+    assert len(mesajlar) == 1 and "kendin silebilirsin" in mesajlar[0] and di._yarim_oku() == []
+
+
+# ---------------------------------------------------------------- Lotus kopyalarken kapanırsa
+
+
+def test_acilista_kopyalanirken_kalan_yarim_hedef_kutuya_atilir(ortam):
+    kok, _, kutu = ortam
+    kaynak, yarim = _yaz(kok / "buyuk.bin", "tam"), _yaz(kok / "Arsiv" / "buyuk.bin", "ya")
+    di._yarim_ekle("kopyala", kaynak, yarim)  # Lotus burada kapandı
+    mesajlar = di.yarim_kalanlari_denetle()
+    assert len(mesajlar) == 1 and "Geri Dönüşüm Kutusu'na atıldı" in mesajlar[0]
+    assert not yarim.exists() and kaynak.read_text(encoding="utf-8") == "tam" and di._yarim_oku() == []
+
+
+def test_acilista_kaynak_silinirken_kalan_tasimada_hedefe_dokunulmaz(ortam):
+    kok, _, kutu = ortam
+    kaynak, hedef = kok / "Proje", _yaz(kok / "Arsiv" / "Proje" / "a.txt").parent
+    _yaz(kaynak / "kalan.txt")
+    kimlik = di._yarim_ekle("tasi", kaynak, hedef)
+    di._yarim_asama(kimlik, "kaynak_siliniyor")
+    mesajlar = di.yarim_kalanlari_denetle()
+    assert len(mesajlar) == 1 and "hedefte tam" in mesajlar[0]
+    assert hedef.exists() and kaynak.exists() and kutu.atilan == []
+
+
+def test_acilista_gunluk_bossa_mesaj_yok(ortam):
+    assert di.yarim_kalanlari_denetle() == []
+
+
+def test_yarim_gunlugu_geri_al_gunlugunun_yaninda(ortam):
+    assert di._yarim_yolu().parent == di._gunluk_yolu().parent
+    assert di._yarim_yolu().name.endswith(".yarim.json")
+
+
+def test_hud_acilisinda_yarim_kopya_denetimi_baglidir():
+    kaynak = (Path(__file__).resolve().parent.parent / "main.py").read_text(encoding="utf-8")
+    assert "dosya_islemleri.yarim_kalanlari_denetle()" in kaynak

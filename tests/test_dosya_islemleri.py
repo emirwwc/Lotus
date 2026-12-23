@@ -101,7 +101,8 @@ def test_kalici_silen_bir_yol_yok():
     assert "FOF_ALLOWUNDO | FOF_NOCONFIRMATION" in kaynak and "FOF_WANTNUKEWARNING" in kaynak
     assert "send2trash" not in kaynak and "os.unlink" not in kaynak
     silme = [s for s in kaynak.splitlines() if re.search(r"shutil\.rmtree\(|os\.remove\(", s)]
-    assert len(silme) == 5, silme  # _geri_temizle (kendi yarım kopyamız: 2), _tasi_bir (doğrulanmış kaynak: 2), $I
+    # _tasi_bir (boyut + SHA-256 ile doğrulanmış kaynak: 2), $I. Yarım kopyamız da kutuya gider (1.4.2).
+    assert len(silme) == 3, silme
 
 
 # ---------------------------------------------------------------- taşı
@@ -175,7 +176,7 @@ def test_suruculer_arasi_dogrulama_bozulursa_kaynak_kalir(ortam, monkeypatch):
     kok, _, _ = ortam
     a = _yaz(kok / "a.txt")
     monkeypatch.setattr(di, "_surucu", lambda p: "e:" if "Arsiv" in str(p) else "c:")
-    monkeypatch.setattr(di, "_dogrula", lambda k, h: False)
+    monkeypatch.setattr(di, "_dogrula", lambda k, h, ozetler=None: False)
     sonuc = _araclar(SahteOnay())["dosya_tasi"]([str(a)], str(kok / "Arsiv"))
     assert isinstance(sonuc, Hata) and a.exists() and not (kok / "Arsiv" / "a.txt").exists()
 

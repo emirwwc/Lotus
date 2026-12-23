@@ -284,6 +284,16 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
         hafiza = Hafiza()
         onay = Onay(arayuz)
         api._onay = onay
+
+        def yarim_kopyalar() -> None:
+            """Önceki oturumda Lotus kopyalarken kapandıysa: yarım kopya kutuya atılır ve kullanıcıya söylenir."""
+            from lotus import dosya_islemleri
+            try:
+                for m in dosya_islemleri.yarim_kalanlari_denetle():
+                    arayuz.mesaj("Lotus", m)
+            except Exception:  # noqa: BLE001
+                logging.exception("Yarım kopya denetimi yapılamadı")
+        threading.Thread(target=yarim_kopyalar, daemon=True, name="yarim-kopya").start()
         def oyun_degisti(acik: bool) -> None:
             if acik:
                 gorme.kapat("oyun")  # oyun moduna geçilince açık kamera hemen kapanır

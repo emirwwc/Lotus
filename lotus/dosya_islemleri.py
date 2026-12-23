@@ -15,8 +15,17 @@ Kurallar:
 - Geri al günlüğü: veri/geri_al.json (kalici.py), son 50 işlem, 7 günden eskisi silinir. Grup kimliği alanı çok adımlı
   görevler için şimdiden var (aynı gruptakiler birlikte geri alınır).
 - Log: dosya adı ve yol yazılmaz; yalnız işlem türü ve sayı.
+- Yarış koruması (1.4.2): kart açılmadan önce her kaynağın ve hedef klasörün kimliği (gerçek yol, birim ve dosya
+  numarası, bağlantı mı) alınır; işlem anında yeniden alınıp yol kuralından yeniden geçirilir. Arada yeniden
+  adlandırılan, taşınan ya da bağlantıya (junction) çevrilen öğeye dokunulmaz. Kopyalanan her dosyanın gerçek yolu
+  kaynağın altında olmalıdır (işlem sırasında bir alt klasör bağlantıya çevrilirse dışarısı kopyalanmaz).
+- Sürücüler arası taşıma: kopyalanırken her dosyanın SHA-256'sı alınır; kaynak ancak hedefteki her dosyanın boyutu ve
+  SHA-256'sı tutunca kaldırılır. Tutmazsa kaynağa dokunulmaz, yarım hedef Geri Dönüşüm Kutusu'na atılır. Kopyalar
+  veri/geri_al.yarim.json'a yazılır: Lotus yarıda kapanırsa bir sonraki açılışta yarım kopya kutuya atılır (ya da
+  atılamazsa) ve kullanıcıya söylenir.
 """
 import ctypes
+import hashlib
 import logging
 import os
 import shutil
@@ -36,6 +45,7 @@ KAYIT_SINIRI, KAYIT_GUN = 50, 7
 GUNLUK: Path | None = None  # testler geçici dosyaya yönlendirir; yoksa config.VERI / "geri_al.json"
 _kilit = threading.RLock()
 
+FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_OPEN = 0x1000, 0x40000
 FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS = 0x400000
 _BULUTTA = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS
@@ -172,8 +182,46 @@ def _surucu(p) -> str:
     return os.path.splitdrive(os.path.realpath(p))[0].lower()
 
 
+DEGISTI = ("öğe onaydan sonra değişti (yeniden adlandırılmış, taşınmış ya da bağlantıya çevrilmiş olabilir); "
+           "dokunmadım")
+_DEGISTI_ISARETI = "LOTUS_KAYNAK_DEGISTI"
+DOGRULANAMADI = "kopya doğrulanamadı (boyut ya da SHA-256 tutmadı); kaynağa dokunmadım"
+_DOGRULAMA_ISARETI = "LOTUS_DOGRULAMA"
+
+
+def _kimlik(p) -> tuple | None:
+    """Denetim anındaki kimlik: (gerçek yol, birim, dosya numarası, bağlantı mı). Öğe yoksa None."""
+    try:
+        st = os.lstat(p)
+        gercek = os.path.normcase(os.path.realpath(p))
+    except (OSError, ValueError):
+        return None
+    return gercek, st.st_dev, st.st_ino, bool(getattr(st, "st_file_attributes", 0) & FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def _hala_ayni(p, kimlik, islem: str) -> str | None:
+    """İşlem anında: öğe kart açılmadan önceki öğe mi ve yol kuralından hâlâ geçiyor mu? Geçmiyorsa neden."""
+    if kimlik is None or _kimlik(p) != kimlik:
+        return DEGISTI
+    izinli, neden = yollar.yol_izinli_mi(p, islem)
+    return None if izinli else neden
+
+
+def _hedef_degisti(klasor, kimlik, son) -> str | None:
+    """İşlem anında hedef klasör aynı klasör mü (listele kuralı) ve yazılacak yol hâlâ izinli mi (yaz kuralı)?"""
+    engel = _hala_ayni(klasor, kimlik, "listele")
+    if engel:
+        return engel
+    izinli, neden = yollar.yol_izinli_mi(son, "yaz")
+    return None if izinli else neden
+
+
 def _neden(e: OSError) -> str:
     """Kullanıcıya söylenecek kısa neden (yol içermez)."""
+    if _DEGISTI_ISARETI in str(e):
+        return DEGISTI
+    if _DOGRULAMA_ISARETI in str(e):
+        return DOGRULANAMADI
     if isinstance(e, PermissionError):
         return "erişim engellendi ya da dosya başka bir programda açık"
     if isinstance(e, FileNotFoundError):
@@ -475,58 +523,197 @@ def _hedefler(ogeler: list, hedef: Path):
     return sonuc
 
 
-def _kopyala(kaynak: Path, hedef: Path) -> None:
-    """Üzerine yazmadan kopya (hedef 'x' kipinde açılır; klasörde hedef olmamalı)."""
+def _altinda_mi(yol: str, kok: str) -> bool:
+    return yol == kok or yol.startswith(kok.rstrip("\\") + "\\")
+
+
+def _kopyala(kaynak: Path, hedef: Path, ozetler: dict | None = None) -> None:
+    """Üzerine yazmadan kopya (hedef 'x' kipinde açılır; klasörde hedef olmamalı). Kopyalanan her dosyanın gerçek
+    yolu kaynağın gerçek yolunun altında olmalı ve dosya bağlantı olmamalı; değilse OSError (kaynak işlem sırasında
+    değişti). ozetler verilirse {göreli yol (küçük harf): (boyut, sha256)} doldurulur (kopyalanırken hesaplanır)."""
+    kok = os.path.normcase(os.path.realpath(kaynak))
+    klasor = kaynak.is_dir()
+
     def tek(k, h):
+        gercek = os.path.normcase(os.path.realpath(k))
+        st = os.lstat(k)
+        if not _altinda_mi(gercek, kok) or getattr(st, "st_file_attributes", 0) & FILE_ATTRIBUTE_REPARSE_POINT:
+            raise OSError(_DEGISTI_ISARETI)
+        ozet, boyut = hashlib.sha256(), 0
         with open(k, "rb") as fk, open(h, "xb") as fh:
-            shutil.copyfileobj(fk, fh, 1024 * 1024)
+            while True:
+                parca = fk.read(1024 * 1024)
+                if not parca:
+                    break
+                ozet.update(parca)
+                fh.write(parca)
+                boyut += len(parca)
         shutil.copystat(k, h)
-    if kaynak.is_dir():
+        if ozetler is not None:
+            ozetler[os.path.relpath(k, kaynak).lower() if klasor else ""] = (boyut, ozet.hexdigest())
+    if klasor:
         shutil.copytree(kaynak, hedef, copy_function=tek)
     else:
         tek(kaynak, hedef)
 
 
-def _dogrula(kaynak: Path, hedef: Path) -> bool:
-    """Sürücüler arası taşımada kaynağı silmeden önce: dosya sayısı ve her dosyanın boyutu aynı mı?"""
-    def harita(kok: Path) -> dict:
-        if not kok.is_dir():
-            return {"": kok.stat().st_size}
-        h = {}
-        for k, _, dosyalar in os.walk(kok):
-            for ad in dosyalar:
-                yol = os.path.join(k, ad)
-                h[os.path.relpath(yol, kok).lower()] = os.stat(yol).st_size
-        return h
+def _sha256(yol) -> str:
+    ozet = hashlib.sha256()
+    with open(yol, "rb") as f:
+        while True:
+            parca = f.read(1024 * 1024)
+            if not parca:
+                return ozet.hexdigest()
+            ozet.update(parca)
+
+
+def _harita(kok: Path) -> dict:
+    """{göreli yol (küçük harf): boyut}; tek dosyada {"": boyut}."""
+    if not kok.is_dir():
+        return {"": kok.stat().st_size}
+    h = {}
+    for k, _, dosyalar in os.walk(kok):
+        for ad in dosyalar:
+            yol = os.path.join(k, ad)
+            h[os.path.relpath(yol, kok).lower()] = os.stat(yol).st_size
+    return h
+
+
+def _dogrula(kaynak: Path, hedef: Path, ozetler: dict | None = None) -> bool:
+    """Sürücüler arası taşımada kaynağı silmeden önce: kaynakta ve hedefte aynı dosyalar, aynı boyutlarla var mı;
+    ozetler verildiyse (kopyalanırken alınan SHA-256'lar) hedefteki her dosyanın SHA-256'sı tutuyor mu?"""
     try:
-        return harita(kaynak) == harita(hedef)
+        kaynak_h, hedef_h = _harita(kaynak), _harita(hedef)
+        if kaynak_h != hedef_h:
+            return False
+        if ozetler is None:
+            return True
+        if set(ozetler) != set(hedef_h):
+            return False
+        for goreli, (boyut, ozet) in ozetler.items():
+            if hedef_h[goreli] != boyut:
+                return False
+            if _sha256(hedef / goreli if goreli else hedef) != ozet:
+                return False
+        return True
     except OSError:
         return False
 
 
-def _geri_temizle(hedef: Path) -> None:
-    """Yarım kalan kendi kopyamızı kaldırır (yalnız bu işlemde oluşturulan hedef)."""
+def _geri_temizle(hedef: Path) -> bool:
+    """Yarım kalan kendi kopyamızı (yalnız bu işlemde oluşturulan hedef) Geri Dönüşüm Kutusu'na atar; kalıcı silmez.
+    Atılamazsa (kutu yok/kapalı) yerinde bırakır. Kaldırıldıysa ya da zaten yoksa True."""
+    if not os.path.lexists(hedef):
+        return True
     try:
-        if hedef.is_dir():
-            shutil.rmtree(hedef)
-        elif hedef.exists():
-            os.remove(hedef)
+        boyut = sum(_harita(hedef).values())
     except OSError:
-        logging.warning("Yarım kalan kopya temizlenemedi")
+        boyut = 0
+    try:
+        if KUTU.engel(hedef, boyut) is None and KUTU.at([hedef]) is None and not os.path.lexists(hedef):
+            return True
+    except OSError:
+        pass
+    logging.warning("Yarım kalan kopya Geri Dönüşüm Kutusu'na atılamadı; yerinde bırakıldı")
+    return False
+
+
+# ---- yarım kalan kopyaların günlüğü (Lotus kopyalarken kapanırsa bir sonraki açılışta)
+
+
+def _yarim_yolu() -> Path:
+    g = _gunluk_yolu()
+    return g.with_name(g.stem + ".yarim.json")
+
+
+def _yarim_oku() -> list:
+    from . import kalici
+    return [k for k in kalici.oku(_yarim_yolu(), [], list) if isinstance(k, dict)]
+
+
+def _yarim_yaz(kayitlar: list) -> None:
+    from . import kalici
+    kalici.yaz(_yarim_yolu(), kayitlar, silme=True)
+
+
+def _yarim_ekle(tur: str, kaynak: Path, hedef: Path) -> str:
+    kimlik = uuid.uuid4().hex[:12]
+    with _kilit:
+        _yarim_yaz(_yarim_oku() + [{"id": kimlik, "tur": tur, "kaynak": str(kaynak), "hedef": str(hedef),
+                                    "asama": "kopyalaniyor", "zaman": datetime.now().isoformat(timespec="seconds")}])
+    return kimlik
+
+
+def _yarim_asama(kimlik: str, asama: str) -> None:
+    with _kilit:
+        kayitlar = _yarim_oku()
+        for k in kayitlar:
+            if k.get("id") == kimlik:
+                k["asama"] = asama
+        _yarim_yaz(kayitlar)
+
+
+def _yarim_bitti(kimlik: str) -> None:
+    with _kilit:
+        _yarim_yaz([k for k in _yarim_oku() if k.get("id") != kimlik])
+
+
+def yarim_kalanlari_denetle() -> list:
+    """Açılışta: önceki oturumda yarıda kalan kopyalar. Kopyalanırken kalanın yarım hedefi kutuya atılır (atılamazsa
+    yerinde bırakılıp söylenir); kaynağı kaldırılırken kalan taşımada hedef tamdır, yalnız söylenir. Kullanıcıya
+    söylenecek cümleler döner; günlük boşaltılır."""
+    with _kilit:
+        kayitlar = _yarim_oku()
+        if not kayitlar:
+            return []
+        mesajlar = []
+        for k in kayitlar:
+            hedef, kaynak = Path(str(k.get("hedef", ""))), Path(str(k.get("kaynak", "")))
+            if k.get("asama") == "kaynak_siliniyor":
+                mesajlar.append(f"Önceki oturumda bir taşıma yarıda kaldı: dosyalar hedefte tam ({yollar.kisalt(hedef)}) "
+                                f"ama kaynakta bir kısmı kalmış olabilir ({yollar.kisalt(kaynak)}).")
+            elif not os.path.lexists(hedef):
+                continue
+            elif _geri_temizle(hedef):
+                mesajlar.append(f"Önceki oturumda yarıda kalan bir kopya ({hedef.name}) Geri Dönüşüm Kutusu'na atıldı; "
+                                "asıl dosyalar yerinde.")
+            else:
+                mesajlar.append(f"Önceki oturumda yarıda kalan bir kopya duruyor: {yollar.kisalt(hedef)}. Asıl dosyalar "
+                                "yerinde; bu yarım kopyayı kendin silebilirsin.")
+        _yarim_yaz([])
+    _log("yarım kopya denetimi", len(mesajlar))
+    return mesajlar
+
+
+def _kopyala_kayitli(tur: str, kaynak: Path, hedef: Path, ozetler: dict | None = None) -> str:
+    """_kopyala, yarım kopya günlüğüne yazılarak. Hata olursa yarım hedef kutuya atılır ve hata yükselir."""
+    kimlik = _yarim_ekle(tur, kaynak, hedef)
+    try:
+        _kopyala(kaynak, hedef, ozetler)
+    except OSError:
+        if _geri_temizle(hedef):
+            _yarim_bitti(kimlik)
+        raise
+    return kimlik
 
 
 def _tasi_bir(kaynak: Path, hedef: Path) -> None:
     if _surucu(kaynak) == _surucu(hedef.parent):
         os.rename(kaynak, hedef)  # hedef varsa Windows'ta hata verir: üzerine yazılmaz
         return
-    _kopyala(kaynak, hedef)  # sürücüler arası: kopyala, doğrula, sonra kaynağı kaldır
-    if not _dogrula(kaynak, hedef):
-        _geri_temizle(hedef)
-        raise OSError("doğrulama başarısız")
+    # sürücüler arası: kopyala (SHA-256 alınarak), hedefi boyut + SHA-256 ile doğrula, sonra kaynağı kaldır
+    ozetler: dict = {}
+    kimlik = _kopyala_kayitli("tasi", kaynak, hedef, ozetler)
+    if not _dogrula(kaynak, hedef, ozetler):
+        if _geri_temizle(hedef):
+            _yarim_bitti(kimlik)
+        raise OSError(_DOGRULAMA_ISARETI)
+    _yarim_asama(kimlik, "kaynak_siliniyor")
     if kaynak.is_dir():
         shutil.rmtree(kaynak)
     else:
         os.remove(kaynak)
+    _yarim_bitti(kimlik)
 
 
 def _ozet(sayi: int, tur_adi: str, fiil: str, hatalar: list) -> str:
@@ -563,11 +750,16 @@ def araclar(onay=None, arayuz=None) -> list:
         notlar = [_yeniden_ad_notu(ogeler, sonlar),
                   "Başka bir sürücüye taşınıyor: önce kopyalanır, kopya doğrulanınca kaynak kaldırılır." if arasi else "",
                   _boyut_notu(toplam), _bulut_notu(toplam) if arasi else ""]
+        kimlikler, hedef_kimlik = [_kimlik(p) for p in ogeler], _kimlik(hedef)
         ret = _onayla(onay, "Lotus bunları taşısın mı?", _kart(ogeler, toplam["boyut"], hedef, notlar), True)
         if ret is not None:
             return ret
         yapilan, hatalar = [], []
-        for p, son in zip(ogeler, sonlar):
+        for p, son, k in zip(ogeler, sonlar, kimlikler):
+            engel = _hala_ayni(p, k, "degistir") or _hedef_degisti(hedef, hedef_kimlik, son)
+            if engel:
+                hatalar.append(engel)
+                continue
             try:
                 _tasi_bir(p, son)
                 yapilan.append({"once": str(p), "sonra": str(son), "imza": imza(son)})
@@ -596,17 +788,21 @@ def araclar(onay=None, arayuz=None) -> list:
             return sonlar
         buyuk, bulut = toplam["boyut"] > BUYUK, toplam["bulutta"] > 0
         notlar = [_yeniden_ad_notu(ogeler, sonlar), _boyut_notu(toplam), _bulut_notu(toplam)]
+        kimlikler, hedef_kimlik = [_kimlik(p) for p in ogeler], _kimlik(hedef)
         ret = _onayla(onay, "Lotus bunları kopyalasın mı?", _kart(ogeler, toplam["boyut"], hedef, notlar),
                       buyuk or bulut)
         if ret is not None:
             return ret
         yapilan, hatalar = [], []
-        for p, son in zip(ogeler, sonlar):
+        for p, son, k in zip(ogeler, sonlar, kimlikler):
+            engel = _hala_ayni(p, k, "oku") or _hedef_degisti(hedef, hedef_kimlik, son)
+            if engel:
+                hatalar.append(engel)
+                continue
             try:
-                _kopyala(p, son)
+                _yarim_bitti(_kopyala_kayitli("kopyala", p, son))
                 yapilan.append({"once": str(p), "sonra": str(son), "imza": imza(son)})
             except OSError as e:
-                _geri_temizle(son)
                 hatalar.append(_neden(e))
         if not yapilan:
             return Hata(f"Kopyalayamadım: {hatalar[0]}.")
@@ -648,9 +844,13 @@ def araclar(onay=None, arayuz=None) -> list:
         if son.name != yeni_ad:
             notlar.append(f"Aynı adda bir öğe olduğu için yeni ad: {son.name}")
         ayrinti = f"{p.name}\n→ {son.name}\nYer: {yollar.kisalt(p.parent)}" + "".join("\n" + n for n in notlar)
+        kimlik_once = _kimlik(p)
         ret = _onayla(onay, "Lotus bunu yeniden adlandırsın mı?", ayrinti, True)
         if ret is not None:
             return ret
+        engel = _hala_ayni(p, kimlik_once, "degistir")
+        if engel:
+            return Hata(f"Yeniden adlandırmadım: {engel}.")
         try:
             os.rename(p, son)
         except OSError as e:
@@ -679,10 +879,15 @@ def araclar(onay=None, arayuz=None) -> list:
             engel = ad_engeli(q.name)
             if engel:
                 return Hata(engel)
+        var_olan = next((q for q in son.parents if q.exists()), None)
+        ust_kimlik = _kimlik(var_olan) if var_olan is not None else None
         ret = _onayla(onay, "Lotus bu klasörü oluştursun mu?", f"{son.name}\\\nYer: {yollar.kisalt(son.parent)}",
                       False)
         if ret is not None:
             return ret
+        engel = _hedef_degisti(var_olan, ust_kimlik, son) if var_olan is not None else DEGISTI
+        if engel:
+            return Hata(f"Klasörü oluşturmadım: {engel}.")
         try:
             for q in olusacak:
                 os.mkdir(q)
@@ -704,10 +909,14 @@ def araclar(onay=None, arayuz=None) -> list:
             engel = KUTU.engel(p, toplam["boyut"])
             if engel:
                 return Hata(engel)
+        kimlikler = [_kimlik(p) for p in ogeler]
         ret = _onayla(onay, "Lotus bunları Geri Dönüşüm Kutusu'na atsın mı?",
                       _kart(ogeler, toplam["boyut"], None, ["Geri Dönüşüm Kutusu'ndan geri getirilebilir."]), True)
         if ret is not None:
             return ret
+        degisen = [p for p, k in zip(ogeler, kimlikler) if _hala_ayni(p, k, "degistir")]
+        if degisen:  # bir öğe bile değiştiyse hiçbiri atılmaz (kartta görülen liste artık doğru değil)
+            return Hata(f"Hiçbirini atmadım: {len(degisen)} {DEGISTI}.")
         tur_adi = _tur_adi(ogeler)  # atılmadan önce (sonra klasör mü dosya mı anlaşılmaz)
         zaman = time.time()
         hata = KUTU.at(ogeler)
