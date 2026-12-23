@@ -101,9 +101,9 @@ def test_kalici_silen_bir_yol_yok():
     assert "FOF_ALLOWUNDO | FOF_NOCONFIRMATION" in kaynak and "FOF_WANTNUKEWARNING" in kaynak
     assert "send2trash" not in kaynak and "os.unlink" not in kaynak
     silme = [s for s in kaynak.splitlines() if re.search(r"shutil\.rmtree\(|os\.remove\(", s)]
-    # _geri_temizle (bu işlemde yarattığımız yarım kopya, yalnız kutu yoksa: 2), _tasi_bir (boyut + SHA-256 ile
-    # doğrulanmış kaynak: 2), $I
-    assert len(silme) == 5, silme
+    # _geri_temizle (bu işlemde yarattığımız yarım kopya, yalnız kutu yoksa: 2), _kaynagi_kaldir (_tasi_bir'de boyut +
+    # SHA-256 ile doğrulanmış kaynak: klasör, dosya, salt okunur dosyada öznitelik kaldırılınca bir kez daha: 3), $I
+    assert len(silme) == 6, silme
 
 
 # ---------------------------------------------------------------- taşı

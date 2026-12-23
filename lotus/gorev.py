@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import dis_icerik, dosya_islemleri, yollar
-from .onay import RED_MESAJI, Hata
+from .onay import RED_MESAJI, Hata, tikla_iste
 
 log = logging.getLogger("lotus.gorev")
 log.setLevel(logging.INFO)
@@ -631,7 +631,7 @@ def araclar(onay, arayuz=None, kur=None, bildir=None) -> list:
             log.info("Görev ön denetimden geçmedi: %d adım, %d hatalı", len(plan), len(hatali))
             return Hata("Plan ön denetimden geçmedi, hiçbir adım çalıştırılmadı: " + " ".join(
                 f"Adım {a.no}: {a.notlar[0]}." for a in hatali) + " Düzeltilmiş yeni bir plan önerebilirsin.")
-        if not onay.iste(f"Lotus bu planı çalıştırsın mı? {baslik_}", metin, etiketler=("Çalıştır", "Vazgeç")):
+        if not tikla_iste(onay, f"Lotus bu planı çalıştırsın mı? {baslik_}", metin, etiketler=("Çalıştır", "Vazgeç")):
             log.info("Görev onaylanmadı: %d adım", len(plan))
             return dis_icerik.KIRLI_RED if kirli else RED_MESAJI
         global _aktif

@@ -119,8 +119,9 @@ def ayar_acik() -> bool:
     return _hud().hud_ayarlari().get(AYAR) is True
 
 
-def ayar_yaz(acik: bool) -> None:
-    _hud().hud_ayari_yaz(AYAR, bool(acik))
+def ayar_yaz(acik: bool) -> bool:
+    """Yazılabildiyse True."""
+    return _hud().hud_ayari_yaz(AYAR, bool(acik)) is not False
 
 
 def secili_kamera() -> str:
@@ -871,7 +872,9 @@ def araclar(onay, arayuz=None, ac=None, listele=None, engel=None) -> list:
         if acik:
             return ("Bu ayarı sesle açamıyorum; ⚙ Ayarlar › Görme bölümünden açabilirsin. Şu an "
                     + ("açık." if ayar_acik() else "kapalı: kameraya ya da ekrana bakmadan önce soruyorum."))
-        ayar_yaz(False)
+        if not ayar_yaz(False) or ayar_acik():  # yazılamadıysa ayar açık kalır: "kapattım" denmez
+            return Hata("Ayarı kaydedemedim, hâlâ AÇIK: kamerayı ve ekranı sormadan kullanabilirim. Kullanıcıya "
+                        "dürüstçe söyle; ⚙ Ayarlar › Görme'den kapatmasını öner.")
         return "Kapattım: artık kamerayı açmadan ve ekrana bakmadan önce soracağım."
 
     kamerayla_bak.kendi_onayi = True  # onayı kendisi sorar

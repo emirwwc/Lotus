@@ -543,7 +543,7 @@ def test_deneme_yonlendiricisi_ve_main_yerel_yolu(liste, monkeypatch, tmp_path):
     """main.link_istegi: istek ana beyne gitmez; geçmişe içerik yazılmaz."""
     import main
     monkeypatch.setattr(config, "GEMINI_API_KEY", "")
-    araclar = lk.araclar(pano_oku=lambda: "Tebrikler! Hediye kazandınız: http://hediye-kazan.xyz/al")
+    araclar = lk.araclar(SahteOnay(True), pano_oku=lambda: "Tebrikler! Hediye kazandınız: http://hediye-kazan.xyz/al")
     gecmis = []
     cevap = main.link_istegi(("metin",), "bu link güvenli mi http://ptt-odeme.xyz/a", araclar, gecmis)
     assert cevap.startswith("Büyük olasılıkla dolandırıcılık.")
@@ -598,7 +598,7 @@ def test_sesli_ozet_kisa_ve_link_okumaz(liste, analizsiz):
 def test_hud_karti(liste, analizsiz, monkeypatch):
     kartlar_ = []
     monkeypatch.setattr(kartlar, "_goster", lambda tur, veri: kartlar_.append((tur, veri)))
-    araclar = {f.__name__: f for f in lk.araclar(pano_oku=lambda: "Tebrikler! http://hediye-kazan.xyz/al")}
+    araclar = {f.__name__: f for f in lk.araclar(SahteOnay(True), pano_oku=lambda: "Tebrikler! http://hediye-kazan.xyz/al")}
     sonuc = araclar["link_kontrol"]("http://ptt-odeme.xyz/a dolandırıcılık mı")
     assert isinstance(sonuc, lk.KontrolCevabi) and sonuc.seviye == lk.DOLANDIRICILIK
     tur, veri = kartlar_[-1]
@@ -666,7 +666,7 @@ def test_pano_bos_ya_da_okunamaz(analizsiz, liste):
     k_once = k._goster
     k._goster = lambda tur, veri: kartlar_.append(veri)
     try:
-        lk.araclar(pano_oku=lambda: uzun + " http://a.xyz")[1]()
+        lk.araclar(SahteOnay(True), pano_oku=lambda: uzun + " http://a.xyz")[1]()
     finally:
         k._goster = k_once
     assert len(kartlar_[-1]["panodaki"]) <= 1500

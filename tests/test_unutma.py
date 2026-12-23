@@ -428,8 +428,9 @@ class _Arayuz:
     def durum(self, d):
         self.mevcut = d
 
-    def onay_goster(self, no, baslik, ayrinti, resim, secenekler=None, etiketler=None):
+    def onay_goster(self, no, baslik, ayrinti, resim, secenekler=None, etiketler=None, yalniz_tikla=False):
         self.kartlar.append((baslik, ayrinti, secenekler, etiketler))
+        self.yalniz_tikla = yalniz_tikla
 
     def onay_gizle(self):
         pass
@@ -485,6 +486,7 @@ def test_kirli_turda_silme_kartinda_uyari():
     o.cevapla(False)
     t.join(2)
     assert len(arayuz.kartlar) == 1 and arayuz.kartlar[0][1].startswith(dis_icerik.UYARI)
+    assert arayuz.yalniz_tikla is True  # 1.4.3: geri alınamaz silme kartı yalnız tıklamayla
     assert len(Hafiza().kayitlar) == 1
 
 

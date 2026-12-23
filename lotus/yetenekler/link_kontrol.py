@@ -1197,6 +1197,14 @@ def araclar(onay=None, arayuz=None, pano_oku=None, ekran_yakala=None) -> list:
         metin = (metin or "")[:PANO_SINIRI]
         if not metin.strip():
             return Hata("Pano boş ya da metin içermiyor.")
+        # pano_oku ile aynı kural: pano onaylı okunuyorsa (ya da oturum kirliyse) metin kartta gösterilip sorulur
+        pano_onayli = "pano_oku" in config.ONAY_GEREKEN or "pano_oku" in config.ONAY_ONCE
+        if pano_onayli or dis_icerik.kirli():
+            if onay is None:
+                return Hata("Panoyu okumak onay gerektiriyor ama onay ekranı yok.")
+            if not onay.iste(f"Panodaki metin {durum.gonderilecek_yer()} gönderilsin mi?",
+                             f"Link/mesaj güvenlik kontrolü için:\n\n{metin}"):
+                return RED_MESAJI
         return _cevap(kontrol_et(metin, kaynak="pano", panodaki=metin[:1500]))
 
     def ekrandaki_mesaji_kontrol_et() -> str:

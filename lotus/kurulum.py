@@ -19,6 +19,7 @@ TURLER = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY", "tavily": "TAVILY_
 ANAHTAR_SAYFASI = "https://aistudio.google.com/apikey"
 GROQ_ANAHTAR_SAYFASI = "https://console.groq.com/keys"
 GROQ_MODELLER = "https://api.groq.com/openai/v1/models"
+DOGRULAMA_SURESI_MS = 10_000  # anahtar denemesi en çok bu kadar sürer (ağ askıdaysa "Kaydet" takılı kalmasın)
 
 
 def anahtar_dene(anahtar: str) -> tuple:
@@ -29,7 +30,9 @@ def anahtar_dene(anahtar: str) -> tuple:
     if len(anahtar) < 30 or not re.fullmatch(r"[\w.\-]+", anahtar):
         return False, "Bu bir Gemini API anahtarına benzemiyor. Kopyalarken eksik ya da fazla bir şey kalmış olabilir."
     from google import genai
-    istemci = genai.Client(api_key=anahtar)  # değişkende tut: geçici nesne istekten önce kapanıyor
+    from google.genai import types
+    istemci = genai.Client(api_key=anahtar,  # değişkende tut: geçici nesne istekten önce kapanıyor
+                           http_options=types.HttpOptions(timeout=DOGRULAMA_SURESI_MS))
     try:
         istemci.models.get(model=config.GEMINI_MODEL)
         return True, "Anahtar çalışıyor."

@@ -236,7 +236,8 @@ class KomutKaydi:
         satirlar = []
         for ad, argumanlar, sonuc in yapilanlar:
             arg = ", ".join(f"{k}={v!r}" for k, v in argumanlar.items())
-            satirlar.append(f"- {ad}({arg}) → {_metin(sonuc)[:sinir]}")
+            # dış içerik işaretleri kırpılsa da yerinde kalır (kırpma işaretlerin içinde yapılır)
+            satirlar.append(f"- {ad}({arg}) → {dis_icerik.kirp(_metin(sonuc), sinir, _kirp)}")
         return ("Bu komut için ana beyin kesilmeden önce şu araçlar ZATEN ÇALIŞTI. Bunları TEKRAR YAPMA; "
                 "sonuçlarını kullanarak cevap ver:\n" + "\n".join(satirlar))
 

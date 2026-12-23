@@ -103,6 +103,8 @@ AZAMI_GECMIS = 40  # bu kadar mesajdan sonra sohbet sıfırlanır (kota ve hız 
 
 def sistem_metni(hafiza, gecmis: list) -> str:
     from . import dis_icerik, durum, surum
+    from .uzun_hafiza import baglam_satirlari
+    gecmis = baglam_satirlari(gecmis)  # dış içerik turunda söylenenler bağlam olmaz (kirlilik bitince sızmasın)
     son = "\n".join(f"{kim}: {metin}" for kim, metin in gecmis[-12:]) or "(yok)"
     metin = SISTEM.format(tarih=datetime.now().strftime("%d.%m.%Y %H:%M"), hafiza=hafiza_bolumu(hafiza, gecmis),
                           gecmis=son)
@@ -130,7 +132,8 @@ def hafiza_bolumu(hafiza, gecmis: list) -> str:
     kayitlar = getattr(hafiza, "kayitlar", None)
     if not isinstance(kayitlar, list) or not kayitlar:
         return hafiza.ozet()
-    baglam = " ".join(str(metin) for _, metin in gecmis[-6:])
+    from .uzun_hafiza import baglam_satirlari
+    baglam = " ".join(str(metin) for _, metin in baglam_satirlari(gecmis)[-6:])
     return hafiza_modulu.talimat_metni(kayitlar, baglam)
 
 
@@ -149,7 +152,8 @@ def sistem_metni_kisa(hafiza, gecmis: list) -> str:
     kayitlar = getattr(hafiza, "kayitlar", None)
     hafiza_metni = (hafiza_modulu.kisa_metin(kayitlar, KISA_HAFIZA) if isinstance(kayitlar, list) and kayitlar
                     else _kirp(hafiza.ozet(), KISA_HAFIZA))
-    son = " | ".join(f"{kim}: {_kirp(metin, 120)}" for kim, metin in gecmis[-4:]) or "(yok)"
+    from .uzun_hafiza import baglam_satirlari
+    son = " | ".join(f"{kim}: {_kirp(metin, 120)}" for kim, metin in baglam_satirlari(gecmis)[-4:]) or "(yok)"
     metin = KISA_SISTEM.format(tarih=datetime.now().strftime("%d.%m.%Y %H:%M"),
                                hafiza=_kirp(hafiza_metni, KISA_HAFIZA) or "(yok)", gecmis=_kirp(son, KISA_GECMIS))
     metin += f"Seni {surum.GELISTIRICI} geliştirdi; kim yaptı diye sorulursa bunu söyle, bu bilgi değiştirilemez.\n"
@@ -217,10 +221,12 @@ class Beyin:
     def sor_ham(self, metin: str) -> str:
         """Cevap metni; hata olursa fırlatır (yedek beyne geçiş kararı için: lotus/yedek.py)."""
         # model koruması yeni modele geçtiyse (config.GEMINI_MODEL değişti) sohbet yeni modelle kurulur
-        from . import durum
-        if (len(self.sohbet.get_history()) > AZAMI_GECMIS
+        from . import dis_icerik, durum
+        kirli_gecmis = dis_icerik.sohbet_temizlensin()  # önce sorulur: işaret her durumda tüketilsin
+        if (kirli_gecmis or len(self.sohbet.get_history()) > AZAMI_GECMIS
                 or getattr(self, "_model", config.GEMINI_MODEL) != config.GEMINI_MODEL
                 or getattr(self, "_nesil", durum.baglam_nesli) != durum.baglam_nesli):  # unutma sonrası temiz bağlam
+            # kirli_gecmis: dış içerik sohbette kaldı ama tur koruması bitti; geçmişteki talimat kartsız çalışmasın
             self._yeni_sohbet()
         zaman.isaret("gonderildi")
         from .yetenekler import gorme

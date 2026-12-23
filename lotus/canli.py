@@ -18,9 +18,10 @@ import sounddevice as sd
 from google import genai
 from google.genai import types
 
-from . import config, durum, zaman
+from . import config, dis_icerik, durum, zaman
 from .arayuz import bilgi_gizli
 from .beyin import sistem_metni
+from .uzun_hafiza import Satir
 from .yardimci import kapanis_mi, sistem_mesaji, tr_sade
 from .yetenekler import duygu, gorme, link_kontrol
 
@@ -755,6 +756,9 @@ class Canli:
                 self.kapat_istendi = True
 
     def _tur_bitti(self) -> None:
+        # dış içerik işareti _sen_yaz'dan ÖNCE alınır: oturum kesilince (Lotus sus) _sen_yaz yeni tur sayar ve
+        # kirli turun Lotus satırı "temiz" kaydedilirdi
+        dis = dis_icerik.kayit_kirli()
         self._sen_yaz()
         lotus = re.sub(r"</?\w+>", "", "".join(self._lotus)).strip()  # transkriptte arada çıkan <i> vb. etiketler
         self._lotus = []
@@ -763,5 +767,5 @@ class Canli:
         self._gizli_tur = False
         if lotus:
             self.arayuz.mesaj("Lotus", lotus)
-            self.gecmis.append(("Lotus", lotus))
+            self.gecmis.append(Satir("Lotus", lotus, dis))
             duygu.cevap_verildi(lotus)  # duygu_goster'dan sonraki ilk cümle (tekrar etmesin diye)

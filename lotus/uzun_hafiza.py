@@ -13,7 +13,7 @@ import time
 from datetime import date, datetime, timedelta
 
 from . import config, durum, kalici
-from .onay import RED_MESAJI, Hata
+from .onay import RED_MESAJI, Hata, tikla_iste
 from .yardimci import hassas_bilgi_mi, hassas_cumleleri_cikar, hassas_maskele, tr_sade
 
 KLASOR = config.VERI / "konusmalar"
@@ -107,6 +107,25 @@ def _tarih_coz(metin: str) -> date:
     return datetime.strptime(m, "%Y-%m-%d").date()
 
 
+class Satir(tuple):
+    """(kim, metin) çifti; dis=True ise dış içerik okunan bir turda söylendi (sistem metnine bağlam olmaz)."""
+
+    dis = False
+
+    def __new__(cls, kim, metin, dis: bool = False):
+        s = super().__new__(cls, (kim, metin))
+        s.dis = bool(dis)
+        return s
+
+    def __getnewargs__(self):  # copy/deepcopy/pickle
+        return (self[0], self[1], self.dis)
+
+
+def baglam_satirlari(gecmis) -> list:
+    """Sistem talimatına girecek geçmiş: dış içerikten etkilenmiş (dis) satırlar çıkarılır."""
+    return [s for s in gecmis if not getattr(s, "dis", False)]
+
+
 class KayitliGecmis(list):
     """Sohbet geçmişi listesi: her eklenen (kim, metin) satırı günlük dosyaya da yazılır."""
 
@@ -115,20 +134,22 @@ class KayitliGecmis(list):
         KLASOR.mkdir(parents=True, exist_ok=True)
         # Lotus yeniden açılınca bugünkü sohbetin sonu bağlam olarak kalsın
         for s in _gorunur(_satirlar(date.today()))[-12:]:
-            super().append((s["kim"], s["metin"]))
+            super().append(Satir(s["kim"], s["metin"], s.get("dis", False)))
 
     def append(self, oge) -> None:
         from .yetenekler.link_kontrol import kayit_metni
+        isaretli = getattr(oge, "dis", False)
         kim, metin = oge
         metin = kayit_metni(metin, kim)  # link/SMS kontrolünün içeriği geçmişe (bellek ve disk) girmez
-        oge = (kim, metin)
-        super().append(oge)
+        from . import dis_icerik
+        # Satir(dis=True) verildiyse işaret korunur (Live: oturum kapanırken tur sayacı ilerlemiş olabilir)
+        dis = kim == "Lotus" and (isaretli or dis_icerik.kayit_kirli())
+        super().append(Satir(kim, metin, dis))
         # Diske şifre/kimlik/kart/IBAN yazılmasın: hassas parçalar maskelenir (bellekteki sohbet bağlamı aynen kalır)
         kayit = {"saat": datetime.now().strftime("%H:%M"), "kim": kim, "metin": hassas_maskele(metin)}
         if kim == "Sen":
             kayit["id"] = satir_kimligi(date.today().isoformat(), metin)  # hafıza kaydı bu satıra bağlanır
-        from . import dis_icerik
-        if kim == "Lotus" and dis_icerik.kayit_kirli():
+        if dis:
             kayit["dis"] = True  # dış içerik okunan turda söylendi: günlük özete ve kalıcı hafızaya kaynak olmaz
         try:
             with _kilit, open(_gun_dosyasi(date.today()), "a", encoding="utf-8") as f:
@@ -330,7 +351,7 @@ class UzunHafiza:
                 aciklama = f"{gun:%d.%m.%Y} gününün konuşma kaydı ve özeti silinecek."
             if not dosyalar:
                 return Hata("Silinecek konuşma kaydı yok.")
-            if onay is not None and not onay.iste("Konuşma geçmişi silinsin mi?", aciklama + " Geri alınamaz."):
+            if onay is not None and not tikla_iste(onay, "Konuşma geçmişi silinsin mi?", aciklama + " Geri alınamaz."):
                 return RED_MESAJI
             self.gunleri_sil([p.stem for p in dosyalar], hepsi=hepsi)
             return "Konuşma geçmişi silindi."

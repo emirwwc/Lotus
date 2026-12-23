@@ -57,7 +57,8 @@ class Arayuz:
             print(f"  [{metin}]")
 
     def onay_goster(self, kimlik: int, baslik: str, ayrinti: str, resim: str | None = None,
-                    secenekler: list | None = None, etiketler: list | None = None) -> None:
+                    secenekler: list | None = None, etiketler: list | None = None,
+                    yalniz_tikla: bool = False) -> None:
         pass
 
     def onay_gizle(self) -> None:
@@ -129,16 +130,21 @@ def hud_ayarlari() -> dict:
     return kalici.oku(HUD_AYAR, {})
 
 
-def hud_ayari_yaz(ad: str, deger) -> None:
+def hud_ayari_yaz(ad: str, deger) -> bool:
+    """Tek ayarı yazar; yazılabildiyse True (ayar dosyası yoksa da True: saklanacak yer yok). Oku-değiştir-yaz
+    kalici kilidi altında: aynı anda yazılan başka bir ayar (ör. kompakt) bu değişikliği ezmesin."""
     if HUD_AYAR is None:
-        return
-    ayarlar = hud_ayarlari()
-    ayarlar[ad] = deger
+        return True
     from . import kalici
-    try:
-        kalici.yaz(HUD_AYAR, ayarlar, girinti=None)
-    except OSError:
-        pass
+    with kalici._kilit:
+        ayarlar = hud_ayarlari()
+        ayarlar[ad] = deger
+        try:
+            kalici.yaz(HUD_AYAR, ayarlar, girinti=None)
+        except OSError:
+            logging.warning("HUD ayarı yazılamadı: %s", ad, exc_info=True)
+            return False
+    return True
 
 
 class _MONITORINFO(ctypes.Structure):
@@ -169,12 +175,13 @@ class HudArayuz(Arayuz):
         self._seviye = 0.0
         threading.Thread(target=self._seviye_dongusu, daemon=True).start()
 
-    def _js(self, kod: str) -> None:
+    def _js(self, kod: str, maskesiz: bool = False) -> None:
+        """maskesiz: yalnız sayı taşıyan çağrılar (ses seviyesi) için; metin taşıyan her çağrı maskelenir."""
         if self.pencere is None or not self.hazir.is_set():
             return
         from .anahtarlar import maskele
         try:
-            self.pencere.evaluate_js(maskele(kod))  # HUD'a giden hiçbir metinde anahtar olmasın
+            self.pencere.evaluate_js(kod if maskesiz else maskele(kod))  # HUD'a giden hiçbir metinde anahtar olmasın
         except Exception:
             pass  # pencere kapanırken vs.
 
@@ -204,14 +211,17 @@ class HudArayuz(Arayuz):
         self._js(f"lotus.mikrofon({json.dumps(metin)})")
 
     def onay_goster(self, kimlik: int, baslik: str, ayrinti: str, resim: str | None = None,
-                    secenekler: list | None = None, etiketler: list | None = None) -> None:
-        """secenekler: [(anahtar, etiket), ...] kartta varsayılan kapalı kutular; etiketler: [evet, hayır] düğmeleri."""
+                    secenekler: list | None = None, etiketler: list | None = None,
+                    yalniz_tikla: bool = False) -> None:
+        """secenekler: [(anahtar, etiket), ...] kartta varsayılan kapalı kutular; etiketler: [evet, hayır] düğmeleri.
+        yalniz_tikla: kartta "Onay için tıkla" ipucu (sesli "evet" bu kartta geçmez)."""
         print(f"  [onay istendi] {baslik}")
         if self.kompakt:
             self.kompakt_yap(False)  # onay kartı küçük pencereye sığmaz
         kutular = [[str(a), str(e)] for a, e in (secenekler or [])]
         self._js(f"lotus.onay({kimlik}, {json.dumps(baslik)}, {json.dumps(ayrinti)}, {json.dumps(resim)}, "
-                 f"{json.dumps(kutular)}, {json.dumps(list(etiketler) if etiketler else None)})")
+                 f"{json.dumps(kutular)}, {json.dumps(list(etiketler) if etiketler else None)}, "
+                 f"{json.dumps(bool(yalniz_tikla))})")
 
     def onay_gizle(self) -> None:
         self._js("lotus.onayGizle()")
@@ -336,23 +346,36 @@ class HudArayuz(Arayuz):
             return
         try:
             from . import kalici
-            ayarlar = hud_ayarlari()
-            ayarlar["kompakt"] = self.kompakt
-            kalici.yaz(HUD_AYAR, ayarlar, girinti=None)
+            with kalici._kilit:  # oku-değiştir-yaz: başka bir ayar yazımıyla çakışmasın
+                ayarlar = hud_ayarlari()
+                ayarlar["kompakt"] = self.kompakt
+                kalici.yaz(HUD_AYAR, ayarlar, girinti=None)
         except OSError:
             pass
 
     def kayitli_kompakt(self) -> bool:
         return bool(hud_ayarlari().get("kompakt"))
 
+    SEVIYE_ARALIGI = 0.1  # sn (~10 Hz): her evaluate_js pencere iş parçacığında senkron çalışır
+    SEVIYE_DURUMLARI = ("dinliyor", "konusuyor")  # nilüfer yalnız bu durumlarda sesle oynar
+
     def _seviye_dongusu(self) -> None:
         son = -1.0
         while True:
-            time.sleep(0.05)
-            x = round(self._seviye, 2)
-            if x != son:
+            time.sleep(self.SEVIYE_ARALIGI)
+            x = self._gonderilecek_seviye()
+            if x != son:  # durum değişince bir kez 0 gider, sonra susar
                 son = x
-                self._js(f"lotus.seviye({x})")
+                self._js(f"lotus.seviye({x})", maskesiz=True)
+
+    def _gonderilecek_seviye(self) -> float:
+        if getattr(self, "mevcut", None) not in self.SEVIYE_DURUMLARI:
+            return 0.0
+        try:
+            x = float(self._seviye)
+        except (TypeError, ValueError):
+            return 0.0
+        return round(round(min(max(x, 0.0), 1.0) / 0.05) * 0.05, 2)  # 0.05 adım: küçük titreşim çağrı üretmez
 
 
 class Api:

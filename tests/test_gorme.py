@@ -354,7 +354,8 @@ def test_hicbir_arac_ayari_acmaz():
             if dosya.name == "arayuz.py":
                 assert satir == "gorme.ayar_yaz(bool(acik))", satir  # Api.gorme_ayari (HUD onay kutusu)
             elif dosya.name == "gorme.py":
-                assert satir in ("def ayar_yaz(acik: bool) -> None:", "ayar_yaz(False)"), satir
+                assert satir in ("def ayar_yaz(acik: bool) -> bool:",
+                                 'if not ayar_yaz(False) or ayar_acik():  # yazılamadıysa ayar açık kalır: "kapattım" denmez'), satir
             else:
                 pytest.fail(f"{dosya.name}: {satir}")
 

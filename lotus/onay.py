@@ -90,16 +90,22 @@ class Onay:
         self.secimler: set = set()  # son kartta işaretlenen seçenekler (yalnız onaylandıysa dolu)
         self._gelen_secimler: set = set()
         self._gecerli_secenekler: set = set()
+        self._yalniz_tikla = False  # açık kart sesli "evet"i kabul etmiyor (yalnız tıklama; "hayır" sesle de geçer)
 
     def iste(self, baslik: str, ayrinti: str, resim: str | None = None, zaman_asimi: float = 90,
-             secenekler: list | None = None, etiketler: tuple | None = None) -> bool:
-        """resim: HUD'da gösterilecek önizleme (data:image/... URL). Dış içerik okunduktan sonra (kirli tur) kartın
+             secenekler: list | None = None, etiketler: tuple | None = None, yalniz_tikla: bool = False) -> bool:
+        """yalniz_tikla: sistem etkili, dosya ve plan kartları yalnız tıklamayla onaylanır (odadaki bir ses, çalan
+        şarkı ya da sesli sohbetteki "tamam" onay sayılmasın); sistem etkili bir aracın içinden açılan kart
+        (lotus/dis_icerik.py sar) kendiliğinden böyledir. resim: HUD'da gösterilecek önizleme (data:image/... URL). Dış içerik okunduktan sonra (kirli tur) kartın
         başına uyarı eklenir. secenekler: [(anahtar, etiket), ...] kartta işaretlenebilen kutular (hepsi varsayılan
         KAPALI; sesli "evet" kutuları işaretlemez). etiketler: (evet, hayır) düğme yazıları. İşaretlenenler
         self.secimler'de (onaylanmadıysa boş)."""
         ayrinti = _uyarili(ayrinti)
+        from . import dis_icerik
+        yalniz_tikla = bool(yalniz_tikla) or dis_icerik.sistem_araci_icinde()
         with self._kilit:
             self._sayac += 1
+            self._yalniz_tikla = yalniz_tikla
             self._olay.clear()
             self._sonuc = False
             self.secimler, self._gelen_secimler = set(), set()
@@ -108,11 +114,12 @@ class Onay:
             onceki = getattr(self.arayuz, "mevcut", None)
             try:
                 self.arayuz.durum("onay")
+                ek = {}
                 if secenekler or etiketler:
-                    self.arayuz.onay_goster(self._sayac, baslik, ayrinti, resim, secenekler=list(secenekler or []),
-                                            etiketler=list(etiketler) if etiketler else None)
-                else:
-                    self.arayuz.onay_goster(self._sayac, baslik, ayrinti, resim)
+                    ek.update(secenekler=list(secenekler or []), etiketler=list(etiketler) if etiketler else None)
+                if yalniz_tikla:
+                    ek["yalniz_tikla"] = True
+                self.arayuz.onay_goster(self._sayac, baslik, ayrinti, resim, **ek)
             except Exception:  # noqa: BLE001  kart gösterilemedi: kullanıcı görmediği şeyi onaylamış sayılmaz
                 logging.warning("Onay kartı gösterilemedi; reddedildi sayıldı", exc_info=True)
                 self.bekliyor = False
@@ -126,6 +133,18 @@ class Onay:
             finally:
                 self.bekliyor = False
                 self._kart_kapat(onceki)
+
+    TIKLA_IPUCU = "Bu kartı onaylamak için karttaki düğmeye tıkla; sesli “evet” bu kartta geçmez (“hayır” geçer)."
+
+    def _tikla_ipucu(self) -> None:
+        """Sesli "evet" yok sayıldı: kullanıcı 90 sn boşuna beklemesin, kart başına bir kez söylenir."""
+        if getattr(self, "_ipucu_kart", None) == self._sayac:
+            return
+        self._ipucu_kart = self._sayac
+        try:
+            self.arayuz.bilgi(self.TIKLA_IPUCU)
+        except Exception:  # noqa: BLE001  arayüzde bilgi satırı yoksa kartın kendi ipucu yeter
+            pass
 
     def _kart_kapat(self, onceki) -> None:
         for f, a in ((self.arayuz.onay_gizle, ()), (self.arayuz.durum, (onceki,))):
@@ -151,6 +170,10 @@ class Onay:
         karar = sesli_karar(metin)
         if karar is None:
             return False
+        if karar is True and self._yalniz_tikla:  # bu kart yalnız tıklamayla onaylanır; "hayır" sesle geçer
+            if kimlik is None or kimlik == self._sayac:
+                self._tikla_ipucu()
+            return False
         self.cevapla(karar, kimlik=kimlik)
         return True
 
@@ -168,8 +191,8 @@ class KonsolOnay(Onay):
         self.secimler: set = set()
 
     def iste(self, baslik: str, ayrinti: str, resim: str | None = None, zaman_asimi: float = 90,
-             secenekler: list | None = None, etiketler: tuple | None = None) -> bool:
-        ayrinti = _uyarili(ayrinti)
+             secenekler: list | None = None, etiketler: tuple | None = None, yalniz_tikla: bool = False) -> bool:
+        ayrinti = _uyarili(ayrinti)  # konsolda sesli cevap yok: yalniz_tikla bir şey değiştirmez
         self.secimler = set()
         from . import dis_icerik
         if dis_icerik.ARAMA_NOTU in ayrinti:  # dışarı gidecek metin: tamamı gösterilir
@@ -188,18 +211,38 @@ class KonsolOnay(Onay):
             return False
 
 
-def secenekli_iste(onay, baslik: str, ayrinti: str, secenekler: list, etiketler: tuple | None = None
-                   ) -> tuple[bool, set]:
+def _tikla_destekli(onay) -> bool:
+    import inspect
+    try:
+        parametreler = inspect.signature(onay.iste).parameters
+    except (TypeError, ValueError):
+        return False
+    return "yalniz_tikla" in parametreler or any(p.kind is p.VAR_KEYWORD for p in parametreler.values())
+
+
+def tikla_iste(onay, baslik: str, ayrinti: str, **kw) -> bool:
+    """Yalnız tıklamayla onaylanan kart: dosya, plan, geri alınamaz silme, kirliyken açılan kart. yalniz_tikla'yı
+    desteklemeyen onay nesnesine (eski sahte nesneler) kart düz sorulur; Onay'da ayrıca sistem etkili aracın
+    içindeysek kart zaten tıklamalıdır."""
+    if _tikla_destekli(onay):
+        kw["yalniz_tikla"] = True
+    return bool(onay.iste(baslik, ayrinti, **kw))
+
+
+def secenekli_iste(onay, baslik: str, ayrinti: str, secenekler: list, etiketler: tuple | None = None,
+                   yalniz_tikla: bool = False) -> tuple[bool, set]:
     """Seçenekli onay kartı: (onaylandı mı, işaretlenen seçenekler). Seçenek desteklemeyen onay nesnesinde kart
-    seçeneksiz sorulur ve hiçbir seçenek işaretlenmemiş sayılır (güvenli varsayılan)."""
+    seçeneksiz sorulur ve hiçbir seçenek işaretlenmemiş sayılır (güvenli varsayılan). yalniz_tikla: geri
+    alınamaz kartlar sesli "evet"le onaylanmaz."""
     import inspect
     try:
         destekli = "secenekler" in inspect.signature(onay.iste).parameters
     except (TypeError, ValueError):
         destekli = False
+    ek = {"yalniz_tikla": True} if yalniz_tikla and _tikla_destekli(onay) else {}
     if not destekli:
-        return bool(onay.iste(baslik, ayrinti)), set()
-    evet = bool(onay.iste(baslik, ayrinti, secenekler=secenekler, etiketler=etiketler))
+        return bool(onay.iste(baslik, ayrinti, **ek)), set()
+    evet = bool(onay.iste(baslik, ayrinti, secenekler=secenekler, etiketler=etiketler, **ek))
     return evet, (set(getattr(onay, "secimler", set())) if evet else set())
 
 

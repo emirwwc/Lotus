@@ -51,6 +51,7 @@ from lotus.beyin import Beyin, hata_mesaji  # noqa: E402
 from lotus.hafiza import Hafiza  # noqa: E402
 from lotus import dis_icerik, dosya_islemleri, gorev, model_koruma  # noqa: E402
 from lotus.onay import KonsolOnay, Onay  # noqa: E402
+from lotus.uzun_hafiza import Satir  # noqa: E402
 from lotus.yardimci import kapanis_mi, sistem_mesaji  # noqa: E402
 from lotus.deneme_modu import DenemeYonlendirici  # noqa: E402
 from lotus.yedek import Bekleme, GroqBeyin, KomutKaydi, Yonlendirici  # noqa: E402
@@ -242,7 +243,8 @@ def yazi_modu(sessiz: bool) -> None:
         if sonuc.yol in ("groq", "hata"):
             gorme.ulasilamadi()
         cevap = sonuc.cevap
-        gecmis += [("Sen", metin), ("Lotus", cevap)]
+        # düz liste (diske yazılmaz): dış içerik turunun cevabı işaretli, sistem metnine bağlam olmaz
+        gecmis += [("Sen", metin), Satir("Lotus", cevap, dis_icerik.kayit_kirli())]
         duygu.cevap_verildi(cevap)
         if cevap:
             agiz.soyle(cevap)
@@ -630,8 +632,9 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
                 if live_bitti(sadece_ad=not komut):
                     return
                 continue
-            if canli:
-                kulak._bosalt()
+            # Komut işlenirken (klasik/Groq/deneme, onay beklemesi dahil) biriken ses bayattır: Lotus'un kendi sesi ya
+            # da dakikalar önceki konuşma sonradan komut sanılmasın
+            kulak._bosalt()
             takip_bitis = cevap_sonrasi_takip(sadece_ad=False)
         except Exception as e:
             logging.exception("Döngü hatası")

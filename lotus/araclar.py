@@ -561,7 +561,7 @@ def araclari_olustur(hafiza, onay=None, ek=None) -> list:
                    + ("Kutuyu işaretlemezsen konuşma kaydındaki satırlar diskte kalır ama Lotus onları artık "
                       "kullanmaz." if satir_sayisi else ""))
         evet, secilen = secenekli_iste(onay, f"Hafızadan {len(adaylar)} kayıt silinsin mi?", ayrinti, secenekler,
-                                       ("Sil", "Silme"))
+                                       ("Sil", "Silme"), yalniz_tikla=True)  # geri alınamaz
         if not evet:
             return RED_MESAJI
         sil = "konusma" in secilen

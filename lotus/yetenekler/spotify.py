@@ -790,7 +790,8 @@ def araclar(onay=None) -> list:
         import keyboard
         if _son_videoya_git():
             keyboard.send("k")  # YouTube oynat/duraklat kısayolu
-            return f"Video duraklatıldı/devam ettirildi: {_son_video['baslik']}"
+            # başlık dönmez: videoyu yükleyen yazar (dış metin) ve bu araç oturumu kirletmez
+            return "Video duraklatıldı/devam ettirildi."
         from ..araclar import VK_MEDYA, _tus_bas
         _tus_bas(VK_MEDYA["oynat_duraklat"])  # video sekmesi bulunamadı: genel medya tuşu
         return "Videonun sekmesi bulunamadı; genel oynat/duraklat medya tuşu gönderildi."

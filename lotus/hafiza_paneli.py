@@ -28,7 +28,7 @@ import threading
 from datetime import date
 
 from . import unutma
-from .onay import RED_MESAJI, secenekli_iste
+from .onay import RED_MESAJI, secenekli_iste, tikla_iste
 
 SAYFA = 50
 EN_FAZLA = 200
@@ -232,7 +232,7 @@ def hepsini_sil(onay, tur="bilgi") -> dict:
                    + (" Kutuyu işaretlemezsen konuşma kaydındaki satırlar diskte kalır ama Lotus onları artık "
                       "kullanmaz." if satir else ""))
         evet, secilen = secenekli_iste(onay, f"Bütün {ad}ler silinsin mi? ({len(adaylar)} kayıt)", ayrinti,
-                                       secenekler, ("Hepsini sil", "Vazgeç"))
+                                       secenekler, ("Hepsini sil", "Vazgeç"), yalniz_tikla=True)  # geri alınamaz
         if not evet:
             return {"ok": False, "mesaj": "Vazgeçildi; hiçbir şey silinmedi."}
         sil = "konusma" in secilen
@@ -362,8 +362,8 @@ def gun_sil(onay, gun) -> dict:
             return {"ok": False, "mesaj": "Bu günün kaydı artık yok."}
         adet = len(uh._satirlar(date.fromisoformat(gun)))
         g = date.fromisoformat(gun)
-        evet = onay.iste(f"{g:%d.%m.%Y} gününün konuşma kaydı silinsin mi?",
-                         f"{adet} satır ve o günün özeti silinecek. Hafızadaki bilgilere dokunulmaz. Geri alınamaz.")
+        evet = tikla_iste(onay, f"{g:%d.%m.%Y} gününün konuşma kaydı silinsin mi?",
+                          f"{adet} satır ve o günün özeti silinecek. Hafızadaki bilgilere dokunulmaz. Geri alınamaz.")
         if not evet:
             return {"ok": False, "mesaj": "Vazgeçildi; hiçbir şey silinmedi."}
         _uzun().gunleri_sil([gun])

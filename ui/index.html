@@ -464,7 +464,7 @@
       <button class="evet" id="btnEvet">Gönder</button>
       <button class="hayir" id="btnHayir">Gönderme</button>
     </div>
-    <div class="not">Sesle de cevap verebilirsin: “evet” ya da “hayır”. 90 sn içinde cevap gelmezse hiçbir şey yapılmaz (sesli “evet” kutuları işaretlemez).</div>
+    <div class="not" id="onayNot"></div>
   </div>
 
   <section id="kurulum">
@@ -816,8 +816,11 @@ window.lotus = {
                      : 'Mikrofonu kapat / aç';
     setTimeout(boyutla, 80);
   },
-  onay(kimlik, baslik, metin, resim, secenekler, etiketler) {
+  onay(kimlik, baslik, metin, resim, secenekler, etiketler, yalnizTikla) {
     onayKimlik = kimlik;
+    $('onayNot').textContent = yalnizTikla
+      ? 'Onay için tıkla: bu kartta sesli “evet” geçmez, sesli “hayır” geçer. 90 sn içinde cevap gelmezse hiçbir şey yapılmaz.'
+      : 'Sesle de cevap verebilirsin: “evet” ya da “hayır”. 90 sn içinde cevap gelmezse hiçbir şey yapılmaz (sesli “evet” kutuları işaretlemez).';
     const kutu = $('onaySecenekler');
     kutu.replaceChildren();
     (secenekler || []).forEach(([anahtar, etiket]) => {  // hepsi varsayılan kapalı

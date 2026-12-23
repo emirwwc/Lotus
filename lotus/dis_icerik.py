@@ -187,6 +187,7 @@ class Kirlilik:
             self._kalan = 0          # klasik/Groq: kaç tur daha kirli (bu tur dahil)
             self._oturum = None      # Live: kirlenen oturum nesnesi (durum.live_oturumu)
             self._kayit = False      # bu turun konuşma satırları dış içerikten etkilenmiş olabilir
+            self._sohbette = False   # klasik: kirli araç sonucu Gemini sohbet geçmişinde duruyor
 
     def kirlet(self) -> None:
         with self._kilit:
@@ -195,6 +196,7 @@ class Kirlilik:
                 self._oturum = oturum
             else:
                 self._kalan = KLASIK_TUR
+                self._sohbette = True
             self._kayit = True
 
     def kirli(self) -> bool:
@@ -210,6 +212,15 @@ class Kirlilik:
                 self._oturum = None
         self._kayit = self.kirli()
 
+    def sohbet_temizlensin(self) -> bool:
+        """Klasik sohbette dış içerik kaldı ama tur koruması bitti mi? True ise bir kez döner (sohbet sıfırlanır):
+        koruma bittikten sonra geçmişteki gecikmeli bir talimat kartsız çalışamasın."""
+        with self._kilit:
+            if self._sohbette and self._kalan <= 0:
+                self._sohbette = False
+                return True
+            return False
+
     def kayit_kirli(self) -> bool:
         """Konuşma kaydına yazılan bu tur dış içerikten etkilenmiş olabilir mi (günlük özete kaynak olmaz)."""
         return self._kayit or self.kirli()
@@ -220,7 +231,16 @@ kirli = DURUM.kirli
 kirlet = DURUM.kirlet
 yeni_tur = DURUM.yeni_tur
 kayit_kirli = DURUM.kayit_kirli
+sohbet_temizlensin = DURUM.sohbet_temizlensin
 sifirla = DURUM.sifirla
+
+
+_baglam = threading.local()  # şu an bu iş parçacığında çalışan sistem etkili araç sayısı (iç içe olabilir)
+
+
+def sistem_araci_icinde() -> bool:
+    """Şu an sistem etkili bir aracın içinde miyiz? (Onay.iste: bu kartlar yalnız tıklamayla onaylanır)"""
+    return getattr(_baglam, "sistem", 0) > 0
 
 
 def sinif(ad: str) -> tuple[str, str]:
@@ -270,6 +290,15 @@ def sar(f, onay):
 
     @functools.wraps(f)
     def kapili(*args, **kwargs):
+        if etki != SISTEM:
+            return _kapili(*args, **kwargs)
+        _baglam.sistem = getattr(_baglam, "sistem", 0) + 1
+        try:
+            return _kapili(*args, **kwargs)
+        finally:
+            _baglam.sistem -= 1
+
+    def _kapili(*args, **kwargs):
         if (etki != YOK or ad in KIRLIYKEN_SOR) and not kendi_soruyor and kirli():
             if onay is None:
                 from .onay import Hata
@@ -277,7 +306,8 @@ def sar(f, onay):
             baslik = soru(f"Lotus {_EYLEM.get(ad, f'{ad} aracını çalıştırsın')}")
             ayrinti = (f"{ARAMA_NOTU}\n\n" + _adli_parametreler(f, args, kwargs) if ad in KIRLIYKEN_SOR
                        else _parametreler(args, kwargs))
-            if not onay.iste(baslik, ayrinti):
+            from .onay import tikla_iste
+            if not tikla_iste(onay, baslik, ayrinti):  # kirliyken açılan kart sesli "evet"le onaylanmaz
                 return KIRLI_RED
         sonuc = f(*args, **kwargs)
         if kaynak == DIS and isinstance(sonuc, str) and not _hata_mi(sonuc):

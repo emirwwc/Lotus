@@ -8,12 +8,16 @@
   <ad>.bozuk-<tarih> olarak kenara alınır ve boş başlanır. İki durumda da kullanıcıya HUD'da söylenir.
 - Yazım güvencesi: asıl dosya o an okunamıyor/bozuksa yazmadan önce kenara alınır; hiçbir veri sessizce ezilmez.
 - Asıl dosya yoksa (kullanıcı silmiş olabilir) yedekten geri getirilmez: silinen veri dirilmesin.
+- Geçici okuma hatası (antivirüs, başka programın kilidi) bozukluk değildir: kısa aralıklarla yeniden denenir, dosya
+  kenara alınmaz. Yine okunamazsa yedekten (o da yoksa boş) açılır ama o dosyaya YAZILMAZ (eski ya da boş veri
+  asıl dosyadaki yeni bilginin üzerine yazılmasın); dosya sonradan okunabilirse yazma yeniden serbest kalır.
 """
 import json
 import logging
 import os
 import shutil
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -27,6 +31,9 @@ _kilit = threading.RLock()
 _bildirici = None
 _bekleyen: list[str] = []
 _bildirilen: set[str] = set()
+_okunamayan: set[str] = set()  # okunamadığı için boş açılan dosyalar: üzerine yazılmaz
+OKUMA_BEKLEME = (0.05, 0.2, 0.5)  # geçici OSError'da yeniden deneme aralıkları (sn)
+OKUNAMADI = None  # _cozumle durumu: geçici okuma hatası (bozuk değil)
 
 
 def bildirici_ayarla(f) -> None:
@@ -67,10 +74,21 @@ def _ad(yol: Path) -> str:
 
 
 def _cozumle(yol: Path, tur):
-    """Dosyayı oku ve çöz: (True, veri) ya da (False, None). Beklenen türde değilse de bozuk sayılır."""
+    """Dosyayı oku ve çöz: (True, veri), bozuksa (False, None), okunamıyorsa (OKUNAMADI, None). Beklenen türde
+    değilse de bozuk sayılır. Okuma hatası (OSError) bozukluk değildir: birkaç kez kısa bekleyip yeniden denenir."""
+    for bekle in (*OKUMA_BEKLEME, None):
+        try:
+            metin = yol.read_text(encoding="utf-8")
+            break
+        except UnicodeDecodeError:
+            return False, None
+        except OSError:
+            if bekle is None:
+                return OKUNAMADI, None
+            time.sleep(bekle)
     try:
-        veri = json.loads(yol.read_text(encoding="utf-8"))
-    except (OSError, ValueError):  # JSONDecodeError ve UnicodeDecodeError ValueError'dır
+        veri = json.loads(metin)
+    except ValueError:  # JSONDecodeError
         return False, None
     if tur is not None and not isinstance(veri, tur):
         return False, None
@@ -102,9 +120,23 @@ def oku(yol, varsayilan, tur=None):
             return varsayilan
         tamam, veri = _cozumle(yol, tur)
         if tamam:
+            _okunamayan.discard(str(yol))
             return veri
         yedek = yedek_yolu(yol)
         ytamam, yveri = _cozumle(yedek, tur) if yedek.exists() else (False, None)
+        if tamam is OKUNAMADI:  # bozuk değil, şu an açılamıyor: kenara alınmaz, yerine yazılmaz
+            # yedek daha eski olabilir: onun üstüne kurulan veri asıl dosyadaki yeni bilgiyi ezmesin
+            _okunamayan.add(str(yol))
+            if ytamam is True:
+                log.warning("%s okunamadı, yedekten açıldı", yol.name)
+                _bildir(yol, f"{_ad(yol)} dosyası ({yol.name}) şu an okunamadı (başka bir program kullanıyor "
+                             "olabilir); yedeğinden açıldı. Asıl dosya korunuyor: bu oturumda değişiklik "
+                             "kaydedilmeyecek. Lotus'u yeniden başlatmayı dene.")
+                return yveri
+            log.warning("%s okunamadı; boş açıldı, üzerine yazılmayacak", yol.name)
+            _bildir(yol, f"{_ad(yol)} dosyası ({yol.name}) şu an okunamadı (başka bir program kullanıyor olabilir). "
+                         "Veri silinmedi; bu oturumda değişiklik kaydedilmeyecek. Lotus'u yeniden başlatmayı dene.")
+            return varsayilan
         kenar = _kenara_al(yol)
         kenar_ad = f" Bozuk dosya '{kenar.name}' olarak saklandı." if kenar else ""
         if ytamam:
@@ -116,6 +148,8 @@ def oku(yol, varsayilan, tur=None):
             _bildir(yol, f"{_ad(yol)} dosyası ({yol.name}) bozuk bulundu, yedeğinden açıldı. Son değişiklik "
                          f"kaybolmuş olabilir.{kenar_ad}")
             return yveri
+        if ytamam is OKUNAMADI:  # asıl bozuk, yedek şu an açılamıyor: yedek varken boşla ezilmesin
+            _okunamayan.add(str(yol))
         log.warning("%s ve yedeği bozuk, boş başlanıyor", yol.name)
         _bildir(yol, f"{_ad(yol)} dosyası ({yol.name}) ve yedeği bozuk bulundu; boş başlanıyor.{kenar_ad}")
         return varsayilan
@@ -143,15 +177,19 @@ def yaz(yol, veri, *, girinti: int | None = 2, silme: bool = False) -> None:
     yol = Path(yol)
     metin = json.dumps(veri, ensure_ascii=False, indent=girinti)
     with _kilit:
+        if str(yol) in _okunamayan:  # okunamadığı için boş açıldı: gerçek veri boşla ezilmesin
+            raise OSError(f"{yol.name} okunamadığı için boş açıldı; üzerine yazılmıyor")
         yol.parent.mkdir(parents=True, exist_ok=True)
         yedek = yedek_yolu(yol)
         if yol.exists():
             tamam, _ = _cozumle(yol, None)
-            if tamam and not silme:
+            if tamam is OKUNAMADI:  # şu an açılamıyor (kilit): bozuk sayılıp kenara alınmaz, yedeği bozulmaz
+                pass
+            elif tamam and not silme:
                 gecici_yedek = yedek.with_name(f".{yedek.name}.tmp")
                 shutil.copyfile(yol, gecici_yedek)
                 os.replace(gecici_yedek, yedek)
-            elif not tamam:  # okunamayan/bozuk asıl dosya sessizce ezilmesin
+            elif not tamam:  # bozuk asıl dosya sessizce ezilmesin
                 _kenara_al(yol)
         _atomik_yaz(yol, metin)
         if silme:

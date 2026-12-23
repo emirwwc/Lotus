@@ -29,6 +29,7 @@ import hashlib
 import logging
 import os
 import shutil
+import stat
 import threading
 import time
 import uuid
@@ -450,7 +451,8 @@ def _onayla(onay, baslik: str, ayrinti: str, her_zaman: bool):
         return None
     if onay is None:
         return Hata(dis_icerik.KIRLI_ONAYSIZ if kirli else "Bu işlem onay gerektiriyor ama onay ekranı yok.")
-    if not onay.iste(baslik, ayrinti):  # kirliyken Onay.iste kartın başına ⚠ ekler
+    from .onay import tikla_iste
+    if not tikla_iste(onay, baslik, ayrinti):  # yalnız tıklamayla; kirliyken Onay.iste kartın başına ⚠ ekler
         return dis_icerik.KIRLI_RED if kirli else RED_MESAJI
     return None
 
@@ -761,6 +763,38 @@ def _kopyala_kayitli(tur: str, kaynak: Path, hedef: Path, ozetler: dict | None =
     return kayit.get("id")
 
 
+class KaynakKaldi(OSError):
+    """Sürücüler arası taşımada kopya tam ve doğrulandı ama kaynak kaldırılamadı; kaynak olduğu gibi duruyor
+    (neden: __cause__)."""
+
+
+class KaynakYarim(OSError):
+    """Sürücüler arası taşımada kopya tam ve doğrulandı; kaynak klasör silinirken yarıda kaldı (bir kısmı silindi).
+    Tek tam kopya hedefte: geri al kaydı yazılmaz (kopya kutuya atılırsa elde yalnız yarım kaynak kalırdı); yarım
+    kopya günlüğü "kaynak_siliniyor" aşamasında kalır, açılışta yeniden söylenir."""
+
+
+def _kaynak_neden(e: OSError) -> str:
+    return _neden(e.__cause__ if isinstance(e.__cause__, OSError) else e)
+
+
+def _yazilabilir_yap_tekrar(islev, yol, _bilgi) -> None:
+    """rmtree onerror: salt okunur öğe Windows'ta silinemez; özniteliği kaldırıp bir kez daha dener."""
+    os.chmod(yol, stat.S_IWRITE)
+    islev(yol)
+
+
+def _kaynagi_kaldir(kaynak: Path) -> None:
+    if kaynak.is_dir():
+        shutil.rmtree(kaynak, onerror=_yazilabilir_yap_tekrar)
+        return
+    try:
+        os.remove(kaynak)
+    except PermissionError:
+        os.chmod(kaynak, stat.S_IWRITE)  # salt okunur dosya; açık dosyada yine hata verir
+        os.remove(kaynak)
+
+
 def _tasi_bir(kaynak: Path, hedef: Path) -> None:
     if _surucu(kaynak) == _surucu(hedef.parent):
         os.rename(kaynak, hedef)  # hedef varsa Windows'ta hata verir: üzerine yazılmaz
@@ -776,10 +810,18 @@ def _tasi_bir(kaynak: Path, hedef: Path) -> None:
             hata.lotus_yarim = hedef
         raise hata
     _yarim_asama(kimlik, "kaynak_siliniyor")
-    if kaynak.is_dir():
-        shutil.rmtree(kaynak)
-    else:
-        os.remove(kaynak)
+    oncesi = _harita(kaynak) if kaynak.is_dir() else None
+    try:
+        _kaynagi_kaldir(kaynak)
+    except OSError as e:
+        try:
+            yarim = oncesi is not None and _harita(kaynak) != oncesi
+        except OSError:
+            yarim = True
+        if yarim:
+            raise KaynakYarim(str(e)) from e
+        _yarim_bitti(kimlik)  # kopya tam ve doğrulandı, kaynak yerinde: açılış denetimi ona dokunmasın
+        raise KaynakKaldi(str(e)) from e
     _yarim_bitti(kimlik)
 
 
@@ -821,7 +863,7 @@ def araclar(onay=None, arayuz=None) -> list:
         ret = _onayla(onay, "Lotus bunları taşısın mı?", _kart(ogeler, toplam["boyut"], hedef, notlar), True)
         if ret is not None:
             return ret
-        yapilan, hatalar = [], []
+        yapilan, kalan, kalan_notu, hatalar = [], [], [], []
         for p, son, k in zip(ogeler, sonlar, kimlikler):
             engel = _hala_ayni(p, k, "degistir") or _hedef_degisti(hedef, hedef_kimlik, son)
             if engel:
@@ -830,15 +872,36 @@ def araclar(onay=None, arayuz=None) -> list:
             try:
                 _tasi_bir(p, son)
                 yapilan.append({"once": str(p), "sonra": str(son), "imza": imza(son)})
+            except KaynakKaldi as e:  # kopya tam: iş "kopyalama" olarak kaydedilir (geri al kopyayı kaldırır)
+                kalan.append({"once": str(p), "sonra": str(son), "imza": imza(son)})
+                kalan_notu.append(f"'{p.name}' kopyalandı ama kaynağı silinemedi ({_kaynak_neden(e)}); iki kopya "
+                                  "da duruyor")
+            except KaynakYarim as e:
+                hatalar.append(f"'{p.name}' hedefe tam kopyalandı ama kaynak klasörün yalnız bir kısmı silinebildi "
+                               f"({_kaynak_neden(e)}). Tam kopya hedefte; kaynakta kalanlar yarım, kontrol edip "
+                               "elle silebilirsin")
             except OSError as e:
                 hatalar.append(_neden(e))
-        if not yapilan:
+        if not yapilan and not kalan:
             return Hata(f"Taşıyamadım: {hatalar[0]}.")
-        kimlik = _kaydet("tasi", yapilan)
+        grup = getattr(_gorev, "grup", None) or (uuid.uuid4().hex[:12] if yapilan and kalan else None)
+        kimlik = _kaydet("tasi", yapilan, grup) if yapilan else None
+        if kalan:
+            kopya_kimligi = _kaydet("kopyala", kalan, grup)
+            kimlik = kimlik or kopya_kimligi
         _log("taşı", len(yapilan), " (sürücüler arası)" if arasi else "")
+        if not yapilan:
+            tur_adi = _tur_adi([Path(o["sonra"]) for o in kalan])
+            _bildir(arayuz, f"{len(kalan)} {tur_adi} kopyalandı, kaynak silinemedi", kimlik)
+            metin = (f"{len(kalan)} {tur_adi} {yollar_kisa(hedef)} klasörüne kopyalandı ama kaynak silinemedi: "
+                     f"{'; '.join(kalan_notu[:3])}. Kullanıcıya böyle söyle: taşınmadı, iki yerde de duruyor; "
+                     "'geri al' kopyayı kaldırmayı dener (hedefte Geri Dönüşüm Kutusu varsa).")
+            if hatalar:
+                metin += f" {len(hatalar)} öğe yapılamadı ({hatalar[0]})."
+            return metin
         tur_adi = _tur_adi([Path(o["sonra"]) for o in yapilan])
         _bildir(arayuz, f"{len(yapilan)} {tur_adi} taşındı", kimlik)
-        return _ozet(len(yapilan), tur_adi, f"{yollar_kisa(hedef)} klasörüne taşındı", hatalar)
+        return _ozet(len(yapilan), tur_adi, f"{yollar_kisa(hedef)} klasörüne taşındı", kalan_notu + hatalar)
 
     def dosya_kopyala(yollar: list[str], hedef_klasor: str) -> str:
         """Dosya ya da klasörleri başka bir klasöre kopyalar (üzerine yazmaz; aynı ad varsa 'ad (2)').
@@ -1063,7 +1126,7 @@ def geri_al_islemi(kimlik: str = "", onay=None) -> str:
     yok, degisen = [], []
     for k in secilen:
         for o in k["ogeler"]:
-            if k["tur"] == "sil":
+            if k["tur"] == "sil" or o.get("geri_alindi"):
                 continue
             if not os.path.lexists(o["sonra"]):
                 yok.append(o)
@@ -1079,16 +1142,24 @@ def geri_al_islemi(kimlik: str = "", onay=None) -> str:
     ret = _onayla(onay, "Lotus bu dosya işlemini geri alsın mı?", ayrinti, bool(degisen))
     if ret is not None:
         return ret
-    yapilan, hatalar = 0, []
+    yapilan, hatalar, bitenler = 0, [], {}
+    atla = {id(o) for o in yok}
     for k in secilen:
-        n, h = _geri_al_kayit(k, {id(o) for o in yok})
+        n, h, biten = _geri_al_kayit(k, atla)
         yapilan += n
         hatalar += h
+        # yerinde olmayan öğe de kapanır (geri alınacak bir şey kalmadı); başarısız olan açık kalır, yeniden denenir
+        bitenler[k["id"]] = biten | {i for i, o in enumerate(k["ogeler"]) if id(o) in atla}
     with _kilit:
         kayitlar = _kayitlar()
-        kimlikler = {k["id"] for k in secilen}
         for k in kayitlar:
-            if k.get("id") in kimlikler:
+            if k.get("id") not in bitenler:
+                continue
+            ogeler = k.get("ogeler") or []
+            for i in bitenler[k["id"]]:
+                if i < len(ogeler):
+                    ogeler[i]["geri_alindi"] = True
+            if all(o.get("geri_alindi") for o in ogeler):
                 k["geri_alindi"] = True
         _yaz(kayitlar)
     _log("geri al", yapilan)
@@ -1111,49 +1182,66 @@ def _geri_al_tarifi(secilen: list) -> str:
     return "\n".join(satirlar)
 
 
-def _geri_al_kayit(k: dict, atla: set) -> tuple[int, list]:
-    tur, yapilan, hatalar = k["tur"], 0, []
-    ogeler = [o for o in k["ogeler"] if id(o) not in atla]
+def _geri_al_kayit(k: dict, atla: set) -> tuple[int, list, set]:
+    """(geri alınan öğe sayısı, hatalar, kapanan öğelerin kayıttaki sıraları). Kapanan: geri alındı ya da kalıcı
+    bir nedenle hiç geri alınamaz (izin yok, eski klasör silinmiş, hedefte Geri Dönüşüm Kutusu yok, kutuda yok);
+    yeniden denenebilir hatada (dosya açık, erişim engeli) öğe açık kalır. Önceden kapanmış öğeler atlanır."""
+    tur, hatalar, biten, kalici_ = k["tur"], [], set(), set()
+    ogeler = [(i, o) for i, o in enumerate(k["ogeler"]) if id(o) not in atla and not o.get("geri_alindi")]
     if tur in ("tasi", "adlandir"):
-        for o in reversed(ogeler):
+        for i, o in reversed(ogeler):
             once, sonra = Path(o["once"]), Path(o["sonra"])
             hedef = once if os.path.normcase(str(once)) == os.path.normcase(str(sonra)) else benzersiz(once)
             izinli, neden = yollar.yol_izinli_mi(hedef, "yaz")
             if not izinli:
                 hatalar.append(neden)
+                kalici_.add(i)
                 continue
             try:
                 if not hedef.parent.is_dir():
                     raise FileNotFoundError
                 _tasi_bir(sonra, hedef)
-                yapilan += 1
+                biten.add(i)
+            except KaynakKaldi as e:  # eski yerine tam kopyalandı; taşındığı yerdeki kopya silinemedi
+                biten.add(i)
+                hatalar.append(f"'{sonra.name}' geri kopyalandı ama taşındığı yerdeki kopyası silinemedi "
+                               f"({_kaynak_neden(e)}).")
+            except KaynakYarim as e:  # eski yerine tam kopyalandı; taşındığı yerdeki kopya yarım silindi
+                biten.add(i)
+                hatalar.append(f"'{sonra.name}' geri kopyalandı ama taşındığı yerdeki kopyanın yalnız bir kısmı "
+                               f"silinebildi ({_kaynak_neden(e)}); kalanları elle silebilirsin.")
+            except FileNotFoundError:  # eski klasör artık yok (ya da öğe silinmiş): bu öğe geri alınamaz
+                hatalar.append("Bir öğe geri alınamadı: eski klasörü ya da öğenin kendisi artık yok.")
+                kalici_.add(i)
             except OSError as e:
                 hatalar.append(f"Bir öğe geri alınamadı: {_neden(e)}.")
     elif tur in ("kopyala", "klasor"):
-        for o in reversed(ogeler):
+        for i, o in reversed(ogeler):
             sonra = Path(o["sonra"])
             if tur == "klasor" and sonra.is_dir() and not any(sonra.iterdir()):
                 try:
                     os.rmdir(sonra)  # boş ve bizim oluşturduğumuz klasör
-                    yapilan += 1
+                    biten.add(i)
                 except OSError as e:
                     hatalar.append(f"Klasör kaldırılamadı: {_neden(e)}.")
                 continue
             engel = KUTU.engel(sonra, (imza(sonra) or [0, 0])[1] if sonra.is_file() else 0)
-            if engel:
+            if engel:  # ör. hedefte Geri Dönüşüm Kutusu yok: yeniden denemek değiştirmez
                 hatalar.append(engel)
+                kalici_.add(i)
                 continue
             hata = KUTU.at([sonra])
             if hata or os.path.lexists(sonra):
                 hatalar.append(hata or "Geri Dönüşüm Kutusu'na atılamadı.")
             else:
-                yapilan += 1
+                biten.add(i)
     elif tur == "sil":
-        for o in ogeler:
+        for i, o in ogeler:
             geri = KUTU.geri_getir(Path(o["once"]), float(o.get("zaman", 0)))
             if geri is None:
                 hatalar.append("Bir öğeyi Geri Dönüşüm Kutusu'nda bulamadım; Geri Dönüşüm Kutusu'ndan elle geri "
                                "yükleyebilirsin.")
+                kalici_.add(i)
             else:
-                yapilan += 1
-    return yapilan, hatalar
+                biten.add(i)
+    return len(biten), hatalar, biten | kalici_

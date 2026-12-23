@@ -15,6 +15,7 @@ from .yardimci import tr_sade
 
 ORNEK_HIZI = 16000
 BLOK = 480  # 30 ms
+KUYRUK_SINIRI = 1000  # ~30 sn ses; dolarsa en eski blok atılır (bellek sınırsız büyümesin)
 BLOK_SN = BLOK / ORNEK_HIZI
 
 # Whisper'a bağlam: tek kelime yerine doğal komut cümleleri vermek tanımayı belirgin şekilde iyileştiriyor
@@ -115,7 +116,7 @@ class Kulak:
             h = secim[config.UYANDIRMA_MODELI]
             self.hizli = WhisperModel(config.UYANDIRMA_MODELI, device=h.cihaz, compute_type=h.hesap,
                                       cpu_threads=config.UYANDIRMA_CEKIRDEK)
-        self.kuyruk: queue.Queue = queue.Queue()
+        self.kuyruk: queue.Queue = queue.Queue(maxsize=KUYRUK_SINIRI)
         self.gurultu = 0.005
         self.akis = None
         self.mikrofon_durumu = None  # mikrofon.TAMAM / IZIN_YOK / YOK / MESGUL / HATA
@@ -137,7 +138,16 @@ class Kulak:
         return min(max(self.gurultu * 3.0, 0.006), 0.05)
 
     def _geri_cagir(self, indata, frames, zaman, durum):
-        self.kuyruk.put(indata[:, 0].copy())
+        blok = indata[:, 0].copy()
+        while True:  # ses iş parçacığı beklemez: kuyruk doluysa en eski blok atılır
+            try:
+                self.kuyruk.put_nowait(blok)
+                return
+            except queue.Full:
+                try:
+                    self.kuyruk.get_nowait()
+                except queue.Empty:
+                    pass
 
     def _akis_ac(self):
         akis = sd.InputStream(samplerate=ORNEK_HIZI, channels=1, dtype="float32",

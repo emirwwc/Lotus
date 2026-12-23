@@ -255,7 +255,7 @@ def her_seyi_unut_akisi(hafiza, onay, model_notu: bool = True) -> str:
                "kullanmaz.")
     evet, secilen = secenekli_iste(onay, "Her şey unutulsun mu? (geri alınamaz)", ayrinti,
                                    [("konusma", "Konuşma kayıtlarını ve günlük özetleri de sil")],
-                                   ("Her şeyi unut", "Vazgeç"))
+                                   ("Her şeyi unut", "Vazgeç"), yalniz_tikla=True)  # geri alınamaz
     if not evet:
         return RED_MESAJI
     metinler = [k["bilgi"] for k in hafiza.kayitlar]
@@ -372,7 +372,7 @@ def gecmisten_cikar(eslesir) -> int:
     if gecmis is None:
         return 0
     once = len(gecmis)
-    gecmis[:] = [(k, m) for k, m in list(gecmis) if not eslesir(str(m))]
+    gecmis[:] = [s for s in list(gecmis) if not eslesir(str(s[1]))]  # Satir (dis işareti) korunur
     return once - len(gecmis)
 
 
