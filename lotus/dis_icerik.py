@@ -275,7 +275,7 @@ def sar(f, onay):
                 from .onay import Hata
                 return Hata(KIRLI_ONAYSIZ)
             baslik = soru(f"Lotus {_EYLEM.get(ad, f'{ad} aracını çalıştırsın')}")
-            ayrinti = (_adli_parametreler(f, args, kwargs) + f"\n\n{ARAMA_NOTU}" if ad in KIRLIYKEN_SOR
+            ayrinti = (f"{ARAMA_NOTU}\n\n" + _adli_parametreler(f, args, kwargs) if ad in KIRLIYKEN_SOR
                        else _parametreler(args, kwargs))
             if not onay.iste(baslik, ayrinti):
                 return KIRLI_RED

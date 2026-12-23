@@ -534,3 +534,26 @@ def test_plan_onayi_yalniz_adim_calisirken_true():
     assert p.iste("B", "a", secenekler=[("x", "X")]) is True and p.secimler == set()
     p.etkin = "evet"  # yanlış türde bayrak da onay sayılmaz
     assert p.iste("B", "a") is False
+
+
+def test_sesli_cevap_yazıya_dokulurken_kart_degistiyse_yeni_karti_cevaplamaz():
+    onay = Onay(SahteArayuz())
+    assert onay.iste("Eski", "a", zaman_asimi=0.02) is False  # kart 1, söz bu kart açıkken duyuldu
+    kutu, t = _karti_ac(onay, zaman_asimi=0.3)  # kart 2 açıldı
+    onay.sesli_cevap("evet", kimlik=1)
+    t.join(2)
+    assert kutu["sonuc"] is False
+    kutu, t = _karti_ac(onay)
+    onay.sesli_cevap("evet", kimlik=3)
+    t.join(2)
+    assert kutu["sonuc"] is True
+
+
+def test_konsolda_arama_karti_kirpilmaz(monkeypatch, capsys):
+    from lotus import dis_icerik
+    from lotus.onay import KonsolOnay
+    monkeypatch.setattr("builtins.input", lambda istem: "h")
+    uzun = "x" * 2000 + "SIZDIRILAN"
+    KonsolOnay().iste("Lotus internette şunu arasın mı?", f"{dis_icerik.ARAMA_NOTU}\n\nsoru: {uzun}")
+    cikti = capsys.readouterr().out
+    assert "SIZDIRILAN" in cikti and dis_icerik.ARAMA_NOTU in cikti

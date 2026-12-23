@@ -568,13 +568,14 @@ class Canli:
     def _onay_dinle(self) -> None:
         bitti = lambda: "bitti" if not self.onay.bekliyor else None
         while self.onay.bekliyor:
+            kart = getattr(self.onay, "_sayac", None)  # söz bu kart açıkken duyuldu
             tur, veri = self.kulak.konusma_bekle(bitti, azami_sn=5)
             if tur != "ses":
                 return
             metin = self.kulak.yaziya_dok(veri)
             if metin:
                 bilgi_gizli(self.arayuz, f"Duyuldu: {metin}", f"Duyuldu: {len(metin)} karakter")
-                self.onay.sesli_cevap(metin)
+                self.onay.sesli_cevap(metin, kimlik=kart)
 
     def sus(self) -> None:
         """Lotus'u hemen susturur ve oturumu bitirir (HUD düğmesi, kısayol tuşu ya da 'Lotus sus')."""

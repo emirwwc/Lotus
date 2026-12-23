@@ -155,8 +155,8 @@ def test_ayni_boyutta_bozuk_kopya_sha256_ile_yakalanir_kaynak_kalir_yarim_hedef_
     a = _yaz(kok / "a.txt", "asıl içerik")
     gercek = di._kopyala
 
-    def bozan(kaynak, hedef, ozetler=None):
-        gercek(kaynak, hedef, ozetler)
+    def bozan(kaynak, hedef, ozetler=None, olustu=None):
+        gercek(kaynak, hedef, ozetler, olustu)
         veri = bytearray(Path(hedef).read_bytes())
         veri[0] ^= 1  # aynı boyut, farklı içerik: yalnız boyuta bakan eski doğrulama bunu kaçırırdı
         Path(hedef).write_bytes(bytes(veri))
@@ -168,17 +168,124 @@ def test_ayni_boyutta_bozuk_kopya_sha256_ile_yakalanir_kaynak_kalir_yarim_hedef_
     assert di._yarim_oku() == []
 
 
-def test_kutuya_atilamayan_yarim_kopya_yerinde_kalir_ve_gunlukte_durur(ortam, suruculer_arasi, monkeypatch):
+def test_kutu_yoksa_kendi_yarim_kopyamiz_kaldirilir(ortam, suruculer_arasi, monkeypatch):
+    """USB bellek gibi kutusu olmayan hedef: bu işlemde yarattığımız yarım kopya kalıcı kaldırılır (tam kopya sanılmasın);
+    kaynağa dokunulmaz."""
     kok, _, kutu = ortam
     a = _yaz(kok / "a.txt")
     kutu.engel_metni = "Bu sürücüde kutu yok"
     monkeypatch.setattr(di, "_dogrula", lambda k, h, ozetler=None: False)
     sonuc = _araclar(EylemliOnay(lambda: None))["dosya_tasi"]([str(a)], str(kok / "Arsiv"))
-    assert isinstance(sonuc, Hata) and a.exists()
-    assert (kok / "Arsiv" / "a.txt").exists()  # kalıcı silinmedi
-    assert [k["asama"] for k in di._yarim_oku()] == ["kopyalaniyor"]
+    assert isinstance(sonuc, Hata) and a.exists() and not (kok / "Arsiv" / "a.txt").exists()
+    assert di._yarim_oku() == []
+
+
+def test_kaldirilamayan_yarim_kopya_hemen_soylenir(ortam, suruculer_arasi, monkeypatch):
+    kok, _, kutu = ortam
+    a = _yaz(kok / "foto.zip")
+    kutu.engel_metni = "Bu sürücüde kutu yok"
+    monkeypatch.setattr(di, "_dogrula", lambda k, h, ozetler=None: False)
+    gercek_remove = os.remove
+    monkeypatch.setattr(di.os, "remove", lambda p: (_ for _ in ()).throw(PermissionError("kilitli"))
+                        if "Arsiv" in str(p) else gercek_remove(p))
+    sonuc = _araclar(EylemliOnay(lambda: None))["dosya_tasi"]([str(a)], str(kok / "Arsiv"))
+    assert isinstance(sonuc, Hata) and "yarım kopya hedefte kaldı (foto.zip)" in sonuc and a.exists()
+    assert [k["asama"] for k in di._yarim_oku()] == ["kopyalaniyor"]  # açılışta yeniden denenecek
+
+
+# ---------------------------------------------------------------- inceleme bulguları (hedefteki öğe, OneDrive, günlük)
+
+
+@pytest.mark.parametrize("islem", ["dosya_kopyala", "dosya_tasi"])
+def test_kart_acikken_hedefte_belirene_dokunulmaz(ortam, suruculer_arasi, monkeypatch, islem):
+    kok, _, kutu = ortam
+    a = _yaz(kok / "a.txt", "kaynak")
+    monkeypatch.setattr(di, "BUYUK", 0)
+    sonuc = _araclar(EylemliOnay(lambda: _yaz(kok / "Arsiv" / "a.txt", "kullanıcının")))[islem](
+        [str(a)], str(kok / "Arsiv"))
+    assert isinstance(sonuc, Hata)
+    assert (kok / "Arsiv" / "a.txt").read_text(encoding="utf-8") == "kullanıcının" and kutu.atilan == []
+    assert a.read_text(encoding="utf-8") == "kaynak"
+
+
+def test_hedef_kopyalama_aninda_belirirse_var_olan_oge_kutuya_atilmaz(ortam):
+    kok, _, kutu = ortam
+    a = _yaz(kok / "a.txt")
+    var_olan = _yaz(kok / "Arsiv" / "a.txt", "kullanıcının")
+    with pytest.raises(FileExistsError):
+        di._kopyala_kayitli("kopyala", a, var_olan)
+    assert var_olan.read_text(encoding="utf-8") == "kullanıcının" and kutu.atilan == [] and di._yarim_oku() == []
+
+
+def test_onedrive_bulut_dosyasi_baglanti_sayilmaz_kopyalanir(ortam, monkeypatch):
+    kok, _, _ = ortam
+    bulut = _yaz(kok / "rapor.docx", "bulut")
+    gercek_stat = os.stat
+
+    class Bulut:
+        def __init__(self, st):
+            self._st = st
+            self.st_file_attributes = getattr(st, "st_file_attributes", 0) | 0x400  # yeniden ayrıştırma noktası
+            self.st_reparse_tag = 0x9000001A  # IO_REPARSE_TAG_CLOUD_6 (OneDrive)
+
+        def __getattr__(self, ad):
+            return getattr(self._st, ad)
+
+    def sahte_stat(p, *a, **k):
+        st = gercek_stat(p, *a, **k)
+        return Bulut(st) if os.path.normcase(str(p)) == os.path.normcase(str(bulut)) else st
+    monkeypatch.setattr(di.yollar.os, "stat", sahte_stat)
+    sonuc = _araclar(EylemliOnay(lambda: None))["dosya_kopyala"]([str(bulut)], str(kok / "Arsiv"))
+    assert "kopyalandı" in sonuc and (kok / "Arsiv" / "rapor.docx").read_text(encoding="utf-8") == "bulut"
+
+
+def test_gunluk_yazilamasa_da_kopya_basarili_sayilir(ortam, monkeypatch):
+    kok, _, _ = ortam
+    a = _yaz(kok / "a.txt")
+    from lotus import kalici
+    gercek_yaz = kalici.yaz
+
+    def yaz(yol, *a, **k):
+        if str(yol).endswith(".yarim.json"):
+            raise OSError("disk dolu")
+        return gercek_yaz(yol, *a, **k)
+    monkeypatch.setattr(kalici, "yaz", yaz)
+    sonuc = _araclar(EylemliOnay(lambda: None))["dosya_kopyala"]([str(a)], str(kok / "Arsiv"))
+    assert "kopyalandı" in sonuc and (kok / "Arsiv" / "a.txt").exists()
+
+
+def _eski_oturum():
+    kayitlar = di._yarim_oku()
+    for k in kayitlar:
+        k["oturum"] = "onceki-oturum"
+    di._yarim_yaz(kayitlar)
+
+
+def test_acilista_ayni_oturumun_kopyasina_dokunulmaz(ortam):
+    kok, _, kutu = ortam
+    yarim = _yaz(kok / "Arsiv" / "buyuk.bin", "yazılıyor")
+    di._yarim_ekle("kopyala", kok / "buyuk.bin", yarim)  # bu oturumda süren kopya
+    assert di.yarim_kalanlari_denetle() == [] and yarim.exists() and len(di._yarim_oku()) == 1
+
+
+def test_acilista_yerine_baska_oge_konmussa_dokunulmaz(ortam):
+    kok, _, kutu = ortam
+    yarim = _yaz(kok / "Arsiv" / "buyuk.bin", "ya")
+    di._yarim_ekle("kopyala", kok / "buyuk.bin", yarim)
+    _eski_oturum()
+    os.remove(yarim)
+    _yaz(yarim, "kullanıcının yeni dosyası")  # aynı yol, başka dosya
     mesajlar = di.yarim_kalanlari_denetle()
-    assert len(mesajlar) == 1 and "kendin silebilirsin" in mesajlar[0] and di._yarim_oku() == []
+    assert len(mesajlar) == 1 and "dokunmadım" in mesajlar[0]
+    assert yarim.read_text(encoding="utf-8") == "kullanıcının yeni dosyası" and kutu.atilan == []
+
+
+@pytest.mark.parametrize("hedef", ["", ".", "goreli\\yol.txt"])
+def test_acilista_bos_ya_da_goreli_hedef_atlanir(ortam, hedef):
+    _, _, kutu = ortam
+    di._yarim_yaz([{"id": "x", "tur": "kopyala", "kaynak": "", "hedef": hedef, "asama": "kopyalaniyor",
+                    "oturum": "onceki-oturum"}])
+    assert di.yarim_kalanlari_denetle() == [] and kutu.atilan == [] and di._yarim_oku() == []
 
 
 # ---------------------------------------------------------------- Lotus kopyalarken kapanırsa
@@ -188,6 +295,7 @@ def test_acilista_kopyalanirken_kalan_yarim_hedef_kutuya_atilir(ortam):
     kok, _, kutu = ortam
     kaynak, yarim = _yaz(kok / "buyuk.bin", "tam"), _yaz(kok / "Arsiv" / "buyuk.bin", "ya")
     di._yarim_ekle("kopyala", kaynak, yarim)  # Lotus burada kapandı
+    _eski_oturum()
     mesajlar = di.yarim_kalanlari_denetle()
     assert len(mesajlar) == 1 and "Geri Dönüşüm Kutusu'na atıldı" in mesajlar[0]
     assert not yarim.exists() and kaynak.read_text(encoding="utf-8") == "tam" and di._yarim_oku() == []
@@ -199,6 +307,7 @@ def test_acilista_kaynak_silinirken_kalan_tasimada_hedefe_dokunulmaz(ortam):
     _yaz(kaynak / "kalan.txt")
     kimlik = di._yarim_ekle("tasi", kaynak, hedef)
     di._yarim_asama(kimlik, "kaynak_siliniyor")
+    _eski_oturum()
     mesajlar = di.yarim_kalanlari_denetle()
     assert len(mesajlar) == 1 and "hedefte tam" in mesajlar[0]
     assert hedef.exists() and kaynak.exists() and kutu.atilan == []

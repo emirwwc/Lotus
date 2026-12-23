@@ -45,7 +45,6 @@ KAYIT_SINIRI, KAYIT_GUN = 50, 7
 GUNLUK: Path | None = None  # testler geçici dosyaya yönlendirir; yoksa config.VERI / "geri_al.json"
 _kilit = threading.RLock()
 
-FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_OPEN = 0x1000, 0x40000
 FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS = 0x400000
 _BULUTTA = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS
@@ -196,7 +195,7 @@ def _kimlik(p) -> tuple | None:
         gercek = os.path.normcase(os.path.realpath(p))
     except (OSError, ValueError):
         return None
-    return gercek, st.st_dev, st.st_ino, bool(getattr(st, "st_file_attributes", 0) & FILE_ATTRIBUTE_REPARSE_POINT)
+    return gercek, st.st_dev, st.st_ino, yollar.baglanti_mi(p)  # OneDrive bulut dosyası bağlantı sayılmaz
 
 
 def _hala_ayni(p, kimlik, islem: str) -> str | None:
@@ -212,12 +211,21 @@ def _hedef_degisti(klasor, kimlik, son) -> str | None:
     engel = _hala_ayni(klasor, kimlik, "listele")
     if engel:
         return engel
+    if os.path.lexists(son):
+        return "hedefte aynı adda bir öğe belirdi; dokunmadım"
     izinli, neden = yollar.yol_izinli_mi(son, "yaz")
     return None if izinli else neden
 
 
 def _neden(e: OSError) -> str:
-    """Kullanıcıya söylenecek kısa neden (yol içermez)."""
+    """Kullanıcıya söylenecek kısa neden (yol içermez; kaldırılamayan yarım kopyanın yalnız adı eklenir)."""
+    yarim = getattr(e, "lotus_yarim", None)
+    if yarim is not None:
+        return _neden_yalin(e) + f"; yarım kopya hedefte kaldı ({Path(yarim).name}), tam değil, silebilirsin"
+    return _neden_yalin(e)
+
+
+def _neden_yalin(e: OSError) -> str:
     if _DEGISTI_ISARETI in str(e):
         return DEGISTI
     if _DOGRULAMA_ISARETI in str(e):
@@ -527,20 +535,23 @@ def _altinda_mi(yol: str, kok: str) -> bool:
     return yol == kok or yol.startswith(kok.rstrip("\\") + "\\")
 
 
-def _kopyala(kaynak: Path, hedef: Path, ozetler: dict | None = None) -> None:
-    """Üzerine yazmadan kopya (hedef 'x' kipinde açılır; klasörde hedef olmamalı). Kopyalanan her dosyanın gerçek
-    yolu kaynağın gerçek yolunun altında olmalı ve dosya bağlantı olmamalı; değilse OSError (kaynak işlem sırasında
-    değişti). ozetler verilirse {göreli yol (küçük harf): (boyut, sha256)} doldurulur (kopyalanırken hesaplanır)."""
+def _kopyala(kaynak: Path, hedef: Path, ozetler: dict | None = None, olustu=None) -> None:
+    """Üzerine yazmadan kopya: en üst hedef bu işlemde yaratılır (varsa FileExistsError; var olan öğeye dokunulmaz).
+    olustu(hedef): en üst hedef yaratılır yaratılmaz çağrılır (yalnız ondan sonra yarım kopya "bizim" sayılır).
+    Kopyalanan her dosyanın gerçek yolu kaynağın gerçek yolunun altında olmalı ve dosya bağlantı (junction/symlink)
+    olmamalı; değilse OSError (kaynak işlem sırasında değişti). OneDrive bulut dosyaları bağlantı sayılmaz.
+    ozetler verilirse {göreli yol (küçük harf): (boyut, sha256)} doldurulur (kopyalanırken hesaplanır)."""
     kok = os.path.normcase(os.path.realpath(kaynak))
     klasor = kaynak.is_dir()
 
     def tek(k, h):
         gercek = os.path.normcase(os.path.realpath(k))
-        st = os.lstat(k)
-        if not _altinda_mi(gercek, kok) or getattr(st, "st_file_attributes", 0) & FILE_ATTRIBUTE_REPARSE_POINT:
+        if not _altinda_mi(gercek, kok) or yollar.baglanti_mi(k):
             raise OSError(_DEGISTI_ISARETI)
         ozet, boyut = hashlib.sha256(), 0
         with open(k, "rb") as fk, open(h, "xb") as fh:
+            if not klasor and olustu is not None:
+                olustu(hedef)
             while True:
                 parca = fk.read(1024 * 1024)
                 if not parca:
@@ -552,7 +563,10 @@ def _kopyala(kaynak: Path, hedef: Path, ozetler: dict | None = None) -> None:
         if ozetler is not None:
             ozetler[os.path.relpath(k, kaynak).lower() if klasor else ""] = (boyut, ozet.hexdigest())
     if klasor:
-        shutil.copytree(kaynak, hedef, copy_function=tek)
+        os.mkdir(hedef)  # var olan bir klasöre karışılmaz (FileExistsError)
+        if olustu is not None:
+            olustu(hedef)
+        shutil.copytree(kaynak, hedef, copy_function=tek, dirs_exist_ok=True)
     else:
         tek(kaynak, hedef)
 
@@ -600,25 +614,40 @@ def _dogrula(kaynak: Path, hedef: Path, ozetler: dict | None = None) -> bool:
         return False
 
 
-def _geri_temizle(hedef: Path) -> bool:
-    """Yarım kalan kendi kopyamızı (yalnız bu işlemde oluşturulan hedef) Geri Dönüşüm Kutusu'na atar; kalıcı silmez.
-    Atılamazsa (kutu yok/kapalı) yerinde bırakır. Kaldırıldıysa ya da zaten yoksa True."""
-    if not os.path.lexists(hedef):
-        return True
+def _kutuya(hedef: Path) -> bool:
+    """Öğeyi Geri Dönüşüm Kutusu'na atar; atılamazsa (kutu yok/kapalı) False."""
     try:
         boyut = sum(_harita(hedef).values())
     except OSError:
         boyut = 0
     try:
-        if KUTU.engel(hedef, boyut) is None and KUTU.at([hedef]) is None and not os.path.lexists(hedef):
-            return True
+        return KUTU.engel(hedef, boyut) is None and KUTU.at([hedef]) is None and not os.path.lexists(hedef)
     except OSError:
-        pass
-    logging.warning("Yarım kalan kopya Geri Dönüşüm Kutusu'na atılamadı; yerinde bırakıldı")
-    return False
+        return False
 
 
-# ---- yarım kalan kopyaların günlüğü (Lotus kopyalarken kapanırsa bir sonraki açılışta)
+def _geri_temizle(hedef: Path) -> bool:
+    """Bu işlemde YARATTIĞIMIZ yarım kopyayı kaldırır: önce Geri Dönüşüm Kutusu'na; kutu yoksa (USB bellek, ağ)
+    kalıcı siler (kullanıcının değil kendi yarım kopyamız; içinde kullanıcının hiçbir verisinin tek kopyası yok).
+    Kaldırıldıysa ya da zaten yoksa True. Var olan bir öğe için ÇAĞRILMAZ (bkz. _kopyala_kayitli)."""
+    if not os.path.lexists(hedef):
+        return True
+    if _kutuya(hedef):
+        return True
+    try:
+        if hedef.is_dir() and not yollar.baglanti_mi(hedef):
+            shutil.rmtree(hedef)
+        else:
+            os.remove(hedef)
+        return True
+    except OSError:
+        logging.warning("Yarım kalan kopya kaldırılamadı; yerinde bırakıldı")
+        return False
+
+
+# ---- yarım kalan kopyaların günlüğü (Lotus kopyalarken kapanırsa bir sonraki açılışta). Günlük yazılamasa da
+# işlemin sonucu değişmez (yalnız loglanır).
+OTURUM = uuid.uuid4().hex  # bu oturumda başlayan kopyalar açılış denetiminde yarım sayılmaz
 
 
 def _yarim_yolu() -> Path:
@@ -628,23 +657,36 @@ def _yarim_yolu() -> Path:
 
 def _yarim_oku() -> list:
     from . import kalici
-    return [k for k in kalici.oku(_yarim_yolu(), [], list) if isinstance(k, dict)]
+    try:
+        return [k for k in kalici.oku(_yarim_yolu(), [], list) if isinstance(k, dict)]
+    except Exception:  # noqa: BLE001
+        logging.warning("Yarım kopya günlüğü okunamadı")
+        return []
 
 
 def _yarim_yaz(kayitlar: list) -> None:
     from . import kalici
-    kalici.yaz(_yarim_yolu(), kayitlar, silme=True)
+    try:
+        kalici.yaz(_yarim_yolu(), kayitlar, silme=True)
+    except Exception:  # noqa: BLE001
+        logging.warning("Yarım kopya günlüğü yazılamadı")
 
 
 def _yarim_ekle(tur: str, kaynak: Path, hedef: Path) -> str:
+    """Hedef YARATILDIKTAN sonra çağrılır: hedefin kimliği (birim + dosya numarası) de yazılır; açılışta yalnız aynı
+    öğe hâlâ oradaysa dokunulur."""
     kimlik = uuid.uuid4().hex[:12]
+    k = _kimlik(hedef)
     with _kilit:
         _yarim_yaz(_yarim_oku() + [{"id": kimlik, "tur": tur, "kaynak": str(kaynak), "hedef": str(hedef),
+                                    "hedef_kimlik": list(k[1:3]) if k else None, "oturum": OTURUM,
                                     "asama": "kopyalaniyor", "zaman": datetime.now().isoformat(timespec="seconds")}])
     return kimlik
 
 
-def _yarim_asama(kimlik: str, asama: str) -> None:
+def _yarim_asama(kimlik: str | None, asama: str) -> None:
+    if not kimlik:
+        return
     with _kilit:
         kayitlar = _yarim_oku()
         for k in kayitlar:
@@ -653,48 +695,70 @@ def _yarim_asama(kimlik: str, asama: str) -> None:
         _yarim_yaz(kayitlar)
 
 
-def _yarim_bitti(kimlik: str) -> None:
+def _yarim_bitti(kimlik: str | None) -> None:
+    if not kimlik:
+        return
     with _kilit:
-        _yarim_yaz([k for k in _yarim_oku() if k.get("id") != kimlik])
+        kayitlar = _yarim_oku()
+        kalan = [k for k in kayitlar if k.get("id") != kimlik]
+        if len(kalan) != len(kayitlar):
+            _yarim_yaz(kalan)
 
 
 def yarim_kalanlari_denetle() -> list:
-    """Açılışta: önceki oturumda yarıda kalan kopyalar. Kopyalanırken kalanın yarım hedefi kutuya atılır (atılamazsa
-    yerinde bırakılıp söylenir); kaynağı kaldırılırken kalan taşımada hedef tamdır, yalnız söylenir. Kullanıcıya
-    söylenecek cümleler döner; günlük boşaltılır."""
+    """Açılışta: önceki oturumlarda yarıda kalan kopyalar. Kopyalanırken kalanın yarım hedefi (yalnız aynı öğe hâlâ
+    oradaysa ve yol kuralından geçiyorsa) kutuya atılır; atılamazsa yerinde bırakılıp söylenir. Kaynağı kaldırılırken
+    kalan taşımada hedef tamdır, yalnız söylenir. Kullanıcıya söylenecek cümleler döner."""
     with _kilit:
         kayitlar = _yarim_oku()
-        if not kayitlar:
+        bu_oturum = [k for k in kayitlar if k.get("oturum") == OTURUM]
+        eskiler = [k for k in kayitlar if k.get("oturum") != OTURUM]
+        if not eskiler:
             return []
         mesajlar = []
-        for k in kayitlar:
-            hedef, kaynak = Path(str(k.get("hedef", ""))), Path(str(k.get("kaynak", "")))
-            if k.get("asama") == "kaynak_siliniyor":
-                mesajlar.append(f"Önceki oturumda bir taşıma yarıda kaldı: dosyalar hedefte tam ({yollar.kisalt(hedef)}) "
-                                f"ama kaynakta bir kısmı kalmış olabilir ({yollar.kisalt(kaynak)}).")
-            elif not os.path.lexists(hedef):
+        for k in eskiler:
+            hedef, kaynak = str(k.get("hedef") or ""), str(k.get("kaynak") or "")
+            if not hedef or not os.path.isabs(hedef):
                 continue
-            elif _geri_temizle(hedef):
-                mesajlar.append(f"Önceki oturumda yarıda kalan bir kopya ({hedef.name}) Geri Dönüşüm Kutusu'na atıldı; "
-                                "asıl dosyalar yerinde.")
+            hedef_p = Path(hedef)
+            if k.get("asama") == "kaynak_siliniyor":
+                mesajlar.append(f"Önceki oturumda bir taşıma yarıda kaldı: dosyalar hedefte tam "
+                                f"({yollar.kisalt(hedef_p)}) ama kaynakta bir kısmı kalmış olabilir "
+                                f"({yollar.kisalt(Path(kaynak)) if kaynak else 'bilinmiyor'}).")
+                continue
+            if not os.path.lexists(hedef_p):
+                continue
+            simdi = _kimlik(hedef_p)
+            ayni = bool(simdi and k.get("hedef_kimlik") and list(simdi[1:3]) == list(k["hedef_kimlik"]))
+            izinli = yollar.yol_izinli_mi(hedef_p, "degistir")[0]
+            if ayni and izinli and _kutuya(hedef_p):
+                mesajlar.append(f"Önceki oturumda yarıda kalan bir kopya ({hedef_p.name}) Geri Dönüşüm Kutusu'na "
+                                "atıldı; asıl dosyalar yerinde.")
             else:
-                mesajlar.append(f"Önceki oturumda yarıda kalan bir kopya duruyor: {yollar.kisalt(hedef)}. Asıl dosyalar "
-                                "yerinde; bu yarım kopyayı kendin silebilirsin.")
-        _yarim_yaz([])
+                mesajlar.append(f"Önceki oturumda yarıda kalan bir kopya olabilir: {yollar.kisalt(hedef_p)}. Asıl "
+                                "dosyalar yerinde; dokunmadım, tam olmayabilir, kendin bakıp silebilirsin.")
+        _yarim_yaz(bu_oturum)
     _log("yarım kopya denetimi", len(mesajlar))
     return mesajlar
 
 
-def _kopyala_kayitli(tur: str, kaynak: Path, hedef: Path, ozetler: dict | None = None) -> str:
-    """_kopyala, yarım kopya günlüğüne yazılarak. Hata olursa yarım hedef kutuya atılır ve hata yükselir."""
-    kimlik = _yarim_ekle(tur, kaynak, hedef)
+def _kopyala_kayitli(tur: str, kaynak: Path, hedef: Path, ozetler: dict | None = None) -> str | None:
+    """_kopyala, yarım kopya günlüğüne yazılarak. Hata olursa yalnız bu işlemde yaratılan yarım hedef kaldırılır
+    (hedefte önceden duran öğeye asla dokunulmaz) ve hata yükselir. Günlük kaydının kimliğini döner."""
+    kayit = {}
+
+    def olustu(h):
+        kayit["id"] = _yarim_ekle(tur, kaynak, h)
     try:
-        _kopyala(kaynak, hedef, ozetler)
-    except OSError:
-        if _geri_temizle(hedef):
-            _yarim_bitti(kimlik)
+        _kopyala(kaynak, hedef, ozetler, olustu)
+    except OSError as e:
+        if "id" in kayit:  # en üst hedefi biz yarattık: yarım kopya bizim
+            if _geri_temizle(hedef):
+                _yarim_bitti(kayit["id"])
+            else:
+                e.lotus_yarim = hedef  # kullanıcıya hemen söylenir
         raise
-    return kimlik
+    return kayit.get("id")
 
 
 def _tasi_bir(kaynak: Path, hedef: Path) -> None:
@@ -705,9 +769,12 @@ def _tasi_bir(kaynak: Path, hedef: Path) -> None:
     ozetler: dict = {}
     kimlik = _kopyala_kayitli("tasi", kaynak, hedef, ozetler)
     if not _dogrula(kaynak, hedef, ozetler):
+        hata = OSError(_DOGRULAMA_ISARETI)
         if _geri_temizle(hedef):
             _yarim_bitti(kimlik)
-        raise OSError(_DOGRULAMA_ISARETI)
+        else:
+            hata.lotus_yarim = hedef
+        raise hata
     _yarim_asama(kimlik, "kaynak_siliniyor")
     if kaynak.is_dir():
         shutil.rmtree(kaynak)

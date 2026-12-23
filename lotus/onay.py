@@ -145,12 +145,13 @@ class Onay:
             self._gelen_secimler = {str(s) for s in (secimler or [])} & self._gecerli_secenekler
             self._olay.set()
 
-    def sesli_cevap(self, metin: str) -> bool:
-        """Konuşma metninde açık bir evet/hayır varsa onayı cevaplar (kurallar: sesli_karar)."""
+    def sesli_cevap(self, metin: str, kimlik=None) -> bool:
+        """Konuşma metninde açık bir evet/hayır varsa onayı cevaplar (kurallar: sesli_karar). kimlik: sözün
+        duyulduğu andaki kart (yazıya dökülürken kart değiştiyse yeni kart bu sözle cevaplanmaz)."""
         karar = sesli_karar(metin)
         if karar is None:
             return False
-        self.cevapla(karar)
+        self.cevapla(karar, kimlik=kimlik)
         return True
 
 
@@ -170,7 +171,11 @@ class KonsolOnay(Onay):
              secenekler: list | None = None, etiketler: tuple | None = None) -> bool:
         ayrinti = _uyarili(ayrinti)
         self.secimler = set()
-        print(f"\n[ONAY] {baslik}\n{ayrinti[:800]}{' …' if len(ayrinti) > 800 else ''}")
+        from . import dis_icerik
+        if dis_icerik.ARAMA_NOTU in ayrinti:  # dışarı gidecek metin: tamamı gösterilir
+            print(f"\n[ONAY] {baslik}\n{ayrinti}")
+        else:
+            print(f"\n[ONAY] {baslik}\n{ayrinti[:800]}{' …' if len(ayrinti) > 800 else ''}")
         try:
             if not _konsol_evet(input("Onaylıyor musun? (e/h): ")):
                 return False
