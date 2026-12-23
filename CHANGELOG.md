@@ -1,5 +1,23 @@
 # Değişiklikler
 
+## 1.4.4 — 23 Aralık 2026
+
+### Kısaca
+- **Tarayıcı sekmeleri:** sekmeler okunurken biri kapanırsa Lotus yeniden deniyor; yine okuyamazsa "sekme yok" demek yerine "şu an okuyamadım" diyor.
+- **Günlük özet:** Gemini sunucusu o an yanıt vermezse özet kaybolmuyor; biraz sonra yeniden deneniyor.
+- **Kapanış:** Lotus kapanırken arayüze artık komut gönderilmiyor; günlükte kapanış hataları birikmiyor.
+- **Vikipedi:** boş ya da bozuk bir yanıt "sonuç bulunamadı" sayılıyor; "AC/DC" gibi eğik çizgili başlıklar bulunuyor.
+- **Çok adımlı planlar:** "dosyaları klasöre taşı, sonra klasörün adını değiştir" gibi planlar artık yarıda kalmıyor.
+- **Hafıza paneli donmuyor:** bir silme kartı açıkken panelin öbür düğmeleri çalışmaya devam ediyor.
+
+### Düzeltmeler
+- **Tarayıcı sekmeleri:** okuma sırasında kapanan bir sekme ya da pencere yüzünden liste okunamazsa Lotus kısa aralıklarla yeniden okuyor. Liste yine eksik kalırsa aradığın sekme için "açık değil" demiyor, birazdan yeniden denemeni söylüyor. Kapat düğmesi devre dışıyken sekmeyi seçip kapatma ve son çare Ctrl+W eskisi gibi çalışıyor.
+- **Günlük özet:** Gemini sunucusu hata verirse özet aynı anda iki kez daha deneniyor; yine olmazsa sonraki denemeler 5 dakikadan başlayıp en çok bir saate kadar aralıklarla erteleniyor. Konuşma kayıtları beklerken kaybolmuyor.
+- **Kapanış:** pencere kapanmaya başlayınca HUD'a durum ve ses seviyesi gönderilmesi duruyor; Alt+F4 ve görev çubuğundan kapatma da buna dahil.
+- **Vikipedi araması:** Vikipedi boş, HTML ya da hata sayfası döndürürse arama hata vermiyor, o kaynak "sonuç yok" sayılıyor ve İngilizce Vikipedi yine deneniyor.
+- **Çok adımlı planlar:** planın önceki bir adımı bir klasörün içeriğini değiştirdiyse sonraki adım o klasörü "onaydan sonra değişti" diye reddetmiyor; klasörün yerine başka bir klasör konmuşsa yine duruyor. Planda oluşturulacak klasör zaten varsa yenisi açılmıyor, var olan kullanılıyor (geride boş "Klasör (2)" kalmıyor). Bir dosyayı program ya da betik uzantısına (.exe, .bat…) çeviren adım daha kartta reddediliyor; plan onaylandıktan sonra yarıda kalmıyor.
+- **Hafıza paneli:** "Hepsini sil", "Her şeyi unut" ve gün silme kartları açıkken liste, düzenleme ve tek silme düğmeleri donmuyor. Başka bir onay kartı açıkken yeni kart sıraya girmiyor; panel "önce onu yanıtla" diyor. Kart açıkken silinmiş kayıtlar ikinci kez silinmiyor. Panelden "Her şeyi unut" kartı, onay anında kart açıkken eklenen kayıtların da silineceğini söylüyor.
+
 ## 1.4.3 — 23 Aralık 2026
 
 ### Kısaca
