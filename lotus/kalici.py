@@ -32,6 +32,16 @@ _bildirici = None
 _bekleyen: list[str] = []
 _bildirilen: set[str] = set()
 _okunamayan: set[str] = set()  # okunamadığı için boş açılan dosyalar: üzerine yazılmaz
+
+
+def _anahtar(yol) -> str:
+    """_okunamayan için yol anahtarı: aynı dosya farklı yazılsa da (büyük/küçük harf, ./.., göreli) tek anahtar."""
+    try:
+        return os.path.normcase(os.path.abspath(str(yol)))
+    except (OSError, ValueError):
+        return os.path.normcase(str(yol))
+
+
 OKUMA_BEKLEME = (0.05, 0.2, 0.5)  # geçici OSError'da yeniden deneme aralıkları (sn)
 OKUNAMADI = None  # _cozumle durumu: geçici okuma hatası (bozuk değil)
 
@@ -120,13 +130,13 @@ def oku(yol, varsayilan, tur=None):
             return varsayilan
         tamam, veri = _cozumle(yol, tur)
         if tamam:
-            _okunamayan.discard(str(yol))
+            _okunamayan.discard(_anahtar(yol))
             return veri
         yedek = yedek_yolu(yol)
         ytamam, yveri = _cozumle(yedek, tur) if yedek.exists() else (False, None)
         if tamam is OKUNAMADI:  # bozuk değil, şu an açılamıyor: kenara alınmaz, yerine yazılmaz
             # yedek daha eski olabilir: onun üstüne kurulan veri asıl dosyadaki yeni bilgiyi ezmesin
-            _okunamayan.add(str(yol))
+            _okunamayan.add(_anahtar(yol))
             if ytamam is True:
                 log.warning("%s okunamadı, yedekten açıldı", yol.name)
                 _bildir(yol, f"{_ad(yol)} dosyası ({yol.name}) şu an okunamadı (başka bir program kullanıyor "
@@ -149,7 +159,7 @@ def oku(yol, varsayilan, tur=None):
                          f"kaybolmuş olabilir.{kenar_ad}")
             return yveri
         if ytamam is OKUNAMADI:  # asıl bozuk, yedek şu an açılamıyor: yedek varken boşla ezilmesin
-            _okunamayan.add(str(yol))
+            _okunamayan.add(_anahtar(yol))
         log.warning("%s ve yedeği bozuk, boş başlanıyor", yol.name)
         _bildir(yol, f"{_ad(yol)} dosyası ({yol.name}) ve yedeği bozuk bulundu; boş başlanıyor.{kenar_ad}")
         return varsayilan
@@ -177,7 +187,7 @@ def yaz(yol, veri, *, girinti: int | None = 2, silme: bool = False) -> None:
     yol = Path(yol)
     metin = json.dumps(veri, ensure_ascii=False, indent=girinti)
     with _kilit:
-        if str(yol) in _okunamayan:  # okunamadığı için boş açıldı: gerçek veri boşla ezilmesin
+        if _anahtar(yol) in _okunamayan:  # okunamadığı için boş açıldı: gerçek veri boşla ezilmesin
             raise OSError(f"{yol.name} okunamadığı için boş açıldı; üzerine yazılmıyor")
         yol.parent.mkdir(parents=True, exist_ok=True)
         yedek = yedek_yolu(yol)

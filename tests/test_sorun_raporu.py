@@ -270,6 +270,7 @@ _GUVENLI_ARGUMAN = re.compile(
 # Gözden geçirilmiş, içerik taşımayan (dosya, biçim) çiftleri ve nedenleri
 _LOG_GUVENLI = {
     ("canli.py", "Araç hatası: %s"): "araç adı",
+    ("uzun_hafiza.py", "Günlük özet: Gemini sunucusu yanıt vermedi; %d dk sonra yeniden denenecek"): "dakika sayısı",
     ("gorev.py", "Görev: %d adım, %d yapıldı, sonuç: %s, araçlar: %s"):
         "adım sayısı, sabit sonuç kodu, izin listesindeki araç adları (argüman/yol yok)",
     ("gorev.py", "Görev reddedildi (izin/biçim): %d adım"): "adım sayısı",

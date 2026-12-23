@@ -246,18 +246,36 @@ def kaydi_duzenle(hafiza, kimlik: str, yeni: str) -> dict:
 def her_seyi_unut_akisi(hafiza, onay, model_notu: bool = True) -> str:
     """'Her şeyi unut': uyarılı kart (seçenek: konuşma kayıtlarını da sil). Araç ve ⚙ › Hafıza düğmesi aynı yoldan
     geçer. Kullanıcıya söylenecek metni döndürür; reddedilirse RED_MESAJI."""
-    from .onay import RED_MESAJI, secenekli_iste
+    from .onay import RED_MESAJI
+    evet, secilen = her_seyi_unut_sor(hafiza, onay)
+    if not evet:
+        return RED_MESAJI
+    return her_seyi_unut_uygula(hafiza, secilen, model_notu)
+
+
+KART_ACIKKEN_NOTU = ("Silme onayladığın anda yapılır: bu kart açıkken hafızaya eklenen kayıtlar da silinir "
+                     "(şu an eklenenler dahil).")
+
+
+def her_seyi_unut_sor(hafiza, onay, panel: bool = False) -> tuple[bool, set]:
+    """Yalnız kart: (onaylandı mı, işaretlenenler). Panel kartı kendi kilidini tutmadan sorabilsin diye ayrı.
+    panel: kart beklerken hafıza kilitli değil; onay anındaki BÜTÜN kayıtlar silindiği için kartta söylenir."""
+    from .onay import secenekli_iste
     adet = len(hafiza.kayitlar)
     tercih = sum(1 for k in hafiza.kayitlar if k.get("tur") == "tercih")
     ayrinti = (f"⚠ DİKKAT: Lotus'un hafızasındaki TÜM kayıtlar silinecek ({adet - tercih} bilgi, {tercih} tercih). "
                "Hafıza dosyası ve tüm yedekleri de silinir. Bu işlem GERİ ALINAMAZ.\n\n"
                "Konuşma kayıtları ve günlük özetler, kutuyu işaretlemezsen diskte kalır ama Lotus onları artık "
-               "kullanmaz.")
+               "kullanmaz." + (f"\n\n{KART_ACIKKEN_NOTU}" if panel else ""))
     evet, secilen = secenekli_iste(onay, "Her şey unutulsun mu? (geri alınamaz)", ayrinti,
                                    [("konusma", "Konuşma kayıtlarını ve günlük özetleri de sil")],
                                    ("Her şeyi unut", "Vazgeç"), yalniz_tikla=True)  # geri alınamaz
-    if not evet:
-        return RED_MESAJI
+    return evet, (secilen if evet else set())
+
+
+def her_seyi_unut_uygula(hafiza, secilen: set, model_notu: bool = True) -> str:
+    """Onaylanmış "her şeyi unut"u uygular (o anki bütün kayıtlar)."""
+    adet = len(hafiza.kayitlar)
     metinler = [k["bilgi"] for k in hafiza.kayitlar]
     her_seyi_sil(hafiza)
     unutulanlara_ekle(metinler)

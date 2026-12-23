@@ -165,7 +165,7 @@ def kirp(metin: str, sinir: int, kirpici):
     """Kısaltma (yedek beyin sınırları) işaretleri bozmasın: yalnız içerik kısaltılır, işaretler yerinde kalır."""
     if not (isinstance(metin, str) and BASLANGIC in metin and metin.rstrip().endswith(BITIS)) or len(metin) <= sinir:
         return kirpici(metin, sinir)
-    ic = str(ham(metin))
+    ic = _etkisiz(str(ham(metin)))  # içerikteki sahte işaretler kısaltmadan sonra da etkisiz kalsın
     bas = metin[:metin.index(BASLANGIC) + len(BASLANGIC)] + "\n"
     son = "\n" + BITIS
     if sinir - len(bas) - len(son) < 60:

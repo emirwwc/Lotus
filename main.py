@@ -41,6 +41,7 @@ sys.stdout, sys.stderr = anahtarlar.MaskeliAkis(sys.stdout), anahtarlar.MaskeliA
 _isleyici = logging.StreamHandler(sys.stdout)
 _isleyici.setFormatter(anahtarlar.MaskeliBicim("%(asctime)s %(levelname)s %(message)s"))
 logging.basicConfig(level=logging.WARNING, handlers=[_isleyici])
+log_dosyasi.gurultuyu_suz()  # bilinen, eylem gerektirmeyen kütüphane uyarıları (use_json_schema)
 anahtarlar.bekleyenleri_yaz()  # config içe aktarılırken (taşıma) oluşan uyarılar
 zaman.dosyaya_bagla(LOG)  # konuşma turu zaman çizelgesi: sadece lotus.log'a (konsolda/HUD'da görünmez)
 
@@ -469,6 +470,7 @@ def asistan(arayuz: HudArayuz, api: Api, pencere, arka_plan: bool) -> None:
 
     def kapat() -> None:
         gorme.kapat("lotus", bekle=1.0)  # açık kamera varsa bırakılsın
+        arayuz.kapanis_basladi()  # yok edilen pencereye komut gitmesin
         pencere.destroy()
 
     # Bu ana kadar "Lotus" demeden konuşulabilir. SADECE_ISIMLE'de tek cümlelik istisna, değilse sohbet süresi.
@@ -662,6 +664,7 @@ def hud_modu(arka_plan: bool) -> None:
     arayuz.pencere = pencere
     api._pencere = pencere
     pencere.events.loaded += lambda: arayuz.hazir.set()
+    pencere.events.closing += arayuz.kapanis_basladi  # Alt+F4 / görev çubuğundan kapatma da
     webview.start(asistan, (arayuz, api, pencere, arka_plan))
 
 

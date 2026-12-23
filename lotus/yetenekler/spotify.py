@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import re
+import threading
 import urllib.parse
 import webbrowser
 from ctypes import wintypes
@@ -227,27 +228,80 @@ def _youtube_mu(ad: str) -> bool:
     return bool(re.search(r"(^|\s-\s)YouTube(\s+-\s+.{1,60})?$", ad))
 
 
-def tarayici_sekmeleri() -> list:
-    """Açık Chromium tarayıcılarındaki TÜM sekmeler: [(başlık, UIA sekme öğesi)]. Okunamazsa boş liste."""
-    try:
-        x = _uia()
-        A, C, P, T = x["A"], x["C"], x["P"], x["T"]
-        sonuc = []
-        for pencere in A.RootElement.FindAll(T.Children, P(A.ClassNameProperty, "Chrome_WidgetWin_1")):
-            try:
-                pid = pencere.Current.ProcessId
-                if psutil.Process(pid).name().lower() not in _TARAYICILAR:
-                    continue
-                if _pid_filtresi is not None and not _pid_filtresi(pid):
-                    continue
-            except psutil.Error:
+SEKME_OKUMA_DENEMESI = 3  # okurken bir sekme/pencere kapanırsa (ElementNotAvailable) kısa aralıkla yeniden
+SEKME_OKUMA_ARASI = 0.15
+OKUNAMADI = ("Açık tarayıcı sekmelerini şu an okuyamadım (okurken bir sekme ya da pencere değişti). Biraz sonra "
+             "yeniden dene; 'sekme yok' deme.")
+# Bu iş parçacığının son tarayici_sekmeleri çağrısı okuma hatasıyla mı bitti ("sekme yok" değil). İş parçacığına
+# özel: arka plandaki yeni sekme izleyicisi (_yeni_sekmeyi_kaydet) aracın sonucunu bozamasın.
+_okuma = threading.local()
+
+
+def _gecici_uia_hatasi(e: BaseException) -> bool:
+    """Öğe okunurken kaybolduysa (sekme/pencere kapandı): yeniden denemeye değer."""
+    return "ElementNotAvailable" in type(e).__name__
+
+
+def _sekmeleri_oku() -> tuple:
+    """(sekmeler, eksik mi): eksik = okunurken kaybolduğu için atlanan pencere/sekme oldu (liste tam olmayabilir)."""
+    x = _uia()
+    A, C, P, T = x["A"], x["C"], x["P"], x["T"]
+    sonuc, eksik = [], False
+    for pencere in A.RootElement.FindAll(T.Children, P(A.ClassNameProperty, "Chrome_WidgetWin_1")):
+        try:
+            pid = pencere.Current.ProcessId
+            if psutil.Process(pid).name().lower() not in _TARAYICILAR:
                 continue
-            for sekme in pencere.FindAll(T.Descendants, P(A.ControlTypeProperty, C.TabItem)):
-                sonuc.append((_sekme_adi(sekme.Current.Name), sekme))
-        return sonuc
-    except Exception:
-        logging.exception("Tarayıcı sekmeleri okunamadı")
-        return []
+            if _pid_filtresi is not None and not _pid_filtresi(pid):
+                continue
+            sekmeler = pencere.FindAll(T.Descendants, P(A.ControlTypeProperty, C.TabItem))
+        except psutil.Error:
+            continue
+        except Exception as e:
+            if _gecici_uia_hatasi(e):  # pencere okunurken kapandı (ya da geçici hata): o pencere atlanır
+                eksik = True
+                continue
+            raise
+        for sekme in sekmeler:
+            try:
+                ad = sekme.Current.Name
+            except Exception as e:
+                if _gecici_uia_hatasi(e):  # sekme okunurken kapandı: listede yok
+                    eksik = True
+                    continue
+                raise
+            sonuc.append((_sekme_adi(ad), sekme))
+    return sonuc, eksik
+
+
+def tarayici_sekmeleri() -> list:
+    """Açık Chromium tarayıcılarındaki TÜM sekmeler: [(başlık, UIA sekme öğesi)]. Okunamazsa boş liste
+    (okuma_hatasi() True olur; çağıran "sekme yok" yerine OKUNAMADI der)."""
+    import time
+    for deneme in range(SEKME_OKUMA_DENEMESI):
+        try:
+            sonuc, eksik = _sekmeleri_oku()
+            if eksik and deneme < SEKME_OKUMA_DENEMESI - 1:  # bir öğe okunurken kayboldu: tam listeyi yeniden dene
+                time.sleep(SEKME_OKUMA_ARASI)
+                continue
+            _okuma.hata = eksik  # son denemede de eksikse: bulunamayan sekme için "yok" denmesin
+            return sonuc
+        except Exception as e:
+            if _gecici_uia_hatasi(e) and deneme < SEKME_OKUMA_DENEMESI - 1:
+                time.sleep(SEKME_OKUMA_ARASI)
+                continue
+            if _gecici_uia_hatasi(e):
+                logging.warning("Tarayıcı sekmeleri okunamadı (yeniden denemelerde de öğe kayboldu)")
+            else:
+                logging.exception("Tarayıcı sekmeleri okunamadı")
+            _okuma.hata = True
+            return []
+    return []
+
+
+def okuma_hatasi() -> bool:
+    """Bu iş parçacığındaki son tarayici_sekmeleri okuması eksik ya da hatalı mıydı."""
+    return bool(getattr(_okuma, "hata", False))
 
 
 def youtube_sekmeleri() -> list:
@@ -598,8 +652,12 @@ def lotus_videosunu_kapat() -> tuple:
             return False, ("Başlığında YouTube geçen bir sekme var ama video sekmesi olarak tanıyamadım; kapatmadım. "
                            "Kullanıcıya dürüstçe söyle, 'kapattım' deme.")
         if not tum:
+            if okuma_hatasi():
+                return False, OKUNAMADI + " Videoyu kapatamadım; 'kapattım' deme."
             return False, ("Açık tarayıcı sekmelerini okuyamadım (tarayıcı kapalı ya da Chrome/Edge gibi Chromium "
                            "tabanlı değil); videoyu kapatamadım. 'Kapattım' deme.")
+        if okuma_hatasi():
+            return False, OKUNAMADI + " Videoyu kapatamadım; 'kapattım' deme."
         return False, "Açık bir YouTube sekmesi yok; video zaten kapalı görünüyor."
     kapanan = _sekmeleri_kapat(hedef, tum, son_care=True)
     kalan = _hala_acik(hedef)
@@ -723,6 +781,8 @@ def araclar(onay=None) -> list:
         ('hangi sekmeler açık'). Bir sekmeyi kapatmadan önce adını bilmiyorsan bunu kullan."""
         sekmeler = tarayici_sekmeleri()
         if not sekmeler:
+            if okuma_hatasi():
+                return Hata(OKUNAMADI)
             return "Açık tarayıcı sekmesi bulunamadı (ya da tarayıcı Chromium tabanlı değil)."
         return f"{len(sekmeler)} sekme açık:\n" + "\n".join(f"- {ad}" for ad, _ in sekmeler)
 
@@ -738,6 +798,8 @@ def araclar(onay=None) -> list:
         sekmeler = _sekmeleri_hazirla()
         hedef = [(ad, s) for ad, s in sekmeler if not a or a in _kucuk(ad)]
         if not hedef:
+            if okuma_hatasi():  # liste eksik ya da okunamadı: "yok" demek yanlış olabilir
+                return Hata(OKUNAMADI)
             return Hata(f"Başlığında '{arama}' geçen açık sekme yok.")
         # Çok sayıda sekme ya da tüm tarayıcı: önce sor (form/yazı kaybolabilir)
         if (not a or len(hedef) > 3) and onay is not None:

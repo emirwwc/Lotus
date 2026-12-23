@@ -156,6 +156,34 @@ def ac(yol, sinir: int = SINIR, yedek: int = YEDEK) -> DonenAkis:
         return _akislar[anahtar]
 
 
+# Bilinen, eylem gerektirmeyen kütüphane uyarıları: her açılışta log'u kirletmesin.
+# google-genai, araçlar Python işlevi olarak verilince süreç başına bir kez "use_json_schema is not True" der.
+# use_json_schema=True'ya geçmek Gemini'ye giden araç şemasını değiştirir (gerçek Gemini ile doğrulanmadan yapılmaz);
+# şimdilik yalnız bu uyarı süzülür, kütüphanenin diğer uyarıları aynen yazılır.
+GURULTU = {"google_genai.types": ("use_json_schema is not True",)}
+
+
+class _GurultuSuzgeci(logging.Filter):
+    def __init__(self, baslangiclar: tuple):
+        super().__init__()
+        self.baslangiclar = baslangiclar
+
+    def filter(self, kayit: logging.LogRecord) -> bool:
+        try:
+            mesaj = kayit.getMessage()
+        except Exception:  # noqa: BLE001  biçimlenemeyen kayıt: süzme, yazılsın
+            return True
+        return not mesaj.startswith(self.baslangiclar)
+
+
+def gurultuyu_suz() -> None:
+    """GURULTU'daki uyarıları ilgili kütüphane günlüğünden süzer (bir kez çağrılır; tekrar çağrı eklemez)."""
+    for ad, baslangiclar in GURULTU.items():
+        gunluk = logging.getLogger(ad)
+        if not any(isinstance(f, _GurultuSuzgeci) for f in gunluk.filters):
+            gunluk.addFilter(_GurultuSuzgeci(baslangiclar))
+
+
 def isleyici(yol, bicim: logging.Formatter | None = None) -> logging.Handler:
     """lotus.log'a (dönen akış üzerinden) yazan logging işleyicisi."""
     h = logging.StreamHandler(ac(yol))

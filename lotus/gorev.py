@@ -25,7 +25,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import dis_icerik, dosya_islemleri, yollar
+from . import dis_icerik, dosya_islemleri, kapilar, yollar
 from .onay import RED_MESAJI, Hata, tikla_iste
 
 log = logging.getLogger("lotus.gorev")
@@ -90,6 +90,8 @@ class Adim:
     etki: dict = field(default_factory=dict)
     kume: list | None = None    # toplu dosya adımı: [(yol, imza)]
     jokerler: list = field(default_factory=list)  # [(desen, [yollar])]
+    kimlikli: frozenset = frozenset()  # önceki dosya adımlarının değiştireceği yollar: imza yerine kimlik
+    atla: bool = False          # klasor_olustur: klasör zaten var, yeniden oluşturulmaz ("X (2)" kalmasın)
 
 
 # ---------------------------------------------------------------- ayrıştırma
@@ -148,6 +150,7 @@ class _Ortam:
 
     def __init__(self):
         self.olusacak, self.gidecek = set(), set()
+        self.dokunulan = set()  # önceki dosya adımlarının içeriğini değiştireceği yollar (kaynak, üst, hedef)
 
     @staticmethod
     def anahtar(p) -> str:
@@ -156,6 +159,19 @@ class _Ortam:
     def gidiyor_mu(self, p) -> bool:
         a = self.anahtar(p)
         return any(a == g or a.startswith(g + os.sep) for g in self.gidecek)
+
+    def dokun(self, *yollar_) -> None:
+        """Bu adım şu yolları (ve üst klasörlerinin içeriğini) değiştirecek."""
+        for p in yollar_:
+            self.dokunulan |= {self.anahtar(p), self.anahtar(Path(p).parent)}
+
+    def etkilenir_mi(self, p) -> bool:
+        """p ya da içindeki bir şey önceki bir dosya adımında değişecek mi (imzası meşru biçimde değişir)."""
+        a = self.anahtar(p)
+        return any(t == a or t.startswith(a + os.sep) for t in self.dokunulan)
+
+    def kimlikli(self, ogeler) -> frozenset:
+        return frozenset(self.anahtar(p) for p in ogeler if self.etkilenir_mi(p))
 
 
 def _joker_coz(desen: str):
@@ -174,8 +190,16 @@ def _joker_coz(desen: str):
     return eslesen
 
 
-def _kume(ogeler) -> list:
-    return [(str(p), dosya_islemleri.imza(Path(p))) for p in ogeler]
+def _kume(ogeler, kimlikli: frozenset = frozenset()) -> list:
+    """[(yol, imza)]. Önceki bir plan adımının değiştireceği yollarda (kimlikli) imza yerine öğenin kimliği alınır:
+    "PDF'leri X'e taşı, sonra X'i yeniden adlandır" X'in imzası değişti diye yarıda kalmasın; X'in yerine başka bir
+    öğe konmuşsa yine durur."""
+    def deger(p):
+        if _Ortam.anahtar(p) in kimlikli:
+            k = dosya_islemleri._kimlik(p)
+            return None if k is None else ["kimlik", *k]
+        return dosya_islemleri.imza(Path(p))
+    return [(str(p), deger(p)) for p in ogeler]
 
 
 def _dosya_toplu(adim: Adim, ortam: _Ortam):
@@ -221,9 +245,13 @@ def _dosya_toplu(adim: Adim, ortam: _Ortam):
             engel = dosya_islemleri.KUTU.engel(p, toplam["boyut"])
             if engel:
                 return Hata(engel)
+    adim.kimlikli = ortam.kimlikli(ogeler)
     if adim.arac != "dosya_kopyala":
         ortam.gidecek |= {ortam.anahtar(p) for p in ogeler}
-    adim.kume = _kume(ogeler)
+        ortam.dokun(*ogeler)
+    if adim.arac in ("dosya_tasi", "dosya_kopyala"):
+        ortam.dokun(Path(str(a.get("hedef_klasor") or "")) / "_")  # hedef klasörün içeriği değişir
+    adim.kume = _kume(ogeler, adim.kimlikli)
     adim.argumanlar = {**a, "yollar": [str(p) for p in ogeler]}  # çalıştırılan küme kartta görünen kümedir
     adlar = ", ".join(p.name for p in ogeler[:KART_ILK]) + (" …" if len(ogeler) > KART_ILK else "")
     adim.notlar.insert(0, f"{len(ogeler)} öğe, {toplam['dosya']} dosya: {adlar}")
@@ -242,11 +270,16 @@ def _yeniden_adlandir(adim: Adim, ortam: _Ortam):
     engel = dosya_islemleri.ad_engeli(yeni)
     if engel:
         return Hata(engel)
+    if kapilar.calistirilabilir_mi(yeni.strip()):  # araç çalışırken de reddeder: plan kartta ✓ görünüp yarıda kalmasın
+        return Hata(f"Güvenlik nedeniyle adı program ya da betik uzantısına ({kapilar.uzanti(yeni.strip())}) "
+                    "çeviremem.")
     if (p.parent / yeni).exists() and yeni.lower() != p.name.lower():
         adim.durum = "⚠"
         adim.notlar.append(f"'{yeni}' adında bir öğe zaten var")
+    adim.kimlikli = ortam.kimlikli([p])
     ortam.gidecek.add(ortam.anahtar(p))
-    adim.kume = _kume([p])
+    ortam.dokun(p, p.parent / yeni)
+    adim.kume = _kume([p], adim.kimlikli)
     adim.etki = {"yeniden_adlandir": 1}
     return None
 
@@ -257,11 +290,14 @@ def _klasor_olustur(adim: Adim, ortam: _Ortam):
     if not izinli:
         return Hata(neden)
     p = Path(os.path.normpath(yol.strip()))
-    if p.exists():
-        adim.durum = "⚠"
-        adim.notlar.append("klasör zaten var")
+    if p.is_dir():  # araç "X (2)" oluştururdu, sonraki adımlar asıl X'i kullanır ve boş "X (2)" kalırdı
+        adim.atla = True
+        adim.notlar.append("klasör zaten var; yeniden oluşturulmayacak, var olan kullanılacak")
+    elif os.path.lexists(p):
+        return Hata(f"'{p.name}' adında klasör olmayan bir öğe var; bu adla klasör oluşturamam.")
     else:
         adim.etki = {"klasor_olustur": 1}
+        ortam.dokun(p)
     ortam.olusacak.add(ortam.anahtar(p))
     return None
 
@@ -468,7 +504,7 @@ def _kume_simdi(adim: Adim):
         e = _joker_coz(desen)
         if isinstance(e, Hata) or [str(q) for q in e] != onceki:
             return None
-    return _kume([y for y, _ in adim.kume])
+    return _kume([y for y, _ in adim.kume], adim.kimlikli)
 
 
 class Yurutucu:
@@ -528,6 +564,9 @@ class Yurutucu:
                 if adim.kume is not None and _kume_simdi(adim) != adim.kume:
                     self.neden, self.kalan_ilk = f"adım {adim.no}: dosya kümesi onaydan sonra değişti", adim.no
                     break
+                if adim.atla and Path(os.path.normpath(str(adim.argumanlar.get("yol") or "").strip())).is_dir():
+                    self.yapilan.append((adim, "Klasör zaten vardı; var olan kullanıldı."))
+                    continue
                 sonuc = self._adim(adim, min(ADIM_SURESI, kalan))
                 if _basarisiz(sonuc):
                     self.neden, self.kalan_ilk = f"adım {adim.no}: {dis_icerik.ham(str(sonuc))}", adim.no

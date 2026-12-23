@@ -91,6 +91,15 @@ class Onay:
         self._gelen_secimler: set = set()
         self._gecerli_secenekler: set = set()
         self._yalniz_tikla = False  # açık kart sesli "evet"i kabul etmiyor (yalnız tıklama; "hayır" sesle de geçer)
+        self._yerel = threading.local()  # her iş parçacığının KENDİ kartındaki seçimler (secenekli_iste)
+
+    def son_secimler(self) -> set:
+        """Bu iş parçacığının son iste() çağrısında işaretlenenler. self.secimler'den farkı: arkasından açılan başka
+        bir kart (başka iş parçacığı) bunu sıfırlayamaz."""
+        yerel = getattr(self, "_yerel", None)  # alt sınıf (KonsolOnay) super().__init__ çağırmayabilir
+        if yerel is None:
+            return set(getattr(self, "secimler", set()))
+        return set(getattr(yerel, "secimler", set()))
 
     def iste(self, baslik: str, ayrinti: str, resim: str | None = None, zaman_asimi: float = 90,
              secenekler: list | None = None, etiketler: tuple | None = None, yalniz_tikla: bool = False) -> bool:
@@ -129,6 +138,7 @@ class Onay:
                 cevaplandi = self._olay.wait(zaman_asimi)
                 sonuc = self._sonuc if cevaplandi else False
                 self.secimler = set(self._gelen_secimler) if sonuc else set()
+                self._yerel.secimler = set(self.secimler)
                 return sonuc
             finally:
                 self.bekliyor = False
@@ -243,7 +253,10 @@ def secenekli_iste(onay, baslik: str, ayrinti: str, secenekler: list, etiketler:
     if not destekli:
         return bool(onay.iste(baslik, ayrinti, **ek)), set()
     evet = bool(onay.iste(baslik, ayrinti, secenekler=secenekler, etiketler=etiketler, **ek))
-    return evet, (set(getattr(onay, "secimler", set())) if evet else set())
+    if not evet:
+        return False, set()
+    son = getattr(onay, "son_secimler", None)
+    return True, (set(son()) if callable(son) else set(getattr(onay, "secimler", set())))
 
 
 def _parametreler(args, kwargs) -> str:

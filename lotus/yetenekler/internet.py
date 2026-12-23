@@ -64,17 +64,31 @@ def haber_ara(sorgu: str, adet: int = 8) -> list:
     return sonuc
 
 
+def _json_ya_da_bos(yanit) -> dict:
+    """Vikipedi yanıtı JSON değilse (boş gövde, HTML hata/bakım sayfası, 4xx/5xx) boş sözlük: "sonuç yok" sayılır,
+    JSONDecodeError log'u kirletmez ve öbür dil yine denenir."""
+    if not (200 <= getattr(yanit, "status_code", 200) < 300):
+        return {}
+    try:
+        veri = yanit.json()
+    except ValueError:
+        return {}
+    return veri if isinstance(veri, dict) else {}
+
+
 def vikipedi(sorgu: str, dil: str = "tr") -> tuple | None:
-    """Vikipedi'de en uygun maddenin (başlık, özet, bağlantı)."""
+    """Vikipedi'de en uygun maddenin (başlık, özet, bağlantı); bulunamazsa ya da yanıt okunamazsa None."""
     api = f"https://{dil}.wikipedia.org/w/api.php"
-    ara = httpx.get(api, params={"action": "query", "list": "search", "srsearch": sorgu, "format": "json",
-                                 "srlimit": 1}, headers=KIMLIK, timeout=8).json()
-    bulunan = ara.get("query", {}).get("search", [])
-    if not bulunan:
+    ara = _json_ya_da_bos(httpx.get(api, params={"action": "query", "list": "search", "srsearch": sorgu,
+                                                 "format": "json", "srlimit": 1}, headers=KIMLIK, timeout=8))
+    bulunan = (ara.get("query") or {}).get("search") or []
+    if not bulunan or not isinstance(bulunan[0], dict) or not bulunan[0].get("title"):
         return None
     baslik = bulunan[0]["title"]
-    ozet = httpx.get(f"https://{dil}.wikipedia.org/api/rest_v1/page/summary/{quote(baslik)}",
-                     headers=KIMLIK, timeout=8, follow_redirects=True).json()
+    ozet = _json_ya_da_bos(httpx.get(f"https://{dil}.wikipedia.org/api/rest_v1/page/summary/{quote(baslik, safe='')}",
+                                     headers=KIMLIK, timeout=8, follow_redirects=True))
+    if not ozet.get("extract"):
+        return None
     baglanti = (ozet.get("content_urls") or {}).get("desktop", {}).get("page") \
         or f"https://{dil}.wikipedia.org/wiki/{quote(baslik.replace(' ', '_'))}"
     return baslik, (ozet.get("extract") or "")[:2500], baglanti

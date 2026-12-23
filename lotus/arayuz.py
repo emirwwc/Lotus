@@ -169,15 +169,25 @@ class HudArayuz(Arayuz):
         super().__init__()
         self.pencere = None
         self.hazir = threading.Event()
+        self.kapaniyor = threading.Event()  # pencere kapanıyor: HUD'a artık komut gönderilmez (ObjectDisposed)
         self.kompakt = False
         self._tam = None  # kompakta geçmeden önceki (x, y, genişlik, yükseklik)
         self._kilit = threading.Lock()
         self._seviye = 0.0
         threading.Thread(target=self._seviye_dongusu, daemon=True).start()
 
+    def kapanis_basladi(self) -> None:
+        """Pencere kapanırken (events.closing, Api.kapat): bundan sonra evaluate_js çağrılmaz, seviye döngüsü durur;
+        yok edilmiş pencereye gönderilen komut log'a "Error occurred in script" yazdırmasın."""
+        self.kapaniyor.set()
+
+    def _kapaniyor_mu(self) -> bool:
+        k = getattr(self, "kapaniyor", None)
+        return k is not None and k.is_set()
+
     def _js(self, kod: str, maskesiz: bool = False) -> None:
         """maskesiz: yalnız sayı taşıyan çağrılar (ses seviyesi) için; metin taşıyan her çağrı maskelenir."""
-        if self.pencere is None or not self.hazir.is_set():
+        if self.pencere is None or not self.hazir.is_set() or self._kapaniyor_mu():
             return
         from .anahtarlar import maskele
         try:
@@ -361,7 +371,7 @@ class HudArayuz(Arayuz):
 
     def _seviye_dongusu(self) -> None:
         son = -1.0
-        while True:
+        while not self._kapaniyor_mu():
             time.sleep(self.SEVIYE_ARALIGI)
             x = self._gonderilecek_seviye()
             if x != son:  # durum değişince bir kez 0 gider, sonra susar
@@ -455,6 +465,9 @@ class Api:
         hafiza_paneli.bekleyenleri_uygula()  # "Geri al" süresi dolmamış işlemler kaybolmasın
         from .yetenekler import gorme
         gorme.kapat("lotus", bekle=1.0)  # açık kamera varsa hemen bırakılsın
+        arayuz = getattr(self, "_arayuz", None)
+        if arayuz is not None and hasattr(arayuz, "kapanis_basladi"):
+            arayuz.kapanis_basladi()
         self._pencere.destroy()
 
     def kamera_kapat(self):

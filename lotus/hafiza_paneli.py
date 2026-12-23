@@ -34,7 +34,14 @@ SAYFA = 50
 EN_FAZLA = 200
 KAYNAK_ETIKETI = {"kullanici": "Sen söyledin", "onayli_dis": "Onayladığın dış içerik"}
 _GUN = re.compile(r"\d{4}-\d{2}-\d{2}")
-_kilit = threading.RLock()  # panel işlemleri sırayla (iki düğmeye art arda basılırsa)
+_kilit = threading.RLock()  # panel işlemleri sırayla (iki düğmeye art arda basılırsa); kart beklerken TUTULMAZ
+_kart_kilidi = threading.Lock()  # panelden aynı anda tek onay kartı
+MESGUL = "Başka bir onay kartı açık; önce onu yanıtla. Hiçbir şey silinmedi."
+
+
+def _kart_acilabilir_mi(onay) -> bool:
+    """Açık bir kart varsa panel kartı kuyruğa girmez (düğme 90 sn donmasın): hemen MESGUL döner."""
+    return not getattr(onay, "bekliyor", False)
 GERI_AL_SURE = 6.5  # sn; HUD bildirimi 6 sn görünür (son anda basılan "Geri al" yarışa düşmesin)
 _bekleyen: dict = {}  # belirteç -> {"tur", "uygula", "zamanlayici", ...}
 _bekleyen_kilit = threading.Lock()
@@ -215,29 +222,44 @@ def hepsini_sil(onay, tur="bilgi") -> dict:
     if onay is None:
         return {"ok": False, "mesaj": "Onay sorulamıyor; hiçbir şey silinmedi."}
     bekleyenleri_uygula()
-    with _kilit:
-        hafiza = _uzun().hafiza
-        tercih_mi = tur == "tercih"
-        adaylar = [k for k in hafiza.kayitlar if (k.get("tur") == "tercih") == tercih_mi]
-        ad = "tercih" if tercih_mi else "bilgi"
-        if not adaylar:
-            return {"ok": False, "mesaj": f"Silinecek {ad} yok."}
-        metinler = [k["bilgi"] for k in adaylar]
-        eslesir = unutma.satir_eslestirici([], metinler)
-        konusma = unutma.konusmada_bul(eslesir)
-        satir = sum(len(v) for v in konusma.values())
+    if not _kart_acilabilir_mi(onay) or not _kart_kilidi.acquire(blocking=False):
+        return {"ok": False, "mesgul": True, "mesaj": MESGUL}
+    try:
+        with _kilit:
+            hafiza = _uzun().hafiza
+            tercih_mi = tur == "tercih"
+            adaylar = [k for k in hafiza.kayitlar if (k.get("tur") == "tercih") == tercih_mi]
+            ad = "tercih" if tercih_mi else "bilgi"
+            if not adaylar:
+                return {"ok": False, "mesaj": f"Silinecek {ad} yok."}
+            metinler = [k["bilgi"] for k in adaylar]
+            eslesir = unutma.satir_eslestirici([], metinler)
+            konusma = unutma.konusmada_bul(eslesir)
+            satir = sum(len(v) for v in konusma.values())
         secenekler = [("konusma", f"Konuşma kayıtlarından da sil ({satir} satır, {len(konusma)} günün özeti)")] \
             if satir else []
         ayrinti = (unutma.kart_listesi(adaylar) + f"\n\nBu {len(adaylar)} {ad} hafızadan ve yedeklerinden silinecek."
                    + (" Kutuyu işaretlemezsen konuşma kaydındaki satırlar diskte kalır ama Lotus onları artık "
                       "kullanmaz." if satir else ""))
+        # Kart beklerken panel kilidi tutulmaz: liste, düzenleme ve tek silme düğmeleri donmaz
         evet, secilen = secenekli_iste(onay, f"Bütün {ad}ler silinsin mi? ({len(adaylar)} kayıt)", ayrinti,
                                        secenekler, ("Hepsini sil", "Vazgeç"), yalniz_tikla=True)  # geri alınamaz
         if not evet:
             return {"ok": False, "mesaj": "Vazgeçildi; hiçbir şey silinmedi."}
         sil = "konusma" in secilen
-        silinen = unutma.kayitlari_unut(hafiza, adaylar, eslesir, konusmayi_sil=sil, konusma=konusma)
-        unutma.baglami_yenile()
+        bekleyenleri_uygula()
+        with _kilit:  # kart açıkken değişmiş olabilir: yalnız kartta gösterilip hâlâ duran kayıtlar silinir
+            duran = {x.get("id") for x in hafiza.kayitlar}
+            adaylar = [k for k in adaylar if k.get("id") in duran]
+            if not adaylar:
+                return {"ok": False, "mesaj": f"Silinecek {ad} kalmadı; kart açıkken silinmişler."}
+            metinler = [k["bilgi"] for k in adaylar]
+            eslesir = unutma.satir_eslestirici([], metinler)
+            konusma = unutma.konusmada_bul(eslesir)
+            silinen = unutma.kayitlari_unut(hafiza, adaylar, eslesir, konusmayi_sil=sil, konusma=konusma)
+            unutma.baglami_yenile()
+    finally:
+        _kart_kilidi.release()
     mesaj = f"{len(adaylar)} {ad} silindi."
     if sil:
         mesaj += f" Konuşma kayıtlarından {silinen} satır da silindi."
@@ -250,10 +272,17 @@ def her_seyi_unut(onay) -> dict:
         return {"ok": False, "mesaj": "Onay sorulamıyor; hiçbir şey silinmedi."}
     from . import durum
     bekleyenleri_uygula()
-    with _kilit:
-        cevap = unutma.her_seyi_unut_akisi(_uzun().hafiza, onay, model_notu=False)
-    if cevap == RED_MESAJI:
-        return {"ok": False, "mesaj": "Vazgeçildi; hiçbir şey silinmedi."}
+    if not _kart_acilabilir_mi(onay) or not _kart_kilidi.acquire(blocking=False):
+        return {"ok": False, "mesgul": True, "mesaj": MESGUL}
+    try:
+        evet, secilen = unutma.her_seyi_unut_sor(_uzun().hafiza, onay, panel=True)  # kart beklerken kilit tutulmaz
+        if not evet:
+            return {"ok": False, "mesaj": "Vazgeçildi; hiçbir şey silinmedi."}
+        bekleyenleri_uygula()
+        with _kilit:
+            cevap = unutma.her_seyi_unut_uygula(_uzun().hafiza, secilen, model_notu=False)
+    finally:
+        _kart_kilidi.release()
     if durum.live_oturumu is not None:
         cevap += " Sesli oturum, şu anki cevaptan sonra temiz bir bağlamla yeniden başlayacak."
     return {"ok": True, "mesaj": cevap}
@@ -357,16 +386,25 @@ def gun_sil(onay, gun) -> dict:
         return {"ok": False, "mesaj": "Onay sorulamıyor; hiçbir şey silinmedi."}
     uh = _uh()
     bekleyenleri_uygula()
-    with _kilit:
-        if not (uh.KLASOR / f"{gun}.jsonl").exists():
-            return {"ok": False, "mesaj": "Bu günün kaydı artık yok."}
-        adet = len(uh._satirlar(date.fromisoformat(gun)))
+    if not _kart_acilabilir_mi(onay) or not _kart_kilidi.acquire(blocking=False):
+        return {"ok": False, "mesgul": True, "mesaj": MESGUL}
+    try:
+        with _kilit:
+            if not (uh.KLASOR / f"{gun}.jsonl").exists():
+                return {"ok": False, "mesaj": "Bu günün kaydı artık yok."}
+            adet = len(uh._satirlar(date.fromisoformat(gun)))
         g = date.fromisoformat(gun)
-        evet = tikla_iste(onay, f"{g:%d.%m.%Y} gününün konuşma kaydı silinsin mi?",
+        evet = tikla_iste(onay, f"{g:%d.%m.%Y} gününün konuşma kaydı silinsin mi?",  # kart beklerken kilit yok
                           f"{adet} satır ve o günün özeti silinecek. Hafızadaki bilgilere dokunulmaz. Geri alınamaz.")
         if not evet:
             return {"ok": False, "mesaj": "Vazgeçildi; hiçbir şey silinmedi."}
-        _uzun().gunleri_sil([gun])
+        bekleyenleri_uygula()
+        with _kilit:
+            if not (uh.KLASOR / f"{gun}.jsonl").exists():
+                return {"ok": False, "mesaj": "Bu günün kaydı artık yok."}
+            _uzun().gunleri_sil([gun])
+    finally:
+        _kart_kilidi.release()
     return {"ok": True, "mesaj": f"{g:%d.%m.%Y} günü silindi."}
 
 

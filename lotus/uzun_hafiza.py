@@ -227,6 +227,8 @@ class UzunHafiza:
         yenilenince sonraki turda yapılır; yedek beyne (Groq) geçmez."""
         if durum.gemini_beklemede() or not config.GEMINI_API_KEY:  # anahtarsız deneme / sadece Groq: özet yok
             return []
+        if time.time() < getattr(self, "_ozet_bekle_bitis", 0.0):  # Gemini sunucusu hata veriyordu: geri çekil
+            return []
         yapilan = []
         for yol in sorted(KLASOR.glob("*.jsonl"))[-14:]:
             gun = date.fromisoformat(yol.stem)
@@ -236,9 +238,36 @@ class UzunHafiza:
                 continue
             if gun == date.today() and time.time() - yol.stat().st_mtime < sessizlik_dk * 60:
                 continue  # sohbet hâlâ sürüyor olabilir
-            self._ozetle(gun, satirlar)
+            if not self._ozetle_yeniden_dene(gun, satirlar):
+                break  # sunucu hatası sürüyor: diğer günler de beklesin, sonraki turda yeniden denenir
             yapilan.append(gun.isoformat())
         return yapilan
+
+    OZET_YENIDEN = (2.0, 5.0)  # aynı turda sunucu hatasından sonra bekleme (sn)
+    OZET_GERI_CEKILME = (300.0, 3600.0)  # sonraki turları erteleme: ilk süre, en fazla (her ardışık hatada 2 katı)
+
+    def _ozetle_yeniden_dene(self, gun: date, satirlar: list) -> bool:
+        """_ozetle; geçici Gemini sunucu hatasında (5xx) kısa beklemelerle yeniden dener. Yine olmazsa sonraki
+        turlar geri çekilmeyle ertelenir ve False döner. Başka hatalar yukarı gider (_dongu log'a yazar)."""
+        from .yetenekler import gorme
+        for bekle in (*self.OZET_YENIDEN, None):
+            try:
+                self._ozetle(gun, satirlar)
+                self._ozet_hata_sayisi = 0
+                return True
+            except Exception as e:  # noqa: BLE001
+                if not gorme.sunucu_hatasi_mi(e):
+                    raise
+                if bekle is None:
+                    break
+                time.sleep(bekle)
+        n = getattr(self, "_ozet_hata_sayisi", 0) + 1
+        self._ozet_hata_sayisi = n
+        ilk, en_fazla = self.OZET_GERI_CEKILME
+        sure = min(ilk * 2 ** (n - 1), en_fazla)
+        self._ozet_bekle_bitis = time.time() + sure
+        logging.warning("Günlük özet: Gemini sunucusu yanıt vermedi; %d dk sonra yeniden denenecek", round(sure / 60))
+        return False
 
     def _ozetle(self, gun: date, satirlar: list) -> None:
         from google import genai
