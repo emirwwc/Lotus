@@ -1,6 +1,12 @@
 # Değişiklikler
 
-## Yayımlanmamış
+## 1.4.2 — 23 Aralık 2026
+
+### Kısaca
+- **Onaylar daha sağlam:** zaman aşımı, kapanış ya da arayüz hatasında cevap her zaman "hayır"; eski bir karta geç gelen tıklama ya da söz yeni kartı onaylamıyor.
+- **İnternet araması:** okunan bir dış içerikten sonra Lotus aramadan önce aranacak metnin tamamını gösterip soruyor.
+- **Dosya işlemleri:** onaydan sonra değişen ya da bağlantıya çevrilen dosyaya dokunulmuyor; başka sürücüye taşımada kopya SHA-256 ile doğrulanmadan kaynak silinmiyor; yarım kalan kopyalar temizleniyor.
+- ⚙ › Genel'in altında sürüm numarası ve "Sorun bildir" bağlantısı.
 
 ### Güvenlik
 - **Onay yolları sıkılaştırıldı.** Kart gösterilemezse, zaman aşımında, Lotus kapanırken ya da arayüz hata verirse sonuç her zaman "hayır". HUD'da eski bir karta geç gelen tıklama yeni kartı onaylamaz (her cevap kartın kimliğiyle eşleşmeli); yalnız gerçek "evet" değeri onaydır. Sesli cevap yalnız söylendiği anda açık olan kartı cevaplar. Yazı modunda yalnız "e" ya da "evet" onay sayılır ("emin değilim" artık onay değil); Ctrl+C "hayır" sayılır.
