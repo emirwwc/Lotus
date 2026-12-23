@@ -1,5 +1,13 @@
 # Değişiklikler
 
+## Yayımlanmamış
+
+### Güvenlik
+- **Onay yolları sıkılaştırıldı.** Kart gösterilemezse, zaman aşımında, Lotus kapanırken ya da arayüz hata verirse sonuç her zaman "hayır". HUD'da eski bir karta geç gelen tıklama yeni kartı onaylamaz (her cevap kartın kimliğiyle eşleşmeli); yalnız gerçek "evet" değeri onaydır. Yazı modunda yalnız "e" ya da "evet" onay sayılır ("emin değilim" artık onay değil); Ctrl+C "hayır" sayılır.
+
+### Ayarlar
+- ⚙ › Genel'in altında "Lotus <sürüm> · Sorun bildir" satırı.
+
 ## 1.4.1 — 23 Aralık 2026
 
 ### Kısaca

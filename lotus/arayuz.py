@@ -385,7 +385,11 @@ class Api:
         """HUD'daki Gönder / Gönderme düğmeleri (secimler: kartta işaretlenen seçenek anahtarları)."""
         if self._onay is not None:
             secilen = [str(s) for s in secimler] if isinstance(secimler, (list, tuple)) else []
-            self._onay.cevapla(bool(evet), secilen)
+            try:
+                kimlik = int(kimlik)
+            except (TypeError, ValueError):
+                return  # kimliksiz cevap hiçbir kartı cevaplamaz
+            self._onay.cevapla(evet is True, secilen, kimlik=kimlik)
 
     def yaz(self, metin):
         metin = str(metin).strip()
@@ -422,6 +426,8 @@ class Api:
             _tus_bas(vk)
 
     def kapat(self):
+        if self._onay is not None and getattr(self._onay, "bekliyor", False):
+            self._onay.cevapla(False)  # Lotus kapanırken açık kart "hayır" sayılır
         from . import hafiza_paneli
         hafiza_paneli.bekleyenleri_uygula()  # "Geri al" süresi dolmamış işlemler kaybolmasın
         from .yetenekler import gorme
@@ -453,10 +459,10 @@ class Api:
         webbrowser.open(GROQ_ANAHTAR_SAYFASI)
 
     def ayar_bilgisi(self):
-        from . import guncelleme, kurulum
+        from . import guncelleme, kurulum, surum
         from .yetenekler import gorme
         return {**kurulum.bilgi(), "mod": self._mod, "guncelleme_kontrol": guncelleme.ayar_acik(),
-                "sormadan_bak": gorme.ayar_acik()}
+                "sormadan_bak": gorme.ayar_acik(), "surum": surum.SURUM}
 
     def guncelleme_ayari(self, acik):
         """Ayarlardaki 'Yeni sürümleri kontrol et' kutusu. Kapalıyken hiç istek atılmaz."""

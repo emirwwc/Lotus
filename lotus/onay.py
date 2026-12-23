@@ -6,6 +6,7 @@
 - önce  (config.ONAY_ONCE): işlem (yazı yazma, pencere kapatma...) yapılmadan önce ne yapılacağı gösterilir.
 """
 import functools
+import logging
 import re
 import threading
 
@@ -104,13 +105,19 @@ class Onay:
             self.secimler, self._gelen_secimler = set(), set()
             self._gecerli_secenekler = {a for a, _ in (secenekler or [])}
             self.bekliyor = True
-            onceki = self.arayuz.mevcut
-            self.arayuz.durum("onay")
-            if secenekler or etiketler:
-                self.arayuz.onay_goster(self._sayac, baslik, ayrinti, resim, secenekler=list(secenekler or []),
-                                        etiketler=list(etiketler) if etiketler else None)
-            else:
-                self.arayuz.onay_goster(self._sayac, baslik, ayrinti, resim)
+            onceki = getattr(self.arayuz, "mevcut", None)
+            try:
+                self.arayuz.durum("onay")
+                if secenekler or etiketler:
+                    self.arayuz.onay_goster(self._sayac, baslik, ayrinti, resim, secenekler=list(secenekler or []),
+                                            etiketler=list(etiketler) if etiketler else None)
+                else:
+                    self.arayuz.onay_goster(self._sayac, baslik, ayrinti, resim)
+            except Exception:  # noqa: BLE001  kart gösterilemedi: kullanıcı görmediği şeyi onaylamış sayılmaz
+                logging.warning("Onay kartı gösterilemedi; reddedildi sayıldı", exc_info=True)
+                self.bekliyor = False
+                self._kart_kapat(onceki)
+                return False
             try:
                 cevaplandi = self._olay.wait(zaman_asimi)
                 sonuc = self._sonuc if cevaplandi else False
@@ -118,12 +125,22 @@ class Onay:
                 return sonuc
             finally:
                 self.bekliyor = False
-                self.arayuz.onay_gizle()
-                self.arayuz.durum(onceki)
+                self._kart_kapat(onceki)
 
-    def cevapla(self, evet: bool, secimler=None) -> None:
+    def _kart_kapat(self, onceki) -> None:
+        for f, a in ((self.arayuz.onay_gizle, ()), (self.arayuz.durum, (onceki,))):
+            try:
+                f(*a)
+            except Exception:  # noqa: BLE001  kapanırken arayüz gitmiş olabilir; sonucu değiştirmez
+                logging.warning("Onay kartı kapatılamadı", exc_info=True)
+
+    def cevapla(self, evet: bool, secimler=None, kimlik=None) -> None:
+        """evet yalnız gerçek True ise onaydır ("false", 1 gibi değerler onay sayılmaz). kimlik verilirse (HUD)
+        yalnız şu an açık olan kartın cevabı kabul edilir: eski bir karta geç gelen tıklama yenisini onaylamaz."""
+        if kimlik is not None and kimlik != self._sayac:
+            return
         if self.bekliyor and not self._olay.is_set():  # ilk cevap geçerli; arkadan gelen bozamaz
-            self._sonuc = bool(evet)
+            self._sonuc = evet is True
             # yalnız bu kartta sunulan seçenekler kabul edilir
             self._gelen_secimler = {str(s) for s in (secimler or [])} & self._gecerli_secenekler
             self._olay.set()
@@ -135,6 +152,11 @@ class Onay:
             return False
         self.cevapla(karar)
         return True
+
+
+def _konsol_evet(girdi: str) -> bool:
+    """Konsolda yalnız "e" ya da "evet" onaydır ("emin değilim", "evet değil" gibi cevaplar değil)."""
+    return tr_sade(str(girdi).strip()).rstrip(".!") in ("e", "evet")
 
 
 class KonsolOnay(Onay):
@@ -150,13 +172,13 @@ class KonsolOnay(Onay):
         self.secimler = set()
         print(f"\n[ONAY] {baslik}\n{ayrinti[:800]}{' …' if len(ayrinti) > 800 else ''}")
         try:
-            if not input("Onaylıyor musun? (e/h): ").strip().lower().startswith("e"):
+            if not _konsol_evet(input("Onaylıyor musun? (e/h): ")):
                 return False
             for anahtar, etiket in secenekler or []:  # her seçenek ayrıca sorulur; varsayılan hayır
-                if input(f"  {etiket}? (e/h, varsayılan h): ").strip().lower().startswith("e"):
+                if _konsol_evet(input(f"  {etiket}? (e/h, varsayılan h): ")):
                     self.secimler.add(anahtar)
             return True
-        except EOFError:
+        except (EOFError, KeyboardInterrupt):
             self.secimler = set()
             return False
 

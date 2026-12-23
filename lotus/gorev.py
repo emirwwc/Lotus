@@ -76,7 +76,7 @@ class PlanOnayi:
 
     def iste(self, baslik, ayrinti, *a, **k) -> bool:
         self.secimler = set()  # seçenekli kartlarda hiçbir seçenek işaretlenmemiş sayılır
-        return bool(self.etkin)
+        return self.etkin is True
 
 
 @dataclass

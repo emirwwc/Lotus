@@ -1,5 +1,6 @@
 """lotus/onay.py: onay kapısı. Onay verilmezse araç ÇALIŞMAMALI / sonucu gönderilmemeli."""
 import inspect
+import types
 import threading
 import time
 
@@ -372,3 +373,164 @@ def test_konsol_onayinda_dis_icerik_uyarisi(monkeypatch, capsys):
     dis_icerik.kirlet()
     KonsolOnay().iste("Lotus hafızasına şunu kaydetsin mi?", "bilgi")
     assert dis_icerik.UYARI in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- onay yolları denetimi (1.4.2)
+# Hiçbir yolda belirsiz durumda onay çıkmaz; zaman aşımı, kart hatası, kapanış ve hata "hayır" sayılır.
+
+
+def _karti_ac(onay, **k):
+    """Kartı ayrı iş parçacığında açar; (sonuç kutusu, iş parçacığı) döner. Kart açılana dek bekler."""
+    kutu = {}
+    t = threading.Thread(target=lambda: kutu.update(sonuc=onay.iste("Başlık", "ayrıntı", **k)), daemon=True)
+    t.start()
+    bitis = time.time() + 3
+    while not onay.bekliyor and time.time() < bitis:
+        time.sleep(0.005)
+    assert onay.bekliyor
+    return kutu, t
+
+
+def test_zaman_asimi_hayir_sayilir_ve_kart_kapanir():
+    arayuz = SahteArayuz()
+    onay = Onay(arayuz)
+    assert onay.iste("Başlık", "ayrıntı", zaman_asimi=0.05) is False
+    assert not onay.bekliyor and arayuz.gizlendi == 1 and arayuz.mevcut == "bekliyor"
+
+
+def test_kart_gosterilemezse_hayir_sayilir_ve_beklemede_kalinmaz():
+    class BozukArayuz(SahteArayuz):
+        def onay_goster(self, *a, **k):
+            raise RuntimeError("pencere yok")
+    arayuz = BozukArayuz()
+    onay = Onay(arayuz)
+    bas = time.monotonic()
+    assert onay.iste("Başlık", "ayrıntı", zaman_asimi=5) is False
+    assert time.monotonic() - bas < 1  # 5 sn beklemeden döner
+    assert not onay.bekliyor and arayuz.mevcut == "bekliyor"
+    onay.cevapla(True)  # artık açık kart yok: geç gelen tıklama bir şey onaylamaz
+    assert onay.iste("Başlık", "ayrıntı", zaman_asimi=0.05) is False
+
+
+def test_kart_kapatilirken_arayuz_hatasi_sonucu_bozmaz():
+    class KapanisBozuk(SahteArayuz):
+        def onay_gizle(self):
+            raise RuntimeError("pencere kapandı")
+    onay = Onay(KapanisBozuk())
+    kutu, t = _karti_ac(onay)
+    onay.cevapla(False)
+    t.join(2)
+    assert kutu["sonuc"] is False and not onay.bekliyor
+
+
+@pytest.mark.parametrize("deger", ["true", "false", 1, "evet", [True], None, 0])
+def test_yalniz_gercek_true_onaydir(deger):
+    onay = Onay(SahteArayuz())
+    kutu, t = _karti_ac(onay)
+    onay.cevapla(deger)
+    t.join(2)
+    assert kutu["sonuc"] is False
+
+
+def test_eski_karta_gec_gelen_hud_tiklamasi_yeni_karti_onaylamaz():
+    onay = Onay(SahteArayuz())
+    assert onay.iste("Eski", "a", zaman_asimi=0.02) is False  # kart 1 zaman aşımıyla kapandı
+    kutu, t = _karti_ac(onay, zaman_asimi=0.3)  # kart 2
+    onay.cevapla(True, kimlik=1)  # kart 1'in Evet düğmesi geç geldi
+    t.join(2)
+    assert kutu["sonuc"] is False
+    kutu, t = _karti_ac(onay)  # kart 3: doğru kimlikle cevap kabul edilir
+    onay.cevapla(True, kimlik=3)
+    t.join(2)
+    assert kutu["sonuc"] is True
+
+
+def test_hud_api_kimlik_ve_evet_degerini_denetler():
+    from lotus.arayuz import Api
+    api = object.__new__(Api)
+    gelen = []
+    api._onay = types.SimpleNamespace(cevapla=lambda evet, secimler=None, kimlik=None: gelen.append((evet, kimlik)))
+    api.onay(2, "true")       # metin "true" onay değildir
+    api.onay("3", True)       # kimlik sayıya çevrilir
+    api.onay(None, True)      # kimliksiz cevap yok sayılır
+    api.onay("x", True)
+    assert gelen == [(False, 2), (True, 3)]
+
+
+def test_lotus_kapanirken_acik_kart_hayir_sayilir(monkeypatch):
+    from lotus import arayuz as arayuz_mod
+    from lotus import hafiza_paneli
+    from lotus.yetenekler import gorme
+    onay = Onay(SahteArayuz())
+    kutu, t = _karti_ac(onay, zaman_asimi=5)
+    api = object.__new__(arayuz_mod.Api)
+    api._onay = onay
+    api._pencere = types.SimpleNamespace(destroy=lambda: None)
+    monkeypatch.setattr(hafiza_paneli, "bekleyenleri_uygula", lambda: None)
+    monkeypatch.setattr(gorme, "kapat", lambda *a, **k: None)
+    api.kapat()
+    t.join(2)
+    assert kutu["sonuc"] is False and not t.is_alive()
+
+
+def test_sesli_belirsiz_cevap_sonra_zaman_asimi_hayirdir():
+    onay = Onay(SahteArayuz())
+    kutu, t = _karti_ac(onay, zaman_asimi=0.2)
+    for metin in ("peki", "bir dakika", "sanırım evet", "tamam mı"):
+        onay.sesli_cevap(metin)
+    t.join(2)
+    assert kutu["sonuc"] is False
+
+
+@pytest.mark.parametrize("girdi", ["emin değilim", "evet değil", "eh", "e?", "ev", "elbette değil", "evetttt hayır",
+                                   "  ", "1", "y", "yes"])
+def test_konsol_yalniz_e_ya_da_evet_onaydir(monkeypatch, girdi):
+    from lotus.onay import KonsolOnay
+    monkeypatch.setattr("builtins.input", lambda istem: girdi)
+    assert KonsolOnay().iste("Başlık", "ayrıntı") is False
+
+
+@pytest.mark.parametrize("girdi", ["e", "E", "evet", "Evet.", " EVET "])
+def test_konsol_acik_evet(monkeypatch, girdi):
+    from lotus.onay import KonsolOnay
+    monkeypatch.setattr("builtins.input", lambda istem: girdi)
+    assert KonsolOnay().iste("Başlık", "ayrıntı") is True
+
+
+def test_konsol_ctrl_c_hayir_sayilir(monkeypatch):
+    from lotus.onay import KonsolOnay
+
+    def kes(istem):
+        raise KeyboardInterrupt
+    monkeypatch.setattr("builtins.input", kes)
+    assert KonsolOnay().iste("Başlık", "ayrıntı") is False
+
+
+def test_konsol_secenekler_belirsizse_isaretlenmez(monkeypatch):
+    from lotus.onay import KonsolOnay
+    cevaplar = iter(["evet", "emin değilim", "e"])
+    monkeypatch.setattr("builtins.input", lambda istem: next(cevaplar))
+    o = KonsolOnay()
+    assert o.iste("Başlık", "a", secenekler=[("a", "A"), ("b", "B")]) is True and o.secimler == {"b"}
+
+
+def test_secenekli_kart_reddedilince_ve_zaman_asiminda_secim_yok():
+    class SecenekliArayuz(SahteArayuz):
+        def onay_goster(self, no, baslik, ayrinti, resim, secenekler=None, etiketler=None):
+            self.kartlar.append((baslik, ayrinti))
+    onay = Onay(SecenekliArayuz())
+    assert onay.iste("B", "a", zaman_asimi=0.05, secenekler=[("x", "X")]) is False and onay.secimler == set()
+    kutu, t = _karti_ac(onay, secenekler=[("x", "X")])
+    onay.cevapla(False, ["x"])
+    t.join(2)
+    assert kutu["sonuc"] is False and onay.secimler == set()
+
+
+def test_plan_onayi_yalniz_adim_calisirken_true():
+    from lotus.gorev import PlanOnayi
+    p = PlanOnayi()
+    assert p.iste("B", "a") is False
+    p.etkin = True
+    assert p.iste("B", "a", secenekler=[("x", "X")]) is True and p.secimler == set()
+    p.etkin = "evet"  # yanlış türde bayrak da onay sayılmaz
+    assert p.iste("B", "a") is False

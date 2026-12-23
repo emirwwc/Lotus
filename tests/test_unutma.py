@@ -463,7 +463,7 @@ def test_hud_api_secimleri_iletir():
     from lotus.arayuz import Api
     api = object.__new__(Api)
     gelen = []
-    api._onay = types.SimpleNamespace(cevapla=lambda evet, secimler=None: gelen.append((evet, secimler)))
+    api._onay = types.SimpleNamespace(cevapla=lambda evet, secimler=None, kimlik=None: gelen.append((evet, secimler)))
     api.onay(3, True, ["konusma"])
     api.onay(4, True)
     api.onay(5, False, "kötü")

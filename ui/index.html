@@ -361,6 +361,7 @@
   #hGunBaslik { font-weight: 600; color: var(--text); font-size: 13px; }
   #hMesaj { min-height: 16px; font-size: 12px; color: var(--accent); }
   #hMesaj.kotu, #kIzinliMesaj.kotu { color: var(--err); }
+  .k-surum { text-align: center; opacity: .7; margin-top: 10px; }
   .h-duzen { width: 100%; min-height: 54px; resize: vertical; padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(94, 234, 212, .5);
     background: rgba(4, 7, 11, .7); color: var(--text); font: inherit; font-size: 12.5px; }
   .h-tehlike { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 6px; justify-items: start; }
@@ -586,6 +587,7 @@
       <p class="kucuk" id="kRaporMesaj">Rapor masaüstüne kaydedilir. İçinde konuşmaların, hafızan, şehrin, kullanıcı adın ve anahtarların olmaz; göndermeden önce açıp bakabilirsin. Raporu <a href="#" id="kSorunAdresi">sorun bildirme sayfasına</a> ekleyebilirsin.</p>
       <p class="kucuk" id="kRaporSonuc"></p>
     </div>
+    <p class="kucuk k-surum" id="kSurum">Lotus <span id="kSurumNo"></span> · <a href="#" id="kSurumSorun">Sorun bildir</a></p>
     <p class="kucuk" id="kDosya"></p>
     <button class="kd" id="kKapat" type="button" style="display:none">Kapat</button>
   </section>
@@ -1308,6 +1310,8 @@ function kurulumAc(mod, bilgi) {
   $('kurulum').classList.add('acik');
   // gpuGuncelle "ayarlar açık mı" diye bakar: bu yüzden ancak 'acik' eklendikten SONRA çağrılmalı
   if (!ilk) { gpuGuncelle(); kameraDoldur(); windowsDoldur(); izinliDoldur(); discordDoldur(); }
+  $('kSurumNo').textContent = String((bilgi && bilgi.surum) || '');
+  $('kSurum').style.display = (ilk || !(bilgi && bilgi.surum)) ? 'none' : '';
   setTimeout(() => $('kAnahtar').focus(), 50);
 }
 // Kayıtlı anahtarın kendisi HUD'a hiç gelmez: sadece kayıtlı olduğu ve son 4 hanesi
@@ -1487,6 +1491,7 @@ $('kGpuKaldir').onclick = async () => {
   if (r.mesaj) $('kGpuDurum').textContent = r.mesaj;
 };
 $('kSorunAdresi').onclick = e => { e.preventDefault(); if (api()) api().sorun_sitesi(); };
+$('kSurumSorun').onclick = e => { e.preventDefault(); if (api()) api().sorun_sitesi(); };
 $('kAnahtar').addEventListener('keydown', e => { if (e.key === 'Enter') $('kKaydet').click(); });
 $('kKaydet').onclick = async () => {
   if (!api()) return;
